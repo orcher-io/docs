@@ -57,44 +57,21 @@ You can also set it explicitly, which takes precedence over the environment:
 
 An empty or whitespace-only value counts as *not declared*. This matters more than it looks: without it, an exported-but-empty `ORCHER_VERSION_ID` would pin executions to a release literally named `""`, which is indistinguishable from a real one and would look like versioning was working.
 
-<div className="not-prose my-8 max-w-2xl mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b">
-    <div className="text-[10px] font-mono uppercase tracking-wide text-foreground-muted">One execution · bound on first claim, never moved</div>
-  </div>
-  <div className="p-4 space-y-1">
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">1</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">Execution starts</div>
-        <div className="text-[11px] text-foreground-muted"><span className="font-mono">bound_version_id</span> is <span className="font-mono">NULL</span> · claimable by any worker</div>
-      </div>
-    </div>
-    <div className="pl-3"><div className="w-px h-3 bg-border-strong" /></div>
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">2</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">A worker on <span className="font-mono">v1</span> claims it</div>
-        <div className="text-[11px] text-foreground-muted">server stamps <span className="font-mono">bound_version_id = v1</span> — this is the only write that ever sets it</div>
-      </div>
-    </div>
-    <div className="pl-3"><div className="w-px h-3 bg-border-strong" /></div>
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">3</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">Workflow suspends · a <span className="font-mono">v2</span> worker polls</div>
-        <div className="text-[11px] text-foreground-muted">refused · <span className="font-mono">v2 ≠ v1</span> · the journal was not written by that code</div>
-      </div>
-    </div>
-    <div className="pl-3"><div className="w-px h-3 bg-border-strong" /></div>
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">4</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">A <span className="font-mono">v1</span> worker polls</div>
-        <div className="text-[11px] text-foreground-muted">claimed · replay continues on the code it started on</div>
-      </div>
-    </div>
-  </div>
-</div>
+<StepsDiagram
+  label="An execution starts unbound, is bound to release v1 by the first worker that claims it, is refused to a v2 worker while it is suspended, and is claimed again by a v1 worker"
+  caption="The first claim is the only write that ever sets the binding. A bound execution never moves to another release."
+  columns={[
+    {
+      title: 'One execution: bound on first claim, never moved',
+      steps: [
+        { title: 'The execution starts', note: 'not bound to a release yet' },
+        { title: 'A worker on v1 claims it', note: 'the engine binds it to v1', accent: true },
+        { title: 'It suspends, and a v2 worker polls', note: 'refused: v2 did not write its journal', failed: true },
+        { title: 'A v1 worker polls', note: 'claimed: replay goes on with the code it started on' },
+      ],
+    },
+  ]}
+/>
 
 ## What the server does
 
@@ -102,35 +79,18 @@ An empty or whitespace-only value counts as *not declared*. This matters more th
 
 **Routes claims by that binding.** An execution bound to a release is only handed to a worker declaring the same release. An execution with no binding stays claimable by anyone.
 
-<div className="not-prose my-8 max-w-2xl mx-auto">
-  <div className="border bg-surface-75 p-4">
-    <div className="text-xs font-medium text-foreground">A worker polls, declaring <span className="font-mono">v2</span></div>
-  </div>
-  <div className="flex flex-col items-center">
-    <div className="w-px h-3 bg-border-strong" />
-    <span className="text-[10px] font-mono text-foreground-muted py-0.5">is the execution bound?</span>
-    <div className="w-px h-3 bg-border-strong" />
-  </div>
-  <div className="grid grid-cols-2 gap-3">
-    <div className="border bg-surface-100 p-4">
-      <div className="text-xs font-medium text-foreground">Bound</div>
-      <div className="mt-2 space-y-1 text-[11px] text-foreground-muted">
-        <div><span className="font-mono">= v2</span> → claimed</div>
-        <div><span className="font-mono">= v1</span> → refused, keeps waiting</div>
-      </div>
-      <div className="mt-2 text-[10px] text-foreground-muted">Protects replay. Nothing overrides this — not even a queue policy.</div>
-    </div>
-    <div className="border bg-surface-100 p-4">
-      <div className="text-xs font-medium text-foreground">Unbound</div>
-      <div className="mt-2 space-y-1 text-[11px] text-foreground-muted">
-        <div>current release <span className="font-mono">= v2</span> → claimed, binds to <span className="font-mono">v2</span></div>
-        <div>current release <span className="font-mono">= v1</span> → refused</div>
-        <div>no current release → claimed by anyone</div>
-      </div>
-      <div className="mt-2 text-[10px] text-foreground-muted">Steers new work. This is the queue policy.</div>
-    </div>
-  </div>
-</div>
+<RoutingDiagram
+  label="When a worker declaring release v2 polls, an execution bound to v2 is claimed, one bound to v1 is refused, and an unbound one is routed by the queue's current release"
+  caption="The binding protects replay, and nothing overrides it. The current release steers only work that is not bound yet."
+  source={{ title: 'A worker polls, declaring v2' }}
+  by="is the execution bound to a release?"
+  paths={[
+    { title: 'Bound to v2', note: 'claimed' },
+    { title: 'Bound to v1', note: 'refused: it waits for v1' },
+    { title: 'Not bound', note: 'by the current release' },
+  ]}
+  footer="Not bound: claimed and bound to v2 when v2 is the current release, or when the queue has none"
+/>
 
 **Treats a worker with no release as a different release.** A worker that declares nothing is never given a bound execution. An execution it claims first stays unbound, and binds to the first declaring worker that claims it later. So declare a release on every worker of a queue, or on none: a mix leaves some executions unpinned.
 
@@ -186,42 +146,21 @@ Long-running workflows are the case to watch — an execution that sleeps for a 
 
 Without step 2 the rollout still works, but the old release keeps picking up new work until you stop it, so it never finishes draining.
 
-<div className="not-prose my-8 max-w-2xl mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b">
-    <div className="text-[10px] font-mono uppercase tracking-wide text-foreground-muted">Rollout · v1 drains while v2 takes over</div>
-  </div>
-  <div className="p-4 space-y-3">
-    <div>
-      <div className="text-xs font-medium text-foreground">Before · only v1 deployed</div>
-      <div className="mt-1 flex gap-1 text-[10px] font-mono">
-        <div className="px-2 py-1 border bg-surface-75 text-foreground-muted">v1 ████████ new + running</div>
-      </div>
-    </div>
-    <div>
-      <div className="text-xs font-medium text-foreground">Step 1 · deploy v2 workers <span className="text-[10px] font-mono text-foreground-muted">no policy yet</span></div>
-      <div className="mt-1 flex gap-1 text-[10px] font-mono">
-        <div className="px-2 py-1 border bg-surface-75 text-foreground-muted">v1 █████ still taking new work</div>
-        <div className="px-2 py-1 border bg-surface-75 text-foreground-muted">v2 ███ arbitrary split</div>
-      </div>
-      <div className="mt-1 text-[10px] text-foreground-muted">New work lands on whichever polls first — v1 never finishes draining.</div>
-    </div>
-    <div>
-      <div className="text-xs font-medium text-foreground">Step 2 · set current release to v2</div>
-      <div className="mt-1 flex gap-1 text-[10px] font-mono">
-        <div className="px-2 py-1 border bg-surface-75 text-foreground-muted">v1 ███ draining only</div>
-        <div className="px-2 py-1 border bg-surface-100 text-foreground">v2 ██████ all new work</div>
-      </div>
-      <div className="mt-1 text-[10px] text-foreground-muted">v1 now shrinks monotonically. Keep its workers running.</div>
-    </div>
-    <div>
-      <div className="text-xs font-medium text-foreground">Step 3 · v1 drained → retire its workers</div>
-      <div className="mt-1 flex gap-1 text-[10px] font-mono">
-        <div className="px-2 py-1 border bg-surface-100 text-foreground">v2 ████████ new + running</div>
-      </div>
-      <div className="mt-1 text-[10px] text-foreground-muted"><span className="font-mono">GET /releases</span> returns <span className="font-mono">[]</span> — nothing is bound to v1 any more.</div>
-    </div>
-  </div>
-</div>
+<StepsDiagram
+  label="A rollout in four stages: only v1 deployed; v2 workers deployed with no current release; the current release set to v2 so v1 only drains; v1 drained and its workers retired"
+  caption="Until the current release is set, new work goes to whichever release polls first, so v1 never finishes draining."
+  columns={[
+    {
+      title: 'Rollout: v1 drains while v2 takes over',
+      steps: [
+        { title: 'Only v1 is deployed', note: 'v1 takes new work and runs its own' },
+        { title: 'Deploy v2 workers', note: 'no current release yet: new work is split' },
+        { title: 'Set the current release to v2', note: 'v2 takes all new work; v1 only drains', accent: true },
+        { title: 'v1 has drained: retire its workers', note: "the queue's releases no longer list v1" },
+      ],
+    },
+  ]}
+/>
 
 ## Knowing when a release is safe to retire
 

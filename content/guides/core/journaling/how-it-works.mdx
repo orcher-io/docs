@@ -182,59 +182,29 @@ async def payment_workflow(ctx: WorkflowContext, order: OrderInput) -> PaymentRe
 
 The diagram below contrasts what happens during a workflow's first execution versus a replay after a crash. On first execution, each step runs its real logic and the result is journaled. On replay, the SDK loads the journal and returns cached results — the original code is never re-invoked.
 
-<div className="not-prose my-8 max-w-2xl mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b">
-    <div className="text-[10px] font-mono uppercase tracking-wide text-foreground-muted">First execution · normal flow</div>
-  </div>
-  <div className="p-4 space-y-1">
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">1</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">charge_card</div>
-        <div className="text-[11px] text-foreground-muted">Call Stripe API · journal <span className="font-mono">StepCompleted → ch_123</span> · execution log → completed</div>
-      </div>
-    </div>
-    <div className="pl-3"><div className="w-px h-3 bg-border-strong" /></div>
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">2</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">reserve_inventory</div>
-        <div className="text-[11px] text-foreground-muted">Update database · journal <span className="font-mono">StepCompleted → ok</span> · execution log → completed</div>
-      </div>
-    </div>
-  </div>
-  <div className="bg-red-500/5 border-y px-4 py-2 text-[11px] font-mono text-red-400">💥 Crash — server restart, network failure, etc.</div>
-  <div className="bg-surface-75 px-4 py-2 border-b">
-    <div className="text-[10px] font-mono uppercase tracking-wide text-foreground-muted">Replay after crash</div>
-    <div className="text-[11px] text-foreground-muted mt-1 font-sans normal-case tracking-normal">Server loads the journal → the SDK bridge converts entries to RequestJobs → <span className="font-mono">inject_step_results()</span> populates the in-memory cache before the handler runs.</div>
-  </div>
-  <div className="p-4 space-y-1">
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">1</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">charge_card <span className="text-[10px] font-mono text-foreground-muted">cache HIT</span></div>
-        <div className="text-[11px] text-foreground-muted">Returns <span className="font-mono">ch_123</span> from cache — Stripe API is <span className="text-foreground">not</span> called again</div>
-      </div>
-    </div>
-    <div className="pl-3"><div className="w-px h-3 bg-border-strong" /></div>
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-surface-75 flex items-center justify-center text-[10px] font-mono text-foreground-muted">2</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">reserve_inventory <span className="text-[10px] font-mono text-foreground-muted">cache HIT</span></div>
-        <div className="text-[11px] text-foreground-muted">Returns <span className="font-mono">ok</span> from cache — the database is <span className="text-foreground">not</span> updated again</div>
-      </div>
-    </div>
-    <div className="pl-3"><div className="w-px h-3 bg-border-strong" /></div>
-    <div className="flex gap-3">
-      <div className="w-6 h-6 shrink-0 border bg-background flex items-center justify-center text-[10px] font-mono text-foreground-muted">3</div>
-      <div className="pt-0.5">
-        <div className="text-xs font-medium text-foreground">send_confirmation <span className="text-[10px] font-mono text-foreground">cache MISS</span></div>
-        <div className="text-[11px] text-foreground-muted">No journal entry → executes for the first time (send email) · journal <span className="font-mono">StepCompleted → sent</span></div>
-      </div>
-    </div>
-  </div>
-  <div className="bg-surface-75 px-4 py-2 border-t text-[11px] font-mono text-foreground-muted">Workflow completed — no committed step ran again</div>
-</div>
+<StepsDiagram
+  label="On the first execution each step runs and its result is journaled; after a crash the workflow runs again from the start, takes the first two results from the journal without running those steps, and runs only the third"
+  caption="A step whose result is in the journal is not run again: the call returns the recorded result. Only steps the journal has no result for run."
+  columns={[
+    {
+      title: 'First execution',
+      steps: [
+        { title: 'charge_card', note: 'runs: result journaled', code: true, mark: 'done' },
+        { title: 'reserve_inventory', note: 'runs: result journaled', code: true, mark: 'done' },
+        { title: 'The worker crashes', note: 'before send_confirmation', failed: true },
+      ],
+    },
+    {
+      title: 'Replay after the crash',
+      steps: [
+        { title: 'charge_card', note: 'result from the journal: not run', code: true },
+        { title: 'reserve_inventory', note: 'result from the journal: not run', code: true },
+        { title: 'send_confirmation', note: 'no result yet: runs for the first time', code: true, accent: true },
+      ],
+      end: 'Completed',
+    },
+  ]}
+/>
 
 ---
 
@@ -242,49 +212,22 @@ The diagram below contrasts what happens during a workflow's first execution ver
 
 This section traces the full path a step takes — from your SDK call, through the server's command processor, into PostgreSQL, and back out during replay. Understanding this flow helps you reason about what happens when things go wrong.
 
-<div className="not-prose my-8 max-w-2xl mx-auto">
-  <div className="border bg-surface-75 p-4">
-    <div className="text-xs font-medium text-foreground">SDK <span className="text-[10px] font-mono text-foreground-muted">Rust · Python · TypeScript</span></div>
-    <div className="mt-2 space-y-1 text-[11px] text-foreground-muted">
-      <div><span className="font-mono text-foreground">ctx.execute_task(charge_card, input)</span></div>
-      <div className="pl-3"><span className="font-mono">is_replaying?</span> → check pendingTaskResults cache</div>
-      <div className="pl-6">HIT → return cached result (no command emitted)</div>
-      <div className="pl-6">MISS → emit <span className="font-mono">ScheduleTaskCommand</span>, suspend</div>
-      <div className="pl-3"><span className="font-mono">ctx.execute("step_name", closure)</span></div>
-      <div className="pl-6">HIT → return cached result</div>
-      <div className="pl-6">MISS → run closure, emit <span className="font-mono">RecordStepResult</span></div>
-    </div>
-  </div>
-  <div className="flex flex-col items-center">
-    <div className="w-px h-3 bg-border-strong" />
-    <span className="text-[10px] font-mono text-foreground-muted py-0.5">commands · protobuf</span>
-    <div className="w-px h-3 bg-border-strong" />
-  </div>
-  <div className="border bg-surface-100 p-4">
-    <div className="text-xs font-medium text-foreground">Server <span className="text-[10px] font-mono text-foreground-muted">CommandProcessor</span></div>
-    <div className="mt-2 space-y-1 text-[11px] text-foreground-muted">
-      <div><span className="font-mono text-foreground">ScheduleTaskCommand</span></div>
-      <div className="pl-3">create TaskExecution (scheduled) · dispatch to outbox queue · append <span className="font-mono">TaskScheduled</span></div>
-      <div className="pt-1"><span className="font-mono text-foreground">RecordStepResultCommand</span></div>
-      <div className="pl-3">upsert <span className="font-mono">execution_log</span> · append <span className="font-mono">StepCompleted</span></div>
-    </div>
-  </div>
-  <div className="flex flex-col items-center">
-    <div className="w-px h-3 bg-border-strong" />
-    <span className="text-[10px] font-mono text-foreground-muted py-0.5">persisted · PostgreSQL</span>
-    <div className="w-px h-3 bg-border-strong" />
-  </div>
-  <div className="border bg-background p-4">
-    <div className="text-xs font-medium text-foreground">On next poll <span className="text-[10px] font-mono text-foreground-muted">replay</span></div>
-    <div className="mt-2 space-y-1 text-[11px] text-foreground-muted">
-      <div>1 · load journal (HighPerfCache → DB fallback)</div>
-      <div>2 · sdk-core bridge <span className="font-mono">journal_to_jobs()</span>: StepCompleted → CompleteStep · EventReceived → HandleEvent · TimerFired → FireTimer</div>
-      <div>3 · set <span className="font-mono">is_replaying = true</span></div>
-      <div>4 · <span className="font-mono">inject_step_results()</span> → populate cache</div>
-      <div>5 · run workflow handler (cache hits skip re-execution)</div>
-    </div>
-  </div>
-</div>
+<StepsDiagram
+  label="A task call with no result in the journal makes the engine journal the task and hand it to a task worker; once its result is journaled, the engine runs the workflow again from the start and the same call returns the recorded result"
+  caption="The workflow's code runs from the start on every activation. What changes is how much of the journal there is to answer its calls from."
+  columns={[
+    {
+      title: 'One task, from call to result',
+      steps: [
+        { title: 'ctx.execute_task(charge_card, input)', note: 'no result in the journal: the workflow waits', code: true },
+        { title: 'The engine journals TaskScheduled', note: 'and hands the task to a task worker' },
+        { title: 'The task worker runs charge_card', note: 'the engine journals its result' },
+        { title: 'The engine runs the workflow again', note: 'from the start, with the journal so far', accent: true },
+        { title: 'ctx.execute_task(charge_card, input)', note: 'result in the journal: returned, not run', code: true },
+      ],
+    },
+  ]}
+/>
 
 ### Two Storage Layers
 
