@@ -1192,9 +1192,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk"
-version = "0.18.0"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ebdc7cc42a94ad6e4d7e22ae894a3303c1c68a19fc2afdc7d791096972bc2a2"
+checksum = "c91b16057bb02ab462893b659540173dcf74803b0f8a4e3ad70a3ff2ec51abc7"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1223,9 +1223,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-core"
-version = "0.23.3"
+version = "0.23.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6322840a90bc53c78c66d513096662de8194816d06474dbc7ff39e237cfd897c"
+checksum = "d228505a15d3925a1420cb1125cb50e062f720b5e378503b667813d87ca89e17"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1254,9 +1254,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-macros"
-version = "0.18.0"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b504aa1c35999157eb40ad8b9a195e0edcd719a6e0f6f957fb2968d81fe2c4bf"
+checksum = "c56b788f51ac8bcdcf92f88bbb1c8ac01b28a227886320d9633c3f2d8d9fbd85"
 dependencies = [
  "ctor",
  "darling",
