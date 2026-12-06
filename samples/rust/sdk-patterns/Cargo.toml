@@ -1,4 +1,4 @@
-# Shown in content/guides/sdk/rust/patterns.mdx.
+# Shown in content/guides/sdk/rust/patterns.mdx and content/guides/use-cases/ai-agents.mdx.
 [package]
 name = "sample-sdk-patterns"
 version = "0.0.0"
