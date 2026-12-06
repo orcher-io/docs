@@ -341,6 +341,7 @@ export const gettingstarted: NavMenuConstant = {
             { name: 'Best Practices', url: '/guides/use-cases/event-driven/best-practices' },
           ],
         },
+        { name: 'AI Agents', url: '/guides/use-cases/ai-agents' },
       ],
     },
     {

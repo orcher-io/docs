@@ -45,3 +45,4 @@ content/guides/local-development/workflow-development.mdx
 content/guides/core/guarantees.mdx
 content/guides/core/workflows/determinism.mdx
 content/guides/core/journaling/versioning.mdx
+content/guides/use-cases/ai-agents.mdx

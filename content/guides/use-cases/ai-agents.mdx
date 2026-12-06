@@ -1,0 +1,86 @@
+---
+id: 'ai-agents'
+title: 'AI Agents'
+description: 'Run an AI agent as a workflow: model and tool calls in tasks, approvals as events, long loops with bounded history, and progress through queries.'
+sidebar_label: 'AI Agents'
+---
+
+An AI agent calls a model, calls tools, sometimes waits for a person, and repeats. Run it as a workflow and each of those steps is recorded as it completes, so a worker crash or a deploy resumes the agent where it stopped instead of starting it over. This page shows how to structure one.
+
+## Put each model call and tool call in a task
+
+A model call fails often (rate limits, timeouts, overloaded providers) and costs money each time it runs. Make each model call, and each tool call, a task with a retry policy:
+
+- A call that fails is retried by the engine, with backoff, up to the policy's number of attempts.
+- A call that completed is recorded in the workflow's journal and is not run again, even if the worker that ran it crashes a moment later.
+
+This agent drafts a reply with a model, waits for a person to approve it, then sends it.
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/sdk-patterns/src/ai_agents.rs" region="agent" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/ai-agents/agent.ts" region="agent" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/ai_agents/agent.py" region="agent" />
+
+  </TabPanel>
+</Tabs>
+
+A task runs at least once: a worker can crash after the model answered and before the result was recorded, and the task then runs again. That costs one repeated call, not a repeated run of the whole agent. For tools with side effects, pass an idempotency key derived from the workflow id; see [Idempotency](/guides/core/tasks/idempotency).
+
+The [quickstart](https://github.com/orcher-io/quickstart) has this agent as a runnable example in each language, with a script that kills the worker while it runs.
+
+## Why not an inline step
+
+`ctx.execute` runs a closure inline in the workflow and journals its result. It is a poor fit for model calls:
+
+- It takes no retry policy. A closure that fails is not journaled, and its error reaches your workflow code.
+- Inline steps that run one after another run in a single activation, and their results are saved when the activation ends. If the worker dies in the middle, every inline step of that activation runs again: in a loop of model calls, each call made so far is repeated.
+- An activation that runs longer than the workflow task timeout (five minutes by default) is handed to another worker and starts over.
+
+A task's result is saved as soon as the task completes, so none of these apply to it.
+
+## Waiting for a person
+
+To have a person review the agent's work, wait for an event, as the agent above does with `approve`. The wait and its deadline are kept by the engine, so no worker has to stay up while the person decides, and the agent resumes when the event arrives. Send the event from your application with the workflow handle's `send_event` (`sendEvent` in TypeScript). See [Receiving events](/guides/core/events/receiving-events).
+
+## Long-running loops
+
+Every step the agent takes adds to its run's history, and a worker replays that history each time the run resumes. An agent that loops for hundreds or thousands of steps should start over now and then with a fresh history: after a fixed number of steps, have the model summarize what it has learned, and restart the workflow with the summary as its input. The new run has the same workflow id and an empty history.
+
+In this loop, `next_step` asks the model for the next tool call or the final answer, `run_tool` runs the tool, and `summarize` condenses the notes. Each is a task with a retry policy.
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/sdk-patterns/src/ai_agents.rs" region="loop" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/ai-agents/research.ts" region="loop" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/ai_agents/research.py" region="loop" />
+
+  </TabPanel>
+</Tabs>
+
+Pick the number of steps per run so that a run's history stays small: tens to a few hundred steps.
+
+## Reporting progress
+
+Calls between clients, workers and the engine are request and response; there is no streaming. To show progress:
+
+- **Per step**, register a query handler, as the loop above does with `progress`, and have your application query it. A query reads the workflow's state without changing it.
+- **Per token**, have the task that calls the model publish tokens to a channel you run, such as a pub/sub topic or a server-sent events endpoint, keyed by the workflow id. The task still returns the complete answer, and that is what the workflow records.
