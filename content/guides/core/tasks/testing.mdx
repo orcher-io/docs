@@ -21,7 +21,7 @@ Tasks can be tested independently using mock context:
 #[cfg(test)]
 mod tests {
 use super::*;
-use orcher::testing::TestEnv;
+use orcher_sdk::testing::TestEnv;
 
 #[tokio::test]
 async fn test_send_email() -> Result<()> {

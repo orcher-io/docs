@@ -20,7 +20,7 @@ The simplest pattern: execute tasks one after another, where each step depends o
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(
@@ -134,7 +134,7 @@ Use your language's native concurrency primitives (`tokio::try_join!` in Rust, `
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(
@@ -235,7 +235,7 @@ Workflows can branch based on task results. Because the branching decision is ba
   <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(
@@ -316,7 +316,7 @@ Workflows can iterate over collections. Each iteration's task call gets its own 
   <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(
@@ -396,7 +396,7 @@ The compensation tasks themselves are also journaled, so if the workflow crashes
   <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(

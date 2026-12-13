@@ -20,7 +20,7 @@ Each worker polls exactly one task queue, specified via the builder API:
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {

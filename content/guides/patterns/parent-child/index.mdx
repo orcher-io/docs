@@ -69,7 +69,7 @@ The simplest parent-child pattern spawns a child workflow, passes input data, an
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
@@ -128,7 +128,7 @@ pub async fn process_order(
 **Start the parent workflow:**
 
 ```rust
-use orcher::client::OrcherClient;
+use orcher_sdk::client::OrcherClient;
 
 #[tokio::main]
 async fn main() -> Result<()> {

@@ -357,7 +357,7 @@ precedence.
 
 ```rust
 use std::time::Duration;
-use orcher::workflow::TaskOptions;
+use orcher_sdk::workflow::TaskOptions;
 
 ctx.execute_task_with_options(
     "charge_card",
@@ -494,7 +494,7 @@ In the Rust SDK, you can group related tasks under a struct using the `#[tasks]`
 - **Code organization** — logically group related tasks, add helper methods
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 pub struct NotificationTasks;
 

@@ -19,7 +19,7 @@ When a task exhausts all its retries and still fails, you need a way to capture 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(name = "dlq_workflow", version = "1.0.0")]

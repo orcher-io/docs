@@ -37,7 +37,7 @@ The nightmare scenario is a crash in the gap between charging the card and recor
     </div>
   ))}
   <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">The customer is charged once — no matter when or how often the process dies.</span>
+    <span className="text-[10px] text-foreground-muted">A recorded charge is never run again. A charge a crash cuts off runs again, and its idempotency key stops the gateway charging twice (<Link href="/guides/core/guarantees#tasks-run-at-least-once">Guarantees</Link>).</span>
   </div>
 </div>
 

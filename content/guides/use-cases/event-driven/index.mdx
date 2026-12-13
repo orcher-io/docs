@@ -28,7 +28,7 @@ A plain event handler is fire-and-forget: if the process dies partway through re
     </div>
   </div>
   <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">No manual offset management, no lost events, no double-processing.</span>
+    <span className="text-[10px] text-foreground-muted">No manual offset management, no lost events, and no completed step processed twice. A step a crash cuts off runs again, so make its effects idempotent (<Link href="/guides/core/guarantees#tasks-run-at-least-once">Guarantees</Link>).</span>
   </div>
 </div>
 

@@ -22,7 +22,7 @@ These operations are safe inside workflow code because they produce the same res
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[task]
@@ -155,7 +155,7 @@ These operations break replay because they can return different results each tim
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[task]
@@ -349,7 +349,7 @@ ORDER BY event_id;
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 /// Task: Charge credit card via Stripe

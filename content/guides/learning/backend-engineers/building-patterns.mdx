@@ -24,7 +24,7 @@ First, let's get Orcher integrated into your application.
 
 ```toml
 [dependencies]
-orcher = "0.1"
+orcher-sdk = "0.18"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 ```
@@ -34,7 +34,7 @@ serde = { version = "1", features = ["derive"] }
 Create a `main.rs` that connects to the orchestrator via gRPC:
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -283,7 +283,7 @@ Now the orchestration logic:
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[workflow(name = "process_payment")]
 pub async fn process_payment(

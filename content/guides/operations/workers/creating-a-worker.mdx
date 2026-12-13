@@ -17,7 +17,7 @@ description: Build and configure an Orcher worker using the SDK builder APIs acr
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[workflow]
 async fn process_order(ctx: WorkflowContext, order: Order) -> Result<Receipt> {

@@ -74,7 +74,7 @@ When a child workflow fails, the error propagates to the parent's `await` call o
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(name = "resilient_order_processing", version = "1.0.0")]
@@ -279,7 +279,7 @@ The snippets below show the *shape* of a recursive tree walk — they are concep
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::client::OrcherClient;
+use orcher_sdk::client::OrcherClient;
 use anyhow::Result;
 
 async fn monitor_workflow_tree(parent_id: &str) -> Result<()> {

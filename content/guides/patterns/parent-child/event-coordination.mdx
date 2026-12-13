@@ -84,7 +84,7 @@ Parents can send events (signals) to child workflows to dynamically control thei
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use std::time::Duration;
 
@@ -155,7 +155,7 @@ pub async fn order_orchestrator(
 **Send expedite event from client:**
 
 ```rust
-use orcher::client::Client;
+use orcher_sdk::client::Client;
 
 async fn expedite_order(workflow_id: &str) -> Result<()> {
     let client = Client::connect("http://localhost:50051").await?;
