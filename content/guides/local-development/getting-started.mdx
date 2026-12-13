@@ -75,7 +75,7 @@ Check that it runs:
 orcher --version
 ```
 
-This guide was checked with `orcher 0.1.4`. Every release also has binaries and checksums on its [release page](https://github.com/orcher-io/cli/releases).
+This guide was checked with `orcher 0.1.6`. Every release also has binaries and checksums on its [release page](https://github.com/orcher-io/cli/releases).
 
 ## 2. Start the engine
 
@@ -101,7 +101,7 @@ The engine keeps running in the background and keeps its data in a Docker volume
 
 <Admonition type="note">
 
-Pass `--engine-version`. Without it, CLI 0.1.4 starts engine 0.6.2, which has no dashboard.
+Without `--engine-version`, CLI 0.1.6 starts engine 0.7.7. Pass `0.7.9` to run the engine release the SDKs are [tested with](/guides/core/guarantees#releases-and-upgrades).
 
 </Admonition>
 
@@ -182,12 +182,6 @@ cd hello-rs
 </Tabs>
 
 The task queue is named after the project. A worker takes work from one task queue, and a workflow is started on one, so the two names have to match.
-
-<Admonition type="note">
-
-CLI 0.1.4 pins the Python project to `orcher-sdk>=0.4.1,<0.5` and the Rust project to `orcher-sdk = "0.5"`. Both run as generated, but the SDK guides in these docs describe Python SDK 0.5 and Rust SDK 0.18, and the Rust 0.5 line lacks the replay check described in [Workflow development](/guides/local-development/workflow-development#changes-that-break-a-run-in-progress). Change the line to `orcher-sdk==0.5.0` in `requirements.txt`, or to `orcher-sdk = "0.18"` in `Cargo.toml`, and install again; the generated code runs unchanged on them. The TypeScript project installs the current `@orcher/sdk` 0.5 release.
-
-</Admonition>
 
 ## 4. Run the worker
 
