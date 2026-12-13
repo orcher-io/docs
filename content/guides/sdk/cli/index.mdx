@@ -9,11 +9,28 @@ Complete reference documentation for the **Orcher CLI** (`orcher`). Manage workf
 
 ## Installation
 
-### Using Cargo
+macOS and Linux:
 
 ```bash
-cargo install orcher-cli
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/orcher-io/cli/releases/latest/download/orcher-installer.sh | sh
 ```
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/orcher-io/cli/releases/latest/download/orcher-installer.ps1 | iex"
+```
+
+Or with a package manager:
+
+| Package manager | Command |
+|------|------|
+| Homebrew | `brew install orcher-io/tap/orcher` |
+| Cargo | `cargo install orcher` |
+| pip | `pip install orcher`, or run it without installing: `uvx orcher` |
+| npm | `npm install -g orcher`, or run it without installing: `npx orcher` |
+
+Every release has binaries and checksums on its [release page](https://github.com/orcher-io/cli/releases).
 
 ### Verify Installation
 
@@ -26,18 +43,20 @@ orcher --version
 ## Quick Start
 
 ```bash
-# Create a new project
-orcher new project my-app
+# Start a local engine in Docker: gRPC on localhost:50051, HTTP on localhost:8080
+orcher dev start
 
-# Configure a server context
-orcher config set-context local --server http://localhost:8080
+# Point a context at the engine's gRPC port (the built-in local context already does)
+orcher config set-context local --server http://localhost:50051
 
-# Start the server
-orcher server start --foreground
+# Create a Python project with a `hello` workflow, then run its worker (see its README)
+orcher new python my-app
 
-# Run a workflow
-orcher run my-workflow --param order_id=123
+# With the worker running, start the workflow and wait for its result
+orcher workflow start hello --task-queue my-app --input '"world"' --wait
 ```
+
+`--server` and the context's `server` are the engine's gRPC address (port 50051). The REST API, used for API keys, batch operations and log streaming, is on the HTTP port (8080) and is found from the same host unless `--api-url` says otherwise.
 
 ---
 
@@ -54,7 +73,7 @@ These flags apply to all commands:
 | `-v, --verbose` | `ORCHER_VERBOSE` | `false` | Enable debug logging |
 | `-q, --quiet` | `ORCHER_QUIET` | `false` | Suppress non-essential output |
 | `--no-color` | `NO_COLOR` | `false` | Disable colored output |
-| `--server` | `ORCHER_SERVER` | — | Override server URL |
+| `--server` | `ORCHER_SERVER` | the context's, else `http://localhost:50051` | The engine's gRPC address; `https://` uses TLS |
 | `--api-url` | `ORCHER_API_URL` | `--server` host on port `8080` | REST API address (the engine's HTTP port) |
 
 ---
