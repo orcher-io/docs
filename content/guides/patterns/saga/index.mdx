@@ -71,8 +71,8 @@ Call `commit()` when every step succeeds. On failure, the registered compensatio
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
-use orcher::workflow::Saga;
+use orcher_sdk::prelude::*;
+use orcher_sdk::workflow::Saga;
 
 #[workflow(name = "book_trip", version = "1.0.0")]
 pub async fn book_trip(ctx: WorkflowContext, req: TripRequest) -> Result<Confirmation> {
@@ -176,7 +176,7 @@ If you want full control — custom ordering, partial rollback, or conditional c
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 

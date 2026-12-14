@@ -29,7 +29,7 @@ Unlike configuration-driven orchestrators that require YAML or DSL definitions, 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[task]
 async fn validate_order(ctx: TaskContext, order: Order) -> Result<ValidatedOrder> {

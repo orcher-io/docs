@@ -124,7 +124,7 @@ workflow arrives as a workflow error in every SDK, not as a generic failure.
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::error::{ClientError, Error};
+use orcher_sdk::error::{ClientError, Error};
 
 match result {
     Err(Error::Client(ClientError::WorkflowNotFound { workflow_id, .. })) => { /* ... */ }

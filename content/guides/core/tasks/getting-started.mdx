@@ -44,7 +44,7 @@ ctx.execute<TOutput>(
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[workflow(version = "1.0.0")]
 async fn payment_workflow(
@@ -224,7 +224,7 @@ ctx.executeTask<I, O>(
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 // 1. Define a reusable task (registered globally)
 #[task(name = "send_email")]
@@ -494,7 +494,7 @@ async def order_workflow(ctx: WorkflowContext, order: Order) -> Receipt:
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 

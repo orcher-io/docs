@@ -35,7 +35,7 @@ const total = await cart.getTotal();
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::Client;
+use orcher_sdk::Client;
 
 let client = Client::connect("http://localhost:50051").await?;
 
@@ -101,7 +101,7 @@ await worker.run();
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::WorkerBuilder;
+use orcher_sdk::WorkerBuilder;
 
 let worker = WorkerBuilder::new("cart-worker")
     .server_url("http://localhost:50051")

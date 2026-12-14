@@ -168,7 +168,7 @@ await ctx.execute_task(update_subscription, user_id=user.id)       # ✓ Journal
     </div>
   ))}
   <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">The card is charged once and the email sent once — no matter where the crash lands.</span>
+    <span className="text-[10px] text-foreground-muted">A step that finished is never run again. One a crash cuts off runs again, so the charge and the email carry an idempotency key (<Link href="/guides/core/guarantees#tasks-run-at-least-once">Guarantees</Link>).</span>
   </div>
 </div>
 

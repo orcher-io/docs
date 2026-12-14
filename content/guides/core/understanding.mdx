@@ -9,7 +9,7 @@ Orcher is a **durable execution engine** — it makes your code survive failures
 
 - **Automatic checkpointing** — Every task result is saved before being returned to your workflow
 - **Crash recovery** — Any worker can resume any workflow from its last checkpoint
-- **No duplicate side effects** — Completed tasks return cached results on replay
+- **Completed steps are not repeated** — A task that finished returns its journaled result on replay. A task cut off by a crash runs again (at least once), so give its side effects an idempotency key ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once))
 - **Complete audit trail** — The journal records every step, its result, and when it happened
 
 ---
@@ -75,7 +75,7 @@ With Orcher, every step is journaled. After a crash, the workflow resumes from t
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[workflow(name = "process_order")]
 async fn process_order(ctx: WorkflowContext, order: Order) -> Result<OrderResult> {
@@ -156,7 +156,7 @@ Workflow code must be **deterministic** — given the same inputs and task resul
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[workflow(name = "onboard_customer")]
 async fn onboard_customer(ctx: WorkflowContext, customer: NewCustomer) -> Result<OnboardResult> {
@@ -265,7 +265,7 @@ A task is a unit of work that performs one specific action — calling an API, w
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[task(name = "charge_card", timeout = 30, retry_policy(max_attempts = 3, backoff_coefficient = 2.0))]
 async fn charge_card(ctx: TaskContext, input: ChargeInput) -> Result<ChargeResult> {
@@ -357,7 +357,7 @@ This is why workflow code must be deterministic. If you use `Math.random()` dire
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 // BAD: Non-deterministic — different value on replay breaks journal alignment
 #[workflow(name = "bad_workflow")]
@@ -473,7 +473,7 @@ When operations span multiple services, you can't use a single database transact
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[workflow(name = "transfer_money")]
 async fn transfer_money(ctx: WorkflowContext, transfer: Transfer) -> Result<TransferResult> {

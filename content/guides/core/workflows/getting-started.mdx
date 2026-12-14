@@ -18,7 +18,7 @@ A workflow is defined using language-specific decorators or macros and receives 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 // Define a workflow with the #[workflow] macro
@@ -66,7 +66,7 @@ pub async fn log_greeting(_ctx: TaskContext, message: String) -> Result<()> {
 **Start the workflow:**
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
@@ -281,7 +281,7 @@ Each SDK implements this differently, but the principle is the same: **reference
 In Rust, the `#[task]` macro generates a type-safe const with the same name as your function. You pass this const (not a string) to `execute_task`, so the compiler catches typos and enforces input/output types.
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 // Define a registered task
@@ -421,7 +421,7 @@ Use `execute` when:
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(name = "order_workflow", version = "1.0.0")]
@@ -664,7 +664,7 @@ Child workflows run independently — they have their own journal, their own ret
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(
@@ -760,7 +760,7 @@ This makes durable timers suitable for delays of any length — minutes, hours, 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use std::time::Duration;
 
@@ -841,7 +841,7 @@ Events are identified by name. When an external system calls `send_event("approv
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use std::time::Duration;
 
@@ -926,7 +926,7 @@ Workflows can send events to other workflows. This enables **workflow-to-workflo
   <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(

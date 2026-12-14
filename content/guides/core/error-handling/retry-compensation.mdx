@@ -19,7 +19,7 @@ When a task fails due to a transient error — such as a network timeout, a temp
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 // Simple retry with exponential backoff
@@ -214,7 +214,7 @@ The Saga pattern provides a way to maintain data consistency across multiple ste
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(name = "booking_saga", version = "1.0.0")]

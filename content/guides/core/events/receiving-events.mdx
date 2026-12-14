@@ -20,7 +20,7 @@ Use `wait_for_event()` inside a workflow to suspend execution until an external 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use serde::Deserialize;
 
@@ -167,7 +167,7 @@ External systems send events using the workflow handle's `send_event()` method. 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[tokio::main]
@@ -273,7 +273,7 @@ Use `wait_for_event_with_timeout()` to set a deadline on how long the workflow w
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use std::time::Duration;
 
@@ -412,7 +412,7 @@ Workflows can wait for multiple events in sequence to implement multi-step appro
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[task]

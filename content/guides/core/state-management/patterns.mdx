@@ -24,7 +24,7 @@ Track how far a batch workflow has progressed. External systems can query the pr
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[task]
@@ -225,7 +225,7 @@ Model workflow execution as a state machine with well-defined transitions. Each 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -431,7 +431,7 @@ Collect results from multiple steps into aggregate state. This pattern is useful
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[task]
@@ -603,7 +603,7 @@ Define query handlers inside your workflow to expose state to external callers. 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow]
@@ -712,7 +712,7 @@ Use the Orcher client SDK to query a running workflow's state from outside the w
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[tokio::main]

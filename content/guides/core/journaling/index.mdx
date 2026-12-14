@@ -1,11 +1,11 @@
 ---
 id: 'journaling'
 title: 'Automatic Journaling'
-description: 'Learn how Orcher automatically journals workflow executions to provide durable, replay-safe workflows that survive failures without duplicate side effects.'
+description: 'Learn how Orcher automatically journals workflow executions to provide durable, replay-safe workflows that survive failures without repeating completed steps.'
 sidebar_label: 'Journaling'
 ---
 
-Automatic journaling is the foundation of Orcher's durable execution model. Every step in a workflow is recorded to PostgreSQL, enabling workflows to survive crashes and resume exactly where they left off — without re-executing completed steps.
+Automatic journaling is the foundation of Orcher's durable execution model. Every step in a workflow is recorded to PostgreSQL, enabling workflows to survive crashes and resume where they left off — without re-executing completed steps. A step that a crash cut off before its result was recorded runs again, so its side effects should carry an idempotency key ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once)).
 
 When a workflow runs, Orcher records every step's result to two storage layers:
 

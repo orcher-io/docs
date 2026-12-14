@@ -19,7 +19,7 @@ The circuit breaker pattern prevents cascading failures by stopping requests to 
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -233,7 +233,7 @@ Graceful degradation ensures your workflow returns useful results even when prim
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 
 #[workflow(name = "degradation_workflow", version = "1.0.0")]
@@ -400,7 +400,7 @@ Timeouts prevent workflows from hanging indefinitely when a task or external cal
 <TabPanel id="rust" label="Rust">
 
 ```rust
-use orcher::prelude::*;
+use orcher_sdk::prelude::*;
 use anyhow::Result;
 use std::time::Duration;
 

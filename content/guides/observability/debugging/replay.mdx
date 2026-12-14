@@ -22,15 +22,14 @@ Crash During Step 3:
 Recovery (Replay):
   Step 1: validate_order → Read Result A from journal (NOT re-executed)
   Step 2: process_payment → Read Result B from journal (NOT re-executed)
-  Step 3: ship_order → Resume execution from crash point
-  ✓ Workflow completes without duplicate side effects
+  Step 3: ship_order → Runs again from the start (it had not finished)
+  ✓ Workflow completes
 ```
 
 Key points:
 
 - Completed steps are **never re-executed** — results are read from the PostgreSQL journal
-- Only the incomplete step is **resumed**
-- No side effects are duplicated (payments aren't charged twice)
+- The step the crash cut off **runs again** from the start: tasks run at least once, so any side effect it had already caused (a shipment booked, an email sent) can happen twice unless the task passes an idempotency key ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once))
 - The journal is the source of truth for what happened
 
 ## Debugging Replay Issues
