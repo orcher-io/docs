@@ -38,12 +38,12 @@ orcher config set-context <context> [OPTIONS]
 
 # Examples
 orcher config set-context production --server https://orcher.example.com --namespace prod --timeout 60
-orcher config set-context local --server http://localhost:8080
+orcher config set-context local --server http://localhost:50051
 ```
 
 | Option | Description |
 |--------|-------------|
-| `--server` | Server URL |
+| `--server` | The engine's gRPC address, e.g. `http://localhost:50051` |
 | `--namespace` | Default namespace |
 | `--timeout` | API timeout (seconds) |
 
@@ -156,7 +156,7 @@ current-profile: default
 
 contexts:
   local:
-    server: "http://localhost:8080"
+    server: "http://localhost:50051"
     auth:
       type: none
     timeout: "30s"
