@@ -1,58 +1,48 @@
 ---
 id: sdk
 title: SDK Reference
-description: Official Orcher SDKs for building durable workflows
+description: The Orcher SDKs for Python, TypeScript and Rust, what each offers, and how to install them
 ---
 
 # SDK Reference
 
-Orcher provides official SDKs for building type-safe, durable workflows in your favorite programming languages.
+Orcher has three SDKs: Python, TypeScript and Rust. Each one lets you write workflows and tasks as plain async functions, run them in a worker, and start and query them with a client. All three run on the same native core, which speaks the engine's protocol and replays workflows, so a run behaves the same whichever language its worker is written in.
 
-## Available SDKs
+Each SDK is pre-1.0: its API may change between minor releases, and its changelog lists what changed.
 
-### Rust SDK
+## Choose your SDK
 
-The official Rust SDK for Orcher provides a high-level, ergonomic API for building durable workflows with compile-time guarantees.
+| | Python | TypeScript | Rust |
+| --- | --- | --- | --- |
+| Package | [`orcher-sdk`](https://pypi.org/project/orcher-sdk/) on PyPI, imported as `orcher` | [`@orcher/sdk`](https://www.npmjs.com/package/@orcher/sdk) on npm | [`orcher-sdk`](https://crates.io/crates/orcher-sdk) on crates.io, used as `orcher_sdk` |
+| Install | `pip install orcher-sdk` | `npm install @orcher/sdk` | `cargo add orcher-sdk` |
+| Needs | Python 3.11 or later | Node.js 22 or later | A Tokio runtime |
+| Defining workflows and tasks | `@workflow` and `@task` decorators on async functions | `task()` and `workflow()` functions, or `@Workflow`, `@Tasks` and `@Task` decorated classes | `#[workflow]` and `#[task]` attribute macros on async functions |
+| Registration | When the module is imported | When the module is imported | At startup, for everything linked into the binary |
+| Grouping tasks | A `@tasks` class, constructed with its dependencies | A `@Tasks()` class, whose constructor dependencies are injected | `#[tasks]` on a struct, with shared defaults |
+| Guide | [Python SDK](/guides/sdk/python) | [TypeScript SDK](/guides/sdk/typescript) | [Rust SDK](/guides/sdk/rust) |
 
-**Features:**
-- Type-safe workflows and tasks
-- Automatic journaling and replay
-- Macro-based workflow/task registration
-- Virtual actors support
-- Comprehensive testing utilities
+The Python package named `orcher` on PyPI is the [command-line tool](/guides/sdk/cli), not the SDK.
 
-[View Rust SDK Documentation →](/guides/sdk/rust)
+## What every SDK has
 
-### Coming Soon
+- **Durable workflows**: each step is journaled, and an interrupted run resumes on any worker from the last step it completed.
+- **Tasks with retry policies**: per-task attempts, backoff and timeouts, and error types that are never retried.
+- **Timers and events**: a workflow can sleep for days or wait for an event sent from outside it.
+- **Child workflows**: start other workflows and run them in parallel.
+- **Actors**: stateful objects with a single writer per key.
+- **Sessions**: route a series of tasks to the same worker.
+- **Testing**: run workflows in memory, with mocked tasks and a clock you control.
+- **Payload encryption**: encrypt inputs and results before they leave your process.
+- **Authentication**: API keys and namespaces for engines that require them.
 
-- **TypeScript SDK** - Full-featured TypeScript/JavaScript SDK
-- **Python SDK** - Pythonic workflows with async/await
-- **Go SDK** - Idiomatic Go SDK for distributed workflows
+## Getting started
 
-## SDK Comparison
+The [quickstart](/guides/getting-started/quickstart) starts an engine on your machine and runs the same order workflow in Python, TypeScript or Rust. Then read the guide for your language:
 
-| Feature | Rust | TypeScript | Python | Go |
-|---------|------|------------|--------|-----|
-| Type Safety | ✔ Full | ✔ Full | ⚠️ Partial | ✔ Full |
-| Compile-time Checks | ✔ | ✔ | ❌ | ✔ |
-| Auto-registration | ✔ | 🚧 | 🚧 | 🚧 |
-| Virtual Actors | ✔ | 🚧 | 🚧 | 🚧 |
-| Testing Utilities | ✔ | 🚧 | 🚧 | 🚧 |
-
-**Legend:**
-**✔** Available
-- 🚧 In Development
-- ❌ Not Available
-- ⚠️ Limited Support
-
-## Getting Started
-
-Choose your SDK and follow the installation guide:
-
-1. **[Rust SDK](/guides/sdk/rust)** - Start building with Rust
-2. **TypeScript SDK** (Coming Soon) - JavaScript/TypeScript workflows
-3. **Python SDK** (Coming Soon) - Python async workflows
-4. **Go SDK** (Coming Soon) - Go-based orchestration
+1. **[Python SDK](/guides/sdk/python)**: workflows, tasks, the worker, the client, actors, sessions and testing.
+2. **[TypeScript SDK](/guides/sdk/typescript)**: the same topics, with both ways of defining workflows and tasks.
+3. **[Rust SDK](/guides/sdk/rust)**: the same topics, with the crate's feature flags.
 
 ## Community SDKs
 
