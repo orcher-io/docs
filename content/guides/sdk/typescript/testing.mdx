@@ -93,9 +93,7 @@ It does not implement `execute`, `sleepWithId`, `waitForEventWithTimeout`, `star
 needs a registration step the environment does not expose. Test workflows that use these against
 a real engine, or move the logic they guard into functions you can test directly.
 
-The environment also does not replay, so it does not check determinism. Since tasks never
-suspend in it, a missing `isWorkflowSuspension()` check is not caught either: review `catch`
-blocks in workflows with that in mind.
+The environment also does not replay, so it does not check determinism.
 
 ---
 

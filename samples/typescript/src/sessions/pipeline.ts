@@ -1,5 +1,5 @@
 // Pinning a series of tasks to one worker with a session.
-import { isWorkflowSuspension, task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
+import { task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
 
 // [start:tasks]
 // Worker-local state the tasks share: it exists only in the process that set it.
@@ -47,8 +47,6 @@ export const transcodeVideo = workflow({
       session.complete(); // release the worker's slot
       return { ok: true, location };
     } catch (err) {
-      // Waiting for a task is not a failure: leave the session open.
-      if (isWorkflowSuspension(err)) throw err;
       // A real failure. Release the slot and report it in the result: a workflow
       // that throws sends nothing else from that activation, complete() included.
       session.complete();

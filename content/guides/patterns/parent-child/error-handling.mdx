@@ -93,8 +93,6 @@ pub async fn resilient_order_processing(
         Ok(result) => {
             results.payment = Some(result);
         }
-        // Re-throw the suspend signal — never treat it as a child failure.
-        Err(e) if e.is_suspend() => return Err(e.into()),
         Err(e) => {
             eprintln!("Primary payment failed: {}", e);
 
@@ -107,7 +105,6 @@ pub async fn resilient_order_processing(
                 Ok(result) => {
                     results.payment = Some(result);
                 }
-                Err(e) if e.is_suspend() => return Err(e.into()),
                 Err(e) => {
                     eprintln!("Fallback payment also failed: {}", e);
                     results.errors.push(format!("Payment failed: {}", e));
@@ -124,7 +121,6 @@ pub async fn resilient_order_processing(
 
         match fulfillment_handle.result::<FulfillmentResult>().await {
             Ok(result) => results.fulfillment = Some(result),
-            Err(e) if e.is_suspend() => return Err(e.into()),
             Err(e) => {
                 results.errors.push(format!("Fulfillment failed: {}", e));
             }
@@ -142,7 +138,7 @@ pub async fn resilient_order_processing(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, WorkflowContext, isWorkflowSuspension } from '@orcher/sdk';
+import { Workflow, WorkflowContext } from '@orcher/sdk';
 
 interface ProcessingResult {
   success: boolean;
@@ -168,8 +164,6 @@ class ResilientOrderProcessing {
 
       results.payment = await paymentHandle.result<PaymentResult>();
     } catch (e) {
-      // Never swallow the suspend signal — re-throw it before handling failure.
-      if (isWorkflowSuspension(e)) throw e;
       console.error('Primary payment failed:', e);
 
       // Fallback to secondary processor
@@ -181,7 +175,6 @@ class ResilientOrderProcessing {
 
         results.payment = await fallbackHandle.result<PaymentResult>();
       } catch (fallbackError) {
-        if (isWorkflowSuspension(fallbackError)) throw fallbackError;
         console.error('Fallback payment also failed:', fallbackError);
         results.errors.push(`Payment failed: ${fallbackError}`);
       }
@@ -197,7 +190,6 @@ class ResilientOrderProcessing {
 
         results.fulfillment = await fulfillmentHandle.result<FulfillmentResult>();
       } catch (e) {
-        if (isWorkflowSuspension(e)) throw e;
         results.errors.push(`Fulfillment failed: ${e}`);
       }
     }

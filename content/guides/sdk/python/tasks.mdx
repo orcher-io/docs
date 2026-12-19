@@ -26,7 +26,7 @@ The first parameter is the `TaskContext`; the rest are the task's inputs, which 
 | `retry_policy` | engine default | A `RetryPolicy`, or a dict (see [Retries](#retries)) |
 | `retry` | none | Shorthand for `RetryPolicy(max_attempts=retry)`; ignored when `retry_policy` is given |
 | `timeout` | 300 seconds | How long one attempt may run, in seconds |
-| `heartbeat_timeout` | engine default, 60 seconds | How long an attempt may go without a heartbeat, in seconds |
+| `heartbeat_timeout` | engine default, 30 seconds | How long an attempt may go without a heartbeat, in seconds |
 
 A workflow can override `retry_policy`, `timeout` and `heartbeat_timeout` for a single call; see [per-call options](/guides/sdk/python/workflows#per-call-options).
 
@@ -104,7 +104,7 @@ A dict policy uses seconds and `non_retryable_errors`:
 
 ## Heartbeats
 
-The worker heartbeats every task it runs, on its own, for as long as the task runs. A long task needs no heartbeat code to stay alive, and if its worker dies the heartbeats stop, the attempt times out after its heartbeat timeout, and the engine runs it again.
+The worker heartbeats every task it runs, on its own, for as long as the task runs. A long task needs no heartbeat code to stay alive. If its worker dies, the engine times the attempt out and runs the task again, usually within seconds ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once)); the heartbeat timeout is the backstop.
 
 `ctx.heartbeat(details)` is for reporting progress. It never waits, and however often you call it, no more heartbeats are sent than the worker's own; the latest details go with the next one:
 

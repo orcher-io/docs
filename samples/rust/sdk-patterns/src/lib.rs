@@ -90,8 +90,8 @@ pub async fn resize_all(ctx: WorkflowContext, urls: Vec<String>) -> Result<Vec<S
         .into_iter()
         .map(|url| ctx.execute_task::<_, _, String>(resize_image, url));
 
-    // `join_all` polls every call. `try_join_all` would stop at the first
-    // call still running and schedule the rest one activation at a time.
+    // `join_all` waits for every call, then the collect returns the first
+    // failure, if any.
     futures::future::join_all(calls)
         .await
         .into_iter()
@@ -204,8 +204,7 @@ pub async fn import_all(ctx: WorkflowContext, record_ids: Vec<String>) -> Result
             Ok(()) => result.succeeded += 1,
             // Only a task that failed for good counts as a failed record.
             Err(Error::Workflow(WorkflowError::TaskFailed { .. })) => result.failed.push(record_id),
-            // Anything else, the suspension signal included, ends this
-            // activation: pass it on.
+            // Any other error fails the workflow.
             Err(other) => return Err(other),
         }
         ctx.set_state("progress", &result.succeeded)?;

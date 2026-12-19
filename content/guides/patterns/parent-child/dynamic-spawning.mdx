@@ -107,9 +107,6 @@ pub async fn monthly_billing(
     for handle in handles {
         match handle.result::<InvoiceResult>().await {
             Ok(result) => results.push(result),
-            // Never swallow the suspend signal — re-throw it so the runtime can
-            // pause the parent until the child completes.
-            Err(e) if e.is_suspend() => return Err(e.into()),
             Err(e) => {
                 eprintln!("Invoice failed: {}", e);
                 // Continue processing others

@@ -1,5 +1,5 @@
 // The workflow the testing samples exercise.
-import { Duration, isWorkflowSuspension, task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
+import { Duration, task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
 
 export interface Order {
   orderId: string;
@@ -38,7 +38,6 @@ export const orderWorkflow = workflow({
     try {
       await ctx.executeTask(reserveStock, order.orderId);
     } catch (err) {
-      if (isWorkflowSuspension(err)) throw err;
       await ctx.executeTask(refund, chargeId);
       return { status: 'refunded' };
     }

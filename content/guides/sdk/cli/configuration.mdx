@@ -84,30 +84,25 @@ Manage authentication. Tokens are stored securely in your platform's keychain (m
 ### `auth login`
 
 ```bash
-orcher auth login [OPTIONS]
+orcher auth login [--server <URL>]
 
-# Device flow (OAuth)
-orcher auth login --device --provider github
+# Prompts for the token or API key
+orcher auth login
 
-# Token-based
-orcher auth login --token
-
-# Basic auth
-orcher auth login --username user@example.com
-
-# Specify server
-orcher auth login --server https://orcher.example.com --device
+# Or pipe it in, as in a script
+echo "$ORCHER_API_KEY" | orcher auth login --token --server https://orcher.example.com
 ```
 
 | Option | Description |
 |--------|-------------|
-| `--server` | Server URL to authenticate against |
-| `--token` | Token-based authentication (prompts for token) |
-| `--device` | OAuth device flow (opens browser) |
-| `--provider` | OAuth provider: github, google, microsoft (requires `--device`) |
-| `-u, --username` | Username for basic auth (prompts for password) |
+| `--server` | The engine to log in to. Default: the current context's server |
+| `--token` | Log in with an API key or access token. This is also what `auth login` does with no flag |
 
-The `ORCHER_TOKEN` environment variable takes highest priority over any stored credentials.
+The CLI checks the key by making an authenticated call to that engine, stores it for the context and makes the context current. If no engine answers at that address, the error says to pass `--server`.
+
+API-key login is the only method in CLI 0.1.7. Password and device (OAuth) login need a hosted login gateway, which is not available yet, so they are hidden from `--help`.
+
+The `ORCHER_TOKEN` and `ORCHER_API_KEY` environment variables take priority over any stored credentials.
 
 ### `auth logout`
 

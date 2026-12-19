@@ -121,8 +121,9 @@ order id, and pass it to the service you call.
 ## Heartbeats
 
 The worker heartbeats every task it runs, on its own, for as long as the task runs. A long task
-needs no heartbeat code to stay alive, and if its worker dies the heartbeats stop, the attempt
-times out after its heartbeat timeout, and the engine runs it again.
+needs no heartbeat code to stay alive. If its worker dies, the engine times the attempt out and
+runs the task again, usually within seconds ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once));
+the heartbeat timeout is the backstop.
 
 `ctx.heartbeat()` and `ctx.heartbeatWithDetails(details)` are optional. Call them to record how
 far the task has got, and to learn that it was canceled: both throw a `TaskError` with code

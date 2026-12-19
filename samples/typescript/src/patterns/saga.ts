@@ -1,5 +1,5 @@
 // A saga: undo the completed steps when a later one fails.
-import { Saga, isWorkflowSuspension, workflow, type WorkflowContext } from '@orcher/sdk';
+import { Saga, workflow, type WorkflowContext } from '@orcher/sdk';
 import { bookingTasks, type Trip } from './tasks';
 
 // [start:saga]
@@ -19,9 +19,7 @@ export const bookTrip = workflow({
       saga.commit();
       return [hotel, flight, charge];
     } catch (err) {
-      // Waiting for a task arrives here as a thrown suspension. Re-throw it first,
-      // or every healthy run cancels its own bookings.
-      if (isWorkflowSuspension(err)) throw err;
+      // Only a step that failed lands here: a step still waiting throws nothing.
       await saga.compensate(); // newest first; a failing compensation is logged and skipped
       throw err;
     }
@@ -35,9 +33,8 @@ export const bookTripSteps = workflow({
   run: async (ctx: WorkflowContext, trip: Trip): Promise<string> => {
     const saga = new Saga();
     // addStep runs the action and registers the compensation together. If the
-    // action fails it compensates the earlier steps and re-throws; a suspension
-    // passes through untouched. Use it when the compensation does not need the
-    // action's result.
+    // action fails it compensates the earlier steps and re-throws. Use it when
+    // the compensation does not need the action's result.
     await saga.addStep(
       () => ctx.executeTask(bookingTasks.bookHotel, trip),
       () => ctx.executeTask(bookingTasks.cancelHotel, `hotel_${trip.hotelId}`),

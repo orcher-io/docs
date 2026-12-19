@@ -187,8 +187,8 @@ async fn reserve_or_backorder(ctx: WorkflowContext, order_id: String) -> Result<
         })) => Ok(format!(
             "{order_id} backordered after {attempts} attempts: {reason}"
         )),
-        // Everything else, including the suspension signal the SDK uses while
-        // the task is still running, must be returned unchanged.
+        // Any other error fails the workflow. A task that is still running
+        // never gets here: the step doesn't return until it has finished.
         Err(other) => Err(other),
     }
 }

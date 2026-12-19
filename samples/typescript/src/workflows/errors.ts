@@ -2,7 +2,6 @@
 import {
   ExecutionErrorCode,
   WorkflowError,
-  isWorkflowSuspension,
   workflow,
   type WorkflowContext,
 } from '@orcher/sdk';
@@ -16,8 +15,6 @@ export const chargeOrRemind = workflow({
       const charge = await ctx.executeTask(chargePayment, order);
       return charge.chargeId;
     } catch (err) {
-      // Waiting for the task also arrives here as a thrown suspension: pass it on.
-      if (isWorkflowSuspension(err)) throw err;
       if (err instanceof WorkflowError && err.code === ExecutionErrorCode.TASK_EXECUTION_FAILED) {
         // The task failed after its retries.
         await ctx.executeTask(orderTasks.sendReminder, order.email);

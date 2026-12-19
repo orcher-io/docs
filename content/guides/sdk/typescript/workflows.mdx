@@ -202,15 +202,20 @@ runs; the engine records it on each execution.
 A task that fails after its retries makes `ctx.executeTask()` throw a `WorkflowError` with code
 `TASK_EXECUTION_FAILED`. Uncaught, it fails the workflow.
 
-To catch it, know one thing about how waiting works: when the workflow reaches a step whose
-result isn't in the journal yet, `ctx.executeTask()` (and `sleep`, `waitForEvent`, child
-workflows and sessions) **throws** a suspension to stop the run until the result
-arrives. A `catch` around those calls sees that suspension too. Re-throw it first, with
-`isWorkflowSuspension()`, or the `catch` treats every wait as a failure:
+A `catch` around a step sees only the step's real failure. A step that has to wait for its result
+(`ctx.executeTask()`, `sleep`, `waitForEvent`, child workflows and sessions) throws nothing: its
+promise stays pending, and the run goes on in a later activation once the result is in the
+journal. So neither `catch` nor `finally` runs while a step is only waiting:
 
 <$CodeSample path="typescript/src/workflows/errors.ts" region="catch" />
 
-The same applies to `finally`: it runs on every suspension, so don't put steps in it.
+<Admonition type="note">
+
+Before `@orcher/sdk` 0.5.23, a waiting step threw a suspension into the workflow's code, and every
+`catch` had to re-throw it first with `isWorkflowSuspension()`. That check is still exported and
+harmless to keep, but it is always false now and can be removed.
+
+</Admonition>
 
 ---
 

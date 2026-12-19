@@ -3,7 +3,6 @@ import {
   ChildWorkflowFailedError,
   Duration,
   ParentClosePolicy,
-  isWorkflowSuspension,
   workflow,
   type WorkflowContext,
 } from '@orcher/sdk';
@@ -50,7 +49,6 @@ export const tolerant = workflow({
     try {
       return await ctx.executeChildWorkflow<string>('shipOrder', orderId);
     } catch (err) {
-      if (isWorkflowSuspension(err)) throw err; // waiting, not failing
       if (err instanceof ChildWorkflowFailedError) {
         return `not shipped: ${err.reason}`;
       }

@@ -33,7 +33,7 @@ A task function is `async`, takes `TaskContext` first and exactly one input afte
 | `retry_policy(max_attempts, initial_interval, max_interval, backoff_coefficient)` | 3, 1, 60, 2.0 | The full policy, intervals in seconds. Takes precedence over `retry`. |
 | `non_retryable_errors = ["Type", ...]` | | Error types that fail the task at once ([Non-retryable errors](#non-retryable-errors)). |
 | `timeout` / `timeout_mins` | 300 s | Limit on one attempt, in seconds or minutes. |
-| `heartbeat_timeout` | The engine's (60 s unless configured) | Seconds without a heartbeat before the attempt is considered lost. Must be less than `timeout`. |
+| `heartbeat_timeout` | The engine's (30 s unless configured) | Seconds without a heartbeat before the attempt is considered lost. Must be less than `timeout`. |
 
 A task with no retry attributes gets 3 attempts with the default backoff.
 
@@ -83,7 +83,7 @@ Each task is registered under its method name (or its `name`), not prefixed with
 
 ## Heartbeats
 
-The worker heartbeats every running task on its own, whatever the task's code does, so a long task needs no heartbeat code to stay alive. If its worker dies, the heartbeats stop, the engine treats the attempt as lost once `heartbeat_timeout` passes, and the task is retried on another worker.
+The worker heartbeats every running task on its own, whatever the task's code does, so a long task needs no heartbeat code to stay alive. If its worker dies, the engine treats the attempt as lost, usually within seconds ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once)) and at the latest once `heartbeat_timeout` passes, and the task is retried on another worker.
 
 `ctx.heartbeat()` and `ctx.heartbeat_with_details(details)` add a heartbeat from the task's code, folded into the worker's own: they never wait, and calling them often doesn't send more. Use `heartbeat_with_details` to record progress:
 

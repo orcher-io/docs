@@ -95,7 +95,7 @@ async fn transcode_video(ctx: WorkflowContext, url: String) -> Result<String> {
             Err(Error::Workflow(WorkflowError::TaskFailed { .. })) if attempt < 3 => {
                 session.complete();
             }
-            // Includes the suspension signal: always pass it on.
+            // Any other error fails the workflow.
             Err(other) => return Err(other),
         }
     }

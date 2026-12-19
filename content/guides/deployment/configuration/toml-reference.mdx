@@ -5,16 +5,18 @@ description: 'Complete TOML configuration file reference for the Orcher orchestr
 sidebar_label: 'TOML Reference'
 ---
 
-Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults.
+Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.11; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.11/services/orchestrator/config.example.toml) has the same settings with longer notes.
 
 ## `[server]`
 
 ```toml
 [server]
-grpc_addr = "0.0.0.0:50051"       # gRPC bind address
-http_addr = "0.0.0.0:8001"        # HTTP bind address (metrics + health)
+grpc_addr = "127.0.0.1:50051"     # gRPC bind address
+http_addr = "127.0.0.1:8080"      # HTTP bind address (REST API, health, metrics, dashboard)
 max_concurrent_streams = 1000      # Maximum concurrent gRPC streams
 ```
+
+The defaults listen on this machine only. To serve other machines, bind `0.0.0.0` and set `[security] auth_mode`; the engine refuses to run open on another address unless started with `--insecure`.
 
 ## `[orchestrator]`
 
@@ -85,19 +87,22 @@ use_sync_match = false
 # Maximum waiters per queue for sync-match. Limits memory usage.
 max_waiters_per_queue = 10000
 
-# Worker affinity for cache locality. Routes consecutive tasks from the same
-# workflow to the same worker.
-affinity_enabled = true
-affinity_lease_secs = 30           # Affinity mapping duration
-affinity_max_lease_secs = 300      # Maximum affinity duration (prevents imbalance)
+# How long a run released to resume is held for the worker process that ran its
+# last activation and still holds its journal (milliseconds). 0 holds nothing.
+journal_holder_hold_ms = 100
 
-# Cleanup interval for expired waiters and affinity leases (seconds)
+# How long one workflow activation may run, renewing its claim, before its
+# renewals are refused (seconds). The cap on a workflow handler that never returns.
+max_activation_secs = 86400
+
+# Cleanup interval for expired waiters (seconds)
 routing_cleanup_interval_secs = 30
 ```
 
 **Validation rules:**
 - `claim_timeout_secs` must be greater than `reclaim_interval_secs`
-- `affinity_max_lease_secs` must be >= `affinity_lease_secs`
+
+`affinity_enabled`, `affinity_lease_secs` and `affinity_max_lease_secs` are ignored since engine 0.7.11: holding a resumed run for the worker that keeps its journal (`journal_holder_hold_ms`) replaced worker affinity. A file that sets them still loads, with a warning; remove them, as a later release will stop accepting them.
 
 ## `[timeout_watcher]`
 
@@ -106,9 +111,13 @@ Detects and handles task and workflow timeouts.
 ```toml
 [timeout_watcher]
 enabled = true                     # Enable timeout detection
-poll_interval_secs = 30            # How often to check for timeouts
+poll_interval_secs = 5             # How often to check for timeouts
 batch_size = 100                   # Tasks to process per poll
 grace_period_secs = 5              # Grace period before marking timeout
+
+# Heartbeat timeout for a task that sets none, when its worker heartbeats every
+# task on its own (current SDKs do). 0 disables.
+default_heartbeat_timeout_secs = 30
 
 # Individual timeout types (all enabled by default)
 enable_schedule_to_start = true    # Tasks scheduled but never claimed
@@ -116,6 +125,25 @@ enable_start_to_close = true       # Tasks started but never completed
 enable_heartbeat = true            # Long-running tasks that stopped heartbeating
 enable_workflow_timeout = true     # Workflows exceeding configured timeout
 ```
+
+A timeout fires up to `poll_interval_secs` plus `grace_period_secs` after it expires, which bounds how late a task whose worker crashed is retried when nothing else notices first. Environment overrides: `ORCHER_DEFAULT_HEARTBEAT_TIMEOUT_SECS`.
+
+## `[worker_liveness]`
+
+Releases what a dead worker process held, sooner than the claim and heartbeat timeouts would. Every engine records the worker processes it sees polling; a process that is gone has its unanswered activations handed to other workers and its running task attempts timed out and retried.
+
+```toml
+[worker_liveness]
+enabled = true                     # Release a lapsed process's work
+refresh_interval_secs = 5          # How often each engine records the processes it sees
+missed_refreshes = 3               # Unseen for 3 x 5s = 15s: taken for dead
+disconnect_grace_ms = 2000         # Every connection closed and no poll within 2s: taken for dead
+```
+
+- A killed worker's connections close at once, so `disconnect_grace_ms` is how soon its work is picked up again. 0 turns that off, leaving only the lapse. Behind a proxy that holds its own connections to the engine, a closing connection isn't seen and the lapse applies.
+- `missed_refreshes` must be at least 2, and `refresh_interval_secs × missed_refreshes` must be below `[polling] claim_timeout_secs`.
+- Set the same values on every engine of a deployment.
+- Environment overrides: `ORCHER_WORKER_LIVENESS_ENABLED`, `ORCHER_WORKER_LIVENESS_REFRESH_SECS`, `ORCHER_WORKER_LIVENESS_MISSED_REFRESHES`, `ORCHER_WORKER_DISCONNECT_GRACE_MS`.
 
 ## `[workflow_retry]`
 
@@ -134,6 +162,46 @@ default_initial_backoff_secs = 1      # First retry delay
 default_backoff_multiplier = 2.0      # Exponential multiplier (must be >= 1.0)
 default_max_backoff_secs = 300        # Maximum backoff cap (5 minutes)
 ```
+
+## `[child_reconciler]`
+
+The sweep that reports each child workflow's ending to its parent and applies parent close policies.
+
+```toml
+[child_reconciler]
+enabled = true                     # Off: only children that end through a worker reach their parent
+poll_interval_secs = 5             # Seconds between passes: the longest a parent waits to hear of a child
+batch_size = 500                   # Children handled per pass
+```
+
+## `[limits]`
+
+```toml
+[limits]
+grpc_max_message_bytes = 33554432  # Largest gRPC message sent or accepted (32 MiB)
+payload_max_bytes = 8388608        # Largest single payload (8 MiB)
+```
+
+An activation carries every task result and event payload its workflow has received, so `grpc_max_message_bytes` bounds a workflow's history as much as any one payload. `payload_max_bytes` applies to a workflow's input or result, a task's input or result, and an event's payload; it must be below `grpc_max_message_bytes`. A payload over the limit is refused where it enters, or fails the task or workflow that produced it, with an error that says so. Environment overrides: `ORCHER_GRPC_MAX_MESSAGE_BYTES`, `ORCHER_PAYLOAD_MAX_BYTES`.
+
+## `[cluster]`
+
+```toml
+[cluster]
+advertise_address = "10.0.0.12:50051"  # host:port other engines reach this one at
+```
+
+Used to relay a request to the engine that owns its workflow. Unset, the gRPC bind address is used if it names a concrete host; with a wildcard bind address (`0.0.0.0`) forwarding is off on this engine. `ORCHER_ADVERTISE_ADDR` overrides it.
+
+## `[ui]`
+
+```toml
+[ui]
+enabled = true                     # Serve the dashboard on http_addr
+dir = "/usr/share/orcher/ui"       # Where the dashboard's files are
+```
+
+The engine image installs the dashboard in that directory; with no `index.html` there, the engine serves the API alone and says so at start. `ORCHER_UI_ENABLED` and `ORCHER_UI_DIR` override these, and `--no-ui` turns the dashboard off.
 
 ## `[background_jobs]`
 
@@ -160,12 +228,24 @@ Authentication and TLS configuration.
 
 ```toml
 [security]
-# Authentication mode: "none", "api-key", "mtls", "api-key-and-mtls"
+# Authentication mode: "none", "api-key", "oidc", "mtls", "api-key-and-mtls"
 auth_mode = "none"
+
+# "single" or "multi": may a credential that belongs to no organization act?
+# "multi" requires auth_mode "api-key" or "api-key-and-mtls". Unset is single.
+# tenancy = "single"
 
 # API key validation cache
 api_key_cache_ttl_secs = 300           # Cache TTL (5 minutes)
 api_key_cache_max_entries = 10000      # Maximum cached entries
+
+# Tokens from your identity provider (Keycloak, Okta, Auth0, Azure AD, ...).
+# Required by auth_mode = "oidc"; with "api-key", accepted beside API keys.
+[security.oidc]
+issuer = "https://idp.example.com/realms/acme"   # exactly the tokens' `iss`
+audience = "orcher"                              # must be in the tokens' `aud`
+organization_claim = "org_id"                    # claim naming the caller's organization
+leeway_secs = 60                                 # allowed clock difference
 
 # TLS configuration (required when auth_mode includes "mtls")
 [security.tls]
