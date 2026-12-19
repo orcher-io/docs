@@ -7,7 +7,7 @@ sidebar_label: 'Manifests'
 
 ## Manifests
 
-All manifests live in `services/orchestrator/k8s/` and are referenced by `kustomization.yaml`.
+All manifests live in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/main/infra/k8s/deploy) in the engine repository and are referenced by `kustomization.yaml`. The manifests name the image `orcher/orchestrator`, a placeholder that Kustomize replaces; set it to the published image, `ghcr.io/orcher-io/orcher:0.7.11`, or your own copy of it.
 
 ### Deployment
 
@@ -41,7 +41,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: orchestrator
-          image: orcher/orchestrator:latest
+          image: ghcr.io/orcher-io/orcher:0.7.11
           ports:
             - name: grpc
               containerPort: 50051

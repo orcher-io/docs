@@ -9,7 +9,7 @@ sidebar_label: 'Cloud Providers'
 
 ### EKS (Elastic Kubernetes Service)
 
-The Kubernetes manifests in `services/orchestrator/k8s/` work directly on EKS:
+The Kubernetes manifests in `infra/k8s/deploy/` work directly on EKS:
 
 ```bash
 # Configure kubectl for EKS
@@ -22,7 +22,7 @@ kubectl create secret generic orcher-secrets \
   --from-literal=database-url='postgresql://orcher:PASSWORD@your-rds.us-east-1.rds.amazonaws.com:5432/orcher?sslmode=require'
 
 # Deploy
-cd services/orchestrator/k8s
+cd infra/k8s/deploy
 kubectl apply -k .
 ```
 
@@ -59,7 +59,7 @@ kubectl create secret generic orcher-secrets \
   --from-literal=database-url='postgresql://orcher:PASSWORD@/orcher?host=/cloudsql/project:region:instance'
 
 # Deploy
-cd services/orchestrator/k8s
+cd infra/k8s/deploy
 kubectl apply -k .
 ```
 
@@ -95,7 +95,7 @@ kubectl create secret generic orcher-secrets \
   --from-literal=database-url='postgresql://orcher:PASSWORD@your-server.postgres.database.azure.com:5432/orcher?sslmode=require'
 
 # Deploy
-cd services/orchestrator/k8s
+cd infra/k8s/deploy
 kubectl apply -k .
 ```
 

@@ -5,7 +5,7 @@ description: 'Deploy the Orcher orchestrator to Kubernetes with production-ready
 sidebar_label: 'Kubernetes'
 ---
 
-Orcher includes production-ready Kubernetes manifests in `services/orchestrator/k8s/` that deploy the orchestrator as a scalable Deployment with health checks, autoscaling, pod disruption budgets, and Prometheus integration. Manifests are managed with Kustomize for easy customization.
+Orcher includes production-ready Kubernetes manifests in the engine repository's [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/main/infra/k8s/deploy) that deploy the orchestrator as a scalable Deployment with health checks, autoscaling, pod disruption budgets, and Prometheus integration. Manifests are managed with Kustomize for easy customization.
 
 - **Kustomize-based** — Single `kubectl apply -k .` deploys all resources with consistent labels and namespace
 - **Autoscaling** — HorizontalPodAutoscaler scales from 3 to 10 replicas based on CPU and memory utilization
@@ -38,7 +38,8 @@ kubectl create secret generic orcher-secrets \
 ### 2. Deploy with Kustomize
 
 ```bash
-cd services/orchestrator/k8s
+cd infra/k8s/deploy
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.11
 kubectl apply -k .
 ```
 

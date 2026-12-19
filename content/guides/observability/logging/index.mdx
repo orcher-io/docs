@@ -5,13 +5,12 @@ description: 'Configure structured logging for the Orcher orchestrator'
 sidebar_label: 'Logging'
 ---
 
-Orcher uses the `tracing` crate for structured, leveled logging across all services. Logs are output to stdout in a configurable format — compact single-line for development, structured JSON for production, or pretty multi-line for debugging.
+The engine logs with the Rust `tracing` crate: structured, leveled events. Logs are output to stdout in a configurable format — compact single-line for development, structured JSON for production, or pretty multi-line for debugging.
 
 - **Structured fields** — Key-value pairs attached to every log event via `tracing` spans and fields
 - **Four output formats** — Compact (default), JSON (production), Pretty (debugging), Bunyan (Node.js compatibility)
 - **Environment variable config** — `LOG_LEVEL` and `LOG_FORMAT` control behavior, with `RUST_LOG` for fine-grained filtering
 - **Per-crate filtering** — Set different log levels for Orcher modules, SQLx, Tokio, and other dependencies
-- **Zero-config defaults** — Sensible defaults that work out of the box
 
 ---
 
@@ -24,18 +23,18 @@ Orcher uses the `tracing` crate for structured, leveled logging across all servi
 | `LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error` |
 | `LOG_FORMAT` | `compact` | Output format: `compact`, `json`, `pretty`, `bunyan` |
 | `RUST_LOG` | — | Fine-grained filter (overrides `LOG_LEVEL` when set) |
-| `SERVICE_NAME` | auto-detected | Service name included in log output |
-| `ENVIRONMENT` / `ORCHER_ENV` | — | Set to `production` for production defaults |
+
+`--log-level` and `--log-format` on the `orchestrator` command do the same as the first two.
 
 ```bash
-# Development (default)
-LOG_LEVEL=debug LOG_FORMAT=compact ./orcher-orchestrator
+# Development (add your usual -e DATABASE_URL=... and -p flags to each)
+docker run -e LOG_LEVEL=debug ghcr.io/orcher-io/orcher:0.7.11
 
 # Production
-LOG_LEVEL=info LOG_FORMAT=json ./orcher-orchestrator
+docker run -e LOG_LEVEL=info -e LOG_FORMAT=json ghcr.io/orcher-io/orcher:0.7.11
 
 # Debugging
-LOG_LEVEL=trace LOG_FORMAT=pretty ./orcher-orchestrator
+docker run -e LOG_LEVEL=trace -e LOG_FORMAT=pretty ghcr.io/orcher-io/orcher:0.7.11
 ```
 
 ### Per-Crate Filtering
@@ -51,51 +50,6 @@ RUST_LOG="orcher_dispatch::polling=trace,orcher=info"
 
 # Quiet everything except errors, with debug for your workflow
 RUST_LOG="warn,orcher_core::engine=debug"
-```
-
-### Initialization
-
-Services initialize logging early in `main()`:
-
-```rust
-use orcher_monitoring::logging::initialize_logging;
-
-fn main() -> Result<()> {
-    // Initialize with service name, level, and format
-    initialize_logging("orchestrator", "info", "json")?;
-
-    tracing::info!("Service started");
-    Ok(())
-}
-```
-
-Or read from environment variables automatically:
-
-```rust
-use orcher_monitoring::logging::init_from_env;
-
-fn main() -> Result<()> {
-    // Reads LOG_LEVEL, LOG_FORMAT, and SERVICE_NAME from env
-    init_from_env()?;
-    Ok(())
-}
-```
-
-Preset configurations are also available:
-
-```rust
-use orcher_monitoring::logging::{init_logging, LoggingConfig};
-
-// Production: JSON format, info level
-let config = LoggingConfig::for_production("orchestrator");
-
-// Development: Compact format, debug level
-let config = LoggingConfig::for_development("orchestrator");
-
-// Debugging: Pretty format, trace level, full metadata
-let config = LoggingConfig::for_debugging("orchestrator");
-
-init_logging(config)?;
 ```
 
 ---
@@ -161,5 +115,5 @@ From most to least verbose:
 - [Viewing Logs](/guides/observability/logging/viewing-logs) — CLI commands, Docker, and database queries
 - [Log Aggregation](/guides/observability/logging/aggregation) — Kubernetes, Grafana Loki, Elasticsearch, and performance
 - [Metrics](/guides/observability/metrics) — Prometheus metrics for monitoring
-- [Tracing](/guides/observability/tracing) — Distributed tracing with OpenTelemetry
+- [Tracing](/guides/observability/tracing) — OpenTelemetry spans from the Python SDK
 - [Debugging](/guides/observability/debugging) — Debug workflow execution
