@@ -56,11 +56,11 @@ A shared operation can still call the state's write methods; the mode is a decla
 
 ## Invoking operations
 
-Call an actor's operations from outside it with `ActorInvocationClient`, given a connected `Client`, the actor's name and the key of the instance. `invoke` sends the operation's input as JSON and returns its result decoded, and waits 30 seconds unless given `timeout_ms`:
+Call an actor's operations from outside it through a connected `Client`: `client.actor(actor, key)` returns an `ActorInvocationClient` for one instance. Pass the `@actor` class, or the actor's registered name as a string when the class isn't importable where the client runs. `invoke` sends the operation's input as JSON (a dict is spread into keyword arguments, as above) and returns its result decoded, and waits 30 seconds unless given `timeout_ms`:
 
 <$CodeSample path="python/actors/invoke.py" region="invoke" />
 
-Use the client while it is open: `invoke` goes through it. A workflow has no API for invoking an actor operation; call one from a task, which can open a client.
+`send` takes the same arguments and runs the operation without waiting for its result; a failure is logged, not raised. Use the client while it is open: both go through it. `ActorInvocationClient(client, "ShoppingCart", key)` builds the same thing by hand. A workflow has no API for invoking an actor operation; call one from a task, which can open a client.
 
 ---
 
