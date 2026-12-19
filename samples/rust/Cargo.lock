@@ -1191,10 +1191,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "orcher-sdk"
-version = "0.18.3"
+name = "orcher-proto"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c91b16057bb02ab462893b659540173dcf74803b0f8a4e3ad70a3ff2ec51abc7"
+checksum = "6b81bfbf14e50c9420825ed7659a1b847b6d9e23c3bd3f4707927af92fba2d71"
+dependencies = [
+ "prost",
+ "prost-types",
+ "protox",
+ "serde",
+ "tonic",
+ "tonic-build",
+]
+
+[[package]]
+name = "orcher-sdk"
+version = "0.18.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf0cb400ee814b8d3ef54ae0022fda1bac2ff9a0d60b284d1d933ee4c0c27fb3"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1206,7 +1220,7 @@ dependencies = [
  "metrics",
  "moka",
  "once_cell",
- "orcher-proto",
+ "orcher-proto 0.16.0",
  "orcher-sdk-core",
  "orcher-sdk-macros",
  "rand",
@@ -1223,9 +1237,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-core"
-version = "0.23.4"
+version = "0.23.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d228505a15d3925a1420cb1125cb50e062f720b5e378503b667813d87ca89e17"
+checksum = "d3bb4879e34c41441dcd2d5be2213387ae0f1000b58786897e9cc1f846f9eb98"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1236,7 +1250,7 @@ dependencies = [
  "futures",
  "h2",
  "lru",
- "orcher-proto",
+ "orcher-proto 0.19.0",
  "parking_lot",
  "prost",
  "prost-types",
@@ -1254,9 +1268,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-macros"
-version = "0.18.3"
+version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c56b788f51ac8bcdcf92f88bbb1c8ac01b28a227886320d9633c3f2d8d9fbd85"
+checksum = "fb5dadfb314b43d2b43926677dfa67232e1e8f061d25b07ead7a2493185c9517"
 dependencies = [
  "ctor",
  "darling",
