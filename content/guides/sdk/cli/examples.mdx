@@ -16,7 +16,7 @@ orcher config set-context production --server https://orcher.example.com --names
 
 # Authenticate to production
 orcher config use-context production
-orcher auth login --device --provider github
+orcher auth login   # prompts for the production engine's API key
 
 # Switch between contexts
 orcher config use-context staging
@@ -98,7 +98,7 @@ orcher auth status
 
 # Re-authenticate
 orcher auth logout
-orcher auth login --device --provider github
+orcher auth login
 
 # Use token directly
 export ORCHER_TOKEN="your-token"
