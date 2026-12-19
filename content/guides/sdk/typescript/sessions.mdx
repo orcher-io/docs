@@ -60,7 +60,7 @@ On replay the session comes from the journal; it is not created again.
 ## Limitations
 
 - **A session lives and dies with its worker.** If the worker stops while one of the session's
-  tasks is running, that task times out (its heartbeat timeout, a minute by default) and the
+  tasks is running, that task times out (its heartbeat timeout, 30 seconds by default) and the
   engine fails it and every other task on the session's queue as lost, so the workflow sees the
   failure and can open a new session. A task only waiting on the queue is caught by its own queue
   timeout, which by default is none.
