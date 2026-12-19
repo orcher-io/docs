@@ -78,7 +78,7 @@ except WorkflowError as e:
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { ExecutionErrorCode, ErrorCode } from '@orcher-io/sdk';
+import { ExecutionErrorCode, ErrorCode } from '@orcher/sdk';
 
 try {
   await handle.status();
@@ -155,7 +155,7 @@ except OrcherError as e:        # anything this SDK raises
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { WorkflowError, ClientError, OrcherError } from '@orcher-io/sdk';
+import { WorkflowError, ClientError, OrcherError } from '@orcher/sdk';
 
 try {
   await handle.result();

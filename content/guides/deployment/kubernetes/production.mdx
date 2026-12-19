@@ -95,13 +95,14 @@ The quick start uses `kubectl create secret` for simplicity. In production, use 
 Push to a private registry and update the Kustomize image reference:
 
 ```bash
-docker tag orcher/orchestrator:latest your-registry/orcher/orchestrator:v1.0.0
-docker push your-registry/orcher/orchestrator:v1.0.0
+docker pull ghcr.io/orcher-io/orcher:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.11 your-registry/orcher:0.7.11
+docker push your-registry/orcher:0.7.11
 ```
 
 ```bash
-cd services/orchestrator/k8s
-kustomize edit set image orcher/orchestrator=your-registry/orcher/orchestrator:v1.0.0
+cd infra/k8s/deploy
+kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.11
 kubectl apply -k .
 ```
 
@@ -183,7 +184,7 @@ grpcurl -plaintext localhost:50051 list
 Remove all resources:
 
 ```bash
-cd services/orchestrator/k8s
+cd infra/k8s/deploy
 kubectl delete -k .
 kubectl delete secret orcher-secrets -n orcher
 kubectl delete namespace orcher

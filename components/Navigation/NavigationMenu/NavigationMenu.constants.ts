@@ -710,12 +710,7 @@ export const operations: NavMenuConstant = {
         {
           name: 'Tracing',
           url: '/guides/observability/tracing',
-          items: [
-            { name: 'Overview', url: '/guides/observability/tracing' },
-            { name: 'Creating Spans', url: '/guides/observability/tracing/creating-spans' },
-            { name: 'Context Propagation', url: '/guides/observability/tracing/context-propagation' },
-            { name: 'Best Practices', url: '/guides/observability/tracing/best-practices' },
-          ],
+          items: [{ name: 'Overview', url: '/guides/observability/tracing' }],
         },
         {
           name: 'Debugging Workflows',

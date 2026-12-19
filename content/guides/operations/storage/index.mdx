@@ -16,7 +16,7 @@ Orcher uses **PostgreSQL** as its durable, ACID-compliant primary data store. Al
 
 ### What's Stored
 
-The orchestrator manages approximately 20 core tables via embedded migrations (V001–V023). The key tables are:
+The schema is created by the engine's migrations ([below](#migrations)). The key tables are:
 
 | Table | Purpose |
 |-------|---------|
@@ -110,24 +110,16 @@ max_wal_size = 4GB
 
 ### Migrations
 
-Migrations are **embedded in the orchestrator binary** and run automatically at startup in development mode. Each migration is versioned (V001–V023) with SHA256 checksums to prevent tampering.
+The schema is managed by `orcher-migrate`, which ships in the engine image next to the `orchestrator` binary. The orchestrator never migrates on its own: it refuses to start against a schema it does not match.
 
-Startup behavior is controlled by `SetupConfig`:
+The image's entrypoint runs `orcher-migrate run` against `DATABASE_URL` before it starts the engine, retrying while the database comes up. The database itself must exist. To manage the schema yourself, for example as a separate step before a rolling deploy, set `ORCHER_AUTO_MIGRATE=false` and run the migrations from the same image:
 
-| Mode | Auto-Create DB | Auto-Migrate | Fail on Pending |
-|------|---------------|-------------|-----------------|
-| **Development** | Yes | Yes | No |
-| **Production** | No | No | Yes |
-
-In production, run migrations separately before deploying the new binary:
-
-```rust
-use orcher_storage::setup::{SetupConfig, setup_database};
-
-// Production: fail if migrations are pending
-let config = SetupConfig::production();
-setup_database(&config).await?;
+```bash
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.11 orcher-migrate run
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.11 orcher-migrate status
 ```
+
+Releases that add migrations say so in [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md).
 
 ---
 
