@@ -7,7 +7,7 @@ sidebar_label: 'Patterns'
 
 Patterns that come up often, written against the Rust SDK. Each one is complete code that compiles against `orcher-sdk` 0.7.
 
-One rule runs through all of them: a step that hasn't finished yet returns the *suspension* error, and it must reach the worker unchanged. Handle the specific errors you mean to handle and return the rest ([Handling Failures](/guides/sdk/rust/workflows#handling-failures)).
+A step that hasn't finished yet doesn't return, so the error arms in these patterns see only real failures ([Handling Failures](/guides/sdk/rust/workflows#handling-failures)).
 
 ---
 
@@ -21,7 +21,7 @@ When a business operation spans several services, undo the steps that succeeded 
 - `execute_without_compensation()` runs a step with nothing to undo; its failure doesn't trigger compensation.
 - `saga.add_compensation(task, input)` registers a compensation for a step you ran yourself, and `saga.compensate(&ctx)` runs them on demand.
 - A failing compensation doesn't stop the others. Give compensations generous retries and make them safe to repeat.
-- `Saga` passes the suspension through, so it never compensates a step that is merely still running. It is in `orcher_sdk::workflow`.
+- `Saga` never compensates a step that is merely still running: such a step doesn't return until it has finished. It is in `orcher_sdk::workflow`.
 
 ---
 
@@ -29,7 +29,7 @@ When a business operation spans several services, undo the steps that succeeded 
 
 <$CodeSample path="rust/sdk-patterns/src/lib.rs" region="parallel" />
 
-All the tasks are scheduled in one activation and run on whichever workers are free. Collecting the `Vec<Result<_>>` into a `Result<Vec<_>>` returns the first error, which is the suspension while any task is still running.
+All the tasks are scheduled in one activation and run on whichever workers are free. The join returns once every task has finished. Collecting the `Vec<Result<_>>` into a `Result<Vec<_>>` then returns the first task's failure, if any.
 
 ---
 

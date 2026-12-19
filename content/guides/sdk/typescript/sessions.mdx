@@ -32,9 +32,10 @@ Each worker hosts at most 10 sessions at once. `session.complete()` frees the se
 its worker; nothing else does, short of the worker shutting down. So:
 
 - **Call `complete()` on every path that ends the session**, success and failure alike.
-- **Don't call it in `finally` or before re-throwing a suspension.** Waiting for a task throws a
-  suspension (see [handling failures](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow)),
-  and completing then would close the session while its tasks are still to come.
+- **Call it once the session's last task has finished**, on success or in the `catch` for a
+  real failure. A task that is still running throws nothing into the workflow (see
+  [handling failures](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow)), so a
+  `catch` around the session's tasks runs only when one of them fails.
 - **Don't throw after `complete()`.** A workflow that throws fails, and nothing else it did in
   that run of its code is sent to the engine, `complete()` included. Report the failure in the
   workflow's result instead, as the sample does.
@@ -76,5 +77,5 @@ On replay the session comes from the journal; it is not created again.
 ## Next Steps
 
 - [Tasks](/guides/sdk/typescript/tasks): task definitions and retries
-- [Workflows](/guides/sdk/typescript/workflows): suspension and failure handling
+- [Workflows](/guides/sdk/typescript/workflows): failure handling
 - [Patterns](/guides/sdk/typescript/patterns): common patterns

@@ -17,13 +17,12 @@ already done. The SDK's `Saga` keeps the list of compensations and runs them new
 
 <$CodeSample path="typescript/src/patterns/saga.ts" region="saga" />
 
-The `isWorkflowSuspension(err)` check is not optional. Waiting for a task makes
-`ctx.executeTask()` throw a suspension, and a `catch` without the check would compensate
-on every wait: a healthy run would cancel its own bookings. Register each compensation only once
-its step has succeeded, so a failed step is never "undone".
+The `catch` runs only when a step fails: a step that is still waiting throws nothing, so a healthy
+run never compensates. Register each compensation only once its step has succeeded, so a failed
+step is never "undone".
 
 `saga.addStep(action, compensation)` runs a step and registers its compensation in one call. It
-compensates and re-throws when the step fails, and lets a suspension through:
+compensates and re-throws when the step fails:
 
 <$CodeSample path="typescript/src/patterns/saga.ts" region="add-step" />
 

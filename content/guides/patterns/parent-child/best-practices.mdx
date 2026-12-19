@@ -126,8 +126,6 @@ Always catch and handle child workflow errors to prevent parent crashes. Decide 
 // Good - Graceful error handling
 match child_handle.result::<PaymentResult>().await {
     Ok(result) => process_success(result),
-    // Re-throw the suspend signal — never handle it as a child failure.
-    Err(e) if e.is_suspend() => return Err(e.into()),
     Err(e) => {
         eprintln!("Child failed: {}", e);
         handle_fallback().await?
@@ -147,8 +145,6 @@ try {
   const result = await childHandle.result<PaymentResult>();
   processSuccess(result);
 } catch (e) {
-  // Re-throw the suspend signal — never handle it as a child failure.
-  if (isWorkflowSuspension(e)) throw e;
   console.error('Child failed:', e);
   await handleFallback();
 }

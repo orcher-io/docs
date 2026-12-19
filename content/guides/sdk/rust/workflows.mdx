@@ -96,9 +96,11 @@ A task that fails for good, because its attempts are used up or it failed with a
 
 <$CodeSample path="rust/sdk-workflows/src/lib.rs" region="failures" />
 
-<Admonition type="caution">
+Error arms see only real failures. While a task, timer, child or event is still pending, the step doesn't return at all: the worker ends the activation, and the workflow carries on from that step in a later one, once the result is in the journal. So an error arm, a `?` or a catch-all such as `Err(_) => ...` never runs for a step that is merely waiting. The same holds under the test executor.
 
-While a task, timer, child or event is still pending, the step returns a *suspension* error: `Error::Workflow(WorkflowError::Suspended { .. })`, for which `error.is_suspend()` is true. It is how the SDK hands control back to the worker, and it must reach the worker unchanged. Match the errors you mean to handle and return everything else, as above. A catch-all arm such as `Err(_) => ...` treats every step that hasn't finished yet as failed, so a healthy workflow would take its failure path on its first activation.
+<Admonition type="note">
+
+Before `orcher-sdk` 0.18.2, a waiting step returned `Error::Workflow(WorkflowError::Suspended { .. })` (`error.is_suspend()`), and a catch-all arm took every wait for a failure. Code you run by hand on a `WorkflowContext`, outside the worker and `orcher_sdk::workflow::drive`, still gets that error straight away, so return it unchanged there.
 
 </Admonition>
 
