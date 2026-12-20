@@ -23,7 +23,7 @@
 #   PYTHON            interpreter for the venv (default: first of python3.13,
 #                     python3.12, python3.11, python3 that is >= 3.11)
 #   SAMPLES_VENV      default samples/python/.venv
-#   ORCHER_CLI        CLI command, default `orcher` (e.g. `uvx --from orcher==0.1.1 orcher`)
+#   ORCHER_CLI        CLI command, default `orcher` (e.g. `uvx --from orcher==0.1.8 orcher`)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

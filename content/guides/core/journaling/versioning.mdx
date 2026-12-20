@@ -135,16 +135,69 @@ This decides where **new** work goes, never where running work continues. An exe
 
 </Admonition>
 
+## Checking a release before it takes new work
+
+A release check answers "can this code replay the runs that are open right now?" before you promote it. Workers of the candidate release replay each open run bound to another release **without running anything**: the workflow code runs against the run's history, every durable call is compared with what the history recorded, and the worker returns a verdict instead of commands. No task, timer or event is run or sent, and the check never takes a run from the workers that are serving it.
+
+Deploy the candidate's workers next to the current ones, then:
+
+```bash
+orcher release check v1.5.0-0f1e2d -Q orders
+```
+
+The command waits for every verdict and exits non-zero when any run diverges or cannot be judged, so it works as a deploy gate in CI. `--sample 50` checks 50 runs picked at random on a very large queue, and `--no-wait` starts the check and returns; `orcher release report v1.5.0-0f1e2d -Q orders` shows the latest result.
+
+Each run gets one verdict:
+
+| Verdict | Meaning |
+| --- | --- |
+| **replays** | the release's code replays the run's whole history |
+| **diverged** | the code disagrees with the history: the report names the workflow type, the step, the history entry, and what the history holds against what the code did |
+| **failed** | the replay could not be judged |
+| **ended** | the run finished before it was checked |
+| **pending** | no worker of the release has answered for it yet |
+
+Diverging runs are grouped by workflow type and by the call where they diverge, largest group first, with a few example run ids for each, so one bad change shows up as one line however many runs it affects. The report also lists every `patched` id whose **old branch** some runs still take, with a count: those branches are still needed (see [below](#changing-code-that-open-runs-depend-on)).
+
+A check is **safe** when it is complete and no run diverged or failed. Workers need an SDK that answers verify activations, which current SDKs do by default.
+
+The same check is available over HTTP:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/task-queues/orders/releases/v1.5.0-0f1e2d/checks \
+  -H 'content-type: application/json' -d '{"sample": 50}'
+curl http://localhost:8080/api/v1/task-queues/orders/releases/v1.5.0-0f1e2d/check
+# {"complete":true,"safe":false,
+#  "counts":{"replays":48,"diverged":2,"failed":0,"ended":0,"pending":0},
+#  "divergences":[{"workflowType":"checkout","runs":2,
+#    "divergence":{"kind":"task type","stepId":"task-1","entryId":4,
+#      "expected":"charge","actual":"check_fraud", ...}, ...}],
+#  "oldBranches":[], ...}
+```
+
+## Promoting a release
+
+`orcher release promote` sets the queue's current release, the same setting as `PUT .../current-release`, but only when the release's latest check is finished and safe:
+
+```bash
+orcher release check v1.5.0-0f1e2d -Q orders && orcher release promote v1.5.0-0f1e2d -Q orders
+```
+
+Without a check, with one still running, or with one that found a diverging run, promotion is refused and says why. `--force` promotes anyway. `orcher release current -Q orders` shows the current release, and `--clear` removes it so any release may take new work.
+
+Promoting changes where **new** runs go. Runs already bound to another release stay on it, as described above.
+
 ## Rolling out a new release
 
 1. Deploy workers on the new release.
-2. **Set the queue's current release** to the new one. New executions now bind to it, and the old release starts draining.
-3. **Keep the old-release workers running** until the executions bound to them finish.
-4. Retire the old-release workers once nothing is waiting on that release.
+2. **Check it** with `orcher release check`. If a run diverges, the report names the call: guard the change with [`patched`](#changing-code-that-open-runs-depend-on), redeploy, and check again.
+3. **Promote it** with `orcher release promote`, which sets the queue's current release. New executions now bind to it, and the old release starts draining.
+4. **Keep the old-release workers running** until the executions bound to them finish.
+5. Retire the old-release workers once nothing is waiting on that release.
 
 Long-running workflows are the case to watch — an execution that sleeps for a week keeps its original release for that week, and retiring those workers early is what causes a stall.
 
-Without step 2 the rollout still works, but the old release keeps picking up new work until you stop it, so it never finishes draining.
+Without step 3 the rollout still works, but the old release keeps picking up new work until you stop it, so it never finishes draining.
 
 <StepsDiagram
   label="A rollout in four stages: only v1 deployed; v2 workers deployed with no current release; the current release set to v2 so v1 only drains; v1 drained and its workers retired"
@@ -173,6 +226,114 @@ curl http://localhost:8080/api/v1/task-queues/orders/releases
 Each entry is a release with executions still bound to it and not yet finished. **An empty list means everything has drained** and the old workers can go.
 
 Run this during an incident too — a workflow that appears stuck is often one bound to a release with no workers left.
+
+## Changing code that open runs depend on
+
+Most changes need nothing special: changing what a task does inside, or adding steps after every step the old code had, replays cleanly, and a release check confirms it. A change is a problem only when it adds, removes or reorders a durable call **before** a point some open run has already passed. Those runs would replay the new call where their history holds a different one.
+
+Guard such a change with `patched`:
+
+<Tabs
+  scrollable
+  size="small"
+  type="underlined"
+  defaultActiveId="rust"
+  queryGroup="language"
+>
+
+<TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/versioning/src/main.rs" region="patched" />
+
+</TabPanel>
+
+<TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/versioning/checkout.ts" region="patched" />
+
+</TabPanel>
+
+<TabPanel id="python" label="Python">
+
+<$CodeSample path="python/versioning/checkout.py" region="patched" />
+
+</TabPanel>
+
+</Tabs>
+
+`patched("fraud-check")` answers per run, and the answer never changes for that run:
+
+- **`false`** for a run whose history already passed this point on code without the patch. It replays the old path exactly as it recorded it.
+- **`true`** for a run that reaches this point with nothing recorded ahead of it: a new run, or an old one that has not got this far yet. The engine records a marker for the patch with the run's next steps and labels the run `orcher.patch.fraud-check`, so later replays answer `true` too.
+
+A patch is a plain boolean with no version numbers, and it takes no step number of its own, so adding one never shifts the ids of the steps after it. Asked twice in one activation, an id gives its first answer.
+
+**Removing a patch** is one change, with no deprecation step. Once no open run takes the old branch, delete the `else` path (or the `if` around new-only code). A run that recorded the marker and meets code without the call simply replays the new path. To know when that is safe, a release check lists the patches whose old branch some runs still take, and runs that took the new path carry the `orcher.patch.<id>` label.
+
+Use one id per change and never reuse it for a different change in the same workflow type: old runs would replay the wrong branch. A release check catches that too.
+
+## Testing a change against real runs
+
+The check above runs against the engine. The same replay runs in a unit test, so a pull request can fail before anything is deployed. Save open runs once:
+
+```bash
+orcher workflow export --out histories
+```
+
+It writes each open run's history under `histories/<workflow>/<run>/`; `--type checkout` limits it to one workflow type. Then replay them against the code in your branch:
+
+<Tabs
+  scrollable
+  size="small"
+  type="underlined"
+  defaultActiveId="rust"
+  queryGroup="language"
+>
+
+<TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/versioning/src/main.rs" region="replay" />
+
+</TabPanel>
+
+<TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/versioning/replay.test.ts" region="replay" />
+
+</TabPanel>
+
+<TabPanel id="python" label="Python">
+
+<$CodeSample path="python/versioning/test_replay.py" region="replay" />
+
+</TabPanel>
+
+</Tabs>
+
+The comparison is the worker's own, so a run that diverges here would diverge in production, and the failure names the run, the step and both sides of the disagreement. The test also fails when there is nothing to replay, so a missing export can't pass silently.
+
+## When a run is blocked
+
+If code that cannot replay a run's history reaches it anyway, through a worker with no release declared or a rebind to the wrong release, the worker **refuses** the activation rather than run the wrong steps. The run stays open and is offered again with backoff until a worker whose code replays it takes it; it is never failed for it.
+
+The run shows as **blocked**, with why, instead of looking like an idle running run:
+
+```bash
+orcher workflow get order-1001
+#   Status:       Running  blocked: non-deterministic: task type at task-1
+#   ...
+#
+# Blocked
+#   Workers refuse this run: their code does not replay its history. It stays open and is retried until code that replays it takes it.
+#   Diverges at:  step task-1 (journal entry 4), task type
+#   History has:  charge
+#   Code issues:  check_fraud
+#   Refused:      3 times, first 12m ago, last 1m ago
+#   Last by:      orders-worker-7 (release v1.5.0-0f1e2d)
+#   To unblock:   run code that replays this history: roll back to the code that recorded it, or guard the change with `patched`. `orcher release check` shows which runs a release replays.
+```
+
+`orcher workflow list` marks blocked runs and counts them, the dashboard shows a **Blocked** badge and the same details on the run's page, and the execution status API returns them as `refusal`. The refusal clears by itself as soon as a worker whose code replays the run takes it, so the fix is to deploy that code: roll back, or ship the change behind `patched`.
 
 ## Unsticking an execution
 

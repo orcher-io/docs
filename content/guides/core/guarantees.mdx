@@ -72,13 +72,16 @@ Safe for open runs:
 
 Not safe for open runs:
 
-- Adding, removing or reordering steps before a point an open run has already passed. This is the case described above: the run stays open and makes no progress on the new code.
+- Adding, removing or reordering steps before a point an open run has already passed. This is the case described above: the run stays open and makes no progress on the new code, and it shows as blocked, with the step where the code and the history disagree.
 
-Three ways to make an unsafe change:
+Ways to make an unsafe change:
 
-1. **Give the new version a new workflow name**, and start new runs under it. Keep the old workflow registered in your workers until its open runs have finished, then delete it.
-2. **Let the open runs finish first.** Stop starting new ones, wait until none is open, then deploy.
-3. **Run both releases side by side.** Give each worker a release id. The engine then keeps every open run on the release that started it, and sends new runs to the release you name as the queue's current one. See [Versioning](/guides/core/journaling/versioning).
+1. **Guard it with `patched("id")`.** Runs that already passed the point replay the old path, and every other run takes the new one. No version numbers, and removing the guard later is a single change. See [Changing code that open runs depend on](/guides/core/journaling/versioning#changing-code-that-open-runs-depend-on).
+2. **Run both releases side by side.** Give each worker a release id. The engine then keeps every open run on the release that started it, and sends new runs to the release you name as the queue's current one. See [Versioning](/guides/core/journaling/versioning).
+3. **Give the new version a new workflow name**, and start new runs under it. Keep the old workflow registered in your workers until its open runs have finished, then delete it.
+4. **Let the open runs finish first.** Stop starting new ones, wait until none is open, then deploy.
+
+Whichever you choose, `orcher release check` replays the open runs against the new code before it takes any work, and names any call that would diverge.
 
 ## Starting a workflow
 
