@@ -16,6 +16,7 @@ members = [
     "sdk-patterns",
     "sdk-encryption",
     "local-dev",
+    "versioning",
 ]
 
 [workspace.package]

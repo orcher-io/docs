@@ -1,0 +1,10 @@
+# Shown in content/guides/core/journaling/versioning.mdx.
+[package]
+name = "sample-versioning"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+orcher-sdk.workspace = true
+tokio.workspace = true
