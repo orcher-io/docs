@@ -106,7 +106,7 @@ scripts/check-samples.sh --strict   # as if every page were in checked-pages.txt
 It needs, on `PATH`: Node 22+ and npm, `cargo` (stable Rust; with rustup it may
 live under `~/.rustup/toolchains/stable-<host>/bin` if `~/.cargo/bin` is not on
 `PATH`), Python 3.11+ (or set `PYTHON`), and the `orcher` CLI (or set
-`ORCHER_CLI`, e.g. `ORCHER_CLI="uvx --from orcher==0.1.1 orcher"`). A missing
+`ORCHER_CLI`, e.g. `ORCHER_CLI="uvx --from orcher==0.1.8 orcher"`). A missing
 toolchain fails its step; skip a step on purpose with `SKIP_RUST=1`,
 `SKIP_TS=1`, `SKIP_PYTHON=1` or `SKIP_CLI=1`.
 
