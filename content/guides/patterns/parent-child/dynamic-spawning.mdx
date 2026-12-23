@@ -156,7 +156,7 @@ const tasks = createTaskRefs(InvoiceTasks);
 // Child workflow - processes a single invoice
 @Workflow()
 class ProcessInvoice {
-  async execute(ctx: WorkflowContext, invoiceId: string): Promise<InvoiceResult> {
+  async run(ctx: WorkflowContext, invoiceId: string): Promise<InvoiceResult> {
     console.log(`Processing invoice ${invoiceId}`);
 
     const pdf = await ctx.executeTask(tasks.generatePdf, invoiceId);
@@ -169,7 +169,7 @@ class ProcessInvoice {
 // Parent workflow - processes multiple invoices in parallel
 @Workflow()
 class MonthlyBilling {
-  async execute(
+  async run(
     ctx: WorkflowContext,
     customerIds: string[],
   ): Promise<BillingResult> {

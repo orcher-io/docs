@@ -19,51 +19,19 @@ Actors are invoked by sending an operation request with the actor name, instance
 
 <TabPanel id="typescript" label="TypeScript">
 
-```typescript
-// `client` is a connected Client instance
-
-// Create a type-safe proxy for a specific actor instance
-const cart = client.actorRef(ShoppingCart, 'user-123');
-
-// Invoke operations — ctx parameter is stripped, you just pass the business args
-const updatedCart = await cart.addItem({ name: 'Widget', price: 9.99, quantity: 1 });
-const total = await cart.getTotal();
-```
+<$CodeSample path="typescript/src/actors/client.ts" region="client" />
 
 </TabPanel>
 
 <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::Client;
-
-let client = Client::connect("http://localhost:50051").await?;
-
-// Invoke operations by name (untyped)
-let cart: Cart = client
-    .invoke_actor("ShoppingCart", "user-123", "add_item", item)
-    .await?;
-let total: f64 = client
-    .invoke_actor("ShoppingCart", "user-123", "get_total", ())
-    .await?;
-```
+<$CodeSample path="rust/sdk-actors/src/lib.rs" region="client" />
 
 </TabPanel>
 
 <TabPanel id="python" label="Python">
 
-```python
-from orcher.actor import ActorInvocationClient
-
-client = ActorInvocationClient(bridge, "ShoppingCart", "user-123")
-
-# Invoke operations
-cart = await client.invoke("add_item", {"name": "Widget", "price": 9.99, "quantity": 1})
-total = await client.invoke("get_total")
-
-# Fire-and-forget (don't wait for result)
-await client.send("add_item", {"name": "Gadget", "price": 14.99, "quantity": 2})
-```
+<$CodeSample path="python/actors/invoke.py" region="invoke" />
 
 </TabPanel>
 
@@ -73,7 +41,7 @@ await client.send("add_item", {"name": "Gadget", "price": 14.99, "quantity": 2})
 
 ## Registering Actors with a Worker
 
-Actors are registered with the worker builder alongside workflows and tasks. The worker handles polling for operations and routing them to the correct actor handler.
+An actor registers itself, as workflows and tasks do: in Rust when it is linked into the worker's binary, in Python and TypeScript when its module is imported. A worker with actors registered also polls for actor operations and routes each to its handler.
 
 <Tabs
   scrollable
@@ -85,49 +53,19 @@ Actors are registered with the worker builder alongside workflows and tasks. The
 
 <TabPanel id="typescript" label="TypeScript">
 
-```typescript
-import { WorkerBuilder } from '@orcher/sdk';
-
-const worker = WorkerBuilder.new('cart-worker')
-  .serverUrl('http://localhost:50051')
-  .registerActor(ShoppingCart)
-  .build();
-
-await worker.run();
-```
+<$CodeSample path="typescript/src/core-clients/clients.ts" region="actor-worker" />
 
 </TabPanel>
 
 <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::WorkerBuilder;
-
-let worker = WorkerBuilder::new("cart-worker")
-    .server_url("http://localhost:50051")
-    .register_actor::<ShoppingCart>()
-    .build()
-    .await?;
-
-worker.run().await?;
-```
+<$CodeSample path="rust/core-clients/src/lib.rs" region="actor-worker" />
 
 </TabPanel>
 
 <TabPanel id="python" label="Python">
 
-```python
-from orcher import WorkerBuilder
-
-worker = (
-    WorkerBuilder("cart-worker")
-    .server_url("http://localhost:50051")
-    .register_actor(ShoppingCart)
-    .build()
-)
-
-await worker.run()
-```
+<$CodeSample path="python/core_clients/actor_worker.py" region="actor-worker" />
 
 </TabPanel>
 

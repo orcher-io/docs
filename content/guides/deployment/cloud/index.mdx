@@ -55,28 +55,28 @@ Images are tagged by branch, PR number, commit SHA, and `latest`.
 For production, mirror to your cloud provider's registry:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.11
+docker pull ghcr.io/orcher-io/orcher:0.7.15
 
 # AWS ECR
 aws ecr get-login-password | docker login --username AWS --password-stdin 123456789.dkr.ecr.us-east-1.amazonaws.com
-docker tag ghcr.io/orcher-io/orcher:0.7.11 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.11
-docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.15 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.15
+docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.15
 
 # GCP Artifact Registry
-docker tag ghcr.io/orcher-io/orcher:0.7.11 us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.11
-docker push us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.15 us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.15
+docker push us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.15
 
 # Azure ACR
 az acr login --name yourregistry
-docker tag ghcr.io/orcher-io/orcher:0.7.11 yourregistry.azurecr.io/orcher:0.7.11
-docker push yourregistry.azurecr.io/orcher:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.15 yourregistry.azurecr.io/orcher:0.7.15
+docker push yourregistry.azurecr.io/orcher:0.7.15
 ```
 
 Update the Kustomize image reference to pull from your cloud registry:
 
 ```bash
 cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.11
+kustomize edit set image orcher/orchestrator=123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.15
 kubectl apply -k .
 ```
 

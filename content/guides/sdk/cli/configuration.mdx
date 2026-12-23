@@ -100,7 +100,7 @@ echo "$ORCHER_API_KEY" | orcher auth login --token --server https://orcher.examp
 
 The CLI checks the key by making an authenticated call to that engine, stores it for the context and makes the context current. If no engine answers at that address, the error says to pass `--server`.
 
-API-key login is the only method in CLI 0.1.7. Password and device (OAuth) login need a hosted login gateway, which is not available yet, so they are hidden from `--help`.
+API-key login is the only method in CLI 0.1.8. Password and device (OAuth) login need a hosted login gateway, which is not available yet, so they are hidden from `--help`.
 
 The `ORCHER_TOKEN` and `ORCHER_API_KEY` environment variables take priority over any stored credentials.
 

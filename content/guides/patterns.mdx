@@ -67,32 +67,7 @@ pub async fn flaky_api_call(ctx: TaskContext, input: Data) -> Result<Response> {
 ```
 
 **Circuit Breaker**  
-Prevent cascading failures by detecting when a service is down.
-
-```rust
-#[workflow(name = "with_circuit_breaker", version = "1.0.0")]
-pub async fn with_circuit_breaker(
-    ctx: WorkflowContext,
-    input: Data,
-) -> Result<Response> {
-    let circuit = ctx.get_state::<CircuitState>("circuit").await?;
-    
-    if circuit.is_open() {
-        return Err(Error::CircuitOpen);
-    }
-    
-    match ctx.execute_task("call_service", input).await {
-        Ok(response) => {
-            circuit.record_success();
-            Ok(response)
-        }
-        Err(e) => {
-            circuit.record_failure();
-            Err(e)
-        }
-    }
-}
-```
+Prevent cascading failures by detecting when a service is down. See [Resilience Patterns](/guides/core/error-handling/resilience-patterns) for an implementation in each SDK.
 
 **Graceful Degradation**  
 Provide fallback responses when primary services fail.
@@ -163,6 +138,7 @@ pub async fn stream_processor(
     ctx: WorkflowContext,
     stream_id: String,
 ) -> Result<()> {
+    let mut batches: u64 = 0;
     loop {
         // Wait for next batch of events
         let events = ctx
@@ -179,7 +155,8 @@ pub async fn stream_processor(
             }
             
             // Update checkpoint
-            ctx.set_state("last_processed", ctx.now()).await?;
+            batches += 1;
+            ctx.set_state("batches_processed", &batches)?;
         }
     }
 }
@@ -270,12 +247,12 @@ pub async fn singleton_job(
     job_id: String,
 ) -> Result<()> {
     // Try to acquire lock
-    let lock_acquired = ctx
+    let lock_acquired: bool = ctx
         .execute_task("try_acquire_lock", job_id.clone())
         .await?;
     
     if !lock_acquired {
-        return Err(Error::AlreadyRunning);
+        return Err(Error::Other("job is already running".to_string()));
     }
     
     // Do work

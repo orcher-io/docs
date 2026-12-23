@@ -170,7 +170,7 @@ pub async fn fraud_checked_payment(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 type RiskLevel = 'low' | 'medium' | 'high';
 
@@ -189,17 +189,17 @@ interface ReviewDecision {
 @Tasks()
 class FraudTasks {
   @Task()
-  async assessFraudRisk(input: PaymentInput): Promise<FraudScore> {
+  async assessFraudRisk(ctx: TaskContext, input: PaymentInput): Promise<FraudScore> {
     return await fraud.assess(input);
   }
 
   @Task()
-  async notifyFraudTeam(input: PaymentInput, score: FraudScore): Promise<void> {
+  async notifyFraudTeam(ctx: TaskContext, { input, score }: { input: PaymentInput; score: FraudScore }): Promise<void> {
     await fraud.createReviewCase(input, score);
   }
 
   @Task()
-  async recordFraudDecision(orderId: string, approved: boolean, reason: string): Promise<void> {
+  async recordFraudDecision(ctx: TaskContext, { orderId, approved, reason }: { orderId: string; approved: boolean; reason: string }): Promise<void> {
     await audit.logFraudDecision(orderId, approved, reason);
   }
 }
@@ -213,16 +213,24 @@ class FraudCheckedPayment {
 
     if (fraudScore.riskLevel === 'low') {
       await ctx.executeTask(fraudTasks.recordFraudDecision,
-        input.orderId, true, 'auto-approved: low risk');
+        {
+          orderId: input.orderId,
+          approved: true,
+          reason: 'auto-approved: low risk',
+        });
 
     } else if (fraudScore.riskLevel === 'high') {
       await ctx.executeTask(fraudTasks.recordFraudDecision,
-        input.orderId, false, `auto-rejected: ${fraudScore.reasons.join(', ')}`);
+        {
+          orderId: input.orderId,
+          approved: false,
+          reason: `auto-rejected: ${fraudScore.reasons.join(', ')}`,
+        });
       throw new Error('Payment rejected: high fraud risk');
 
     } else {
       // Medium risk — route to human reviewer
-      await ctx.executeTask(fraudTasks.notifyFraudTeam, input, fraudScore);
+      await ctx.executeTask(fraudTasks.notifyFraudTeam, { input, score: fraudScore });
 
       const decision = await ctx.waitForEventWithTimeout<ReviewDecision>(
         'fraud_review_decision', 14400000 // 4 hours
@@ -230,14 +238,26 @@ class FraudCheckedPayment {
 
       if (decision?.approved) {
         await ctx.executeTask(fraudTasks.recordFraudDecision,
-          input.orderId, true, `approved by ${decision.reviewer}`);
+          {
+            orderId: input.orderId,
+            approved: true,
+            reason: `approved by ${decision.reviewer}`,
+          });
       } else if (decision) {
         await ctx.executeTask(fraudTasks.recordFraudDecision,
-          input.orderId, false, `rejected by ${decision.reviewer}: ${decision.notes}`);
+          {
+            orderId: input.orderId,
+            approved: false,
+            reason: `rejected by ${decision.reviewer}: ${decision.notes}`,
+          });
         throw new Error('Payment rejected by fraud reviewer');
       } else {
         await ctx.executeTask(fraudTasks.recordFraudDecision,
-          input.orderId, false, 'auto-rejected: review timeout');
+          {
+            orderId: input.orderId,
+            approved: false,
+            reason: 'auto-rejected: review timeout',
+          });
         throw new Error('Payment rejected: fraud review timeout');
       }
     }
@@ -245,7 +265,7 @@ class FraudCheckedPayment {
     // Fraud check passed — proceed to payment
     const charge = await ctx.executeTask(
       paymentTasks.chargePaymentGateway,
-      input.amount, input.currency, input.idempotencyKey
+      { amount: input.amount, currency: input.currency, idempotencyKey: input.idempotencyKey }
     );
 
     return { chargeId: charge.chargeId, status: 'completed', orderId: input.orderId };
@@ -258,6 +278,7 @@ class FraudCheckedPayment {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 from dataclasses import dataclass
 from typing import Optional
@@ -294,40 +315,43 @@ async def record_fraud_decision(order_id: str, approved: bool, reason: str) -> N
 
 @workflow(name="fraud_checked_payment", version="1.0.0")
 async def fraud_checked_payment(ctx: WorkflowContext, input: PaymentInput) -> PaymentResult:
-    fraud_score = await ctx.execute_task(assess_fraud_risk, input)
+    fraud_score = await ctx.execute_task(assess_fraud_risk, input=input)
 
     if fraud_score.risk_level == RiskLevel.LOW:
         await ctx.execute_task(record_fraud_decision,
-            input.order_id, True, "auto-approved: low risk")
+            order_id=input.order_id, approved=True, reason="auto-approved: low risk")
 
     elif fraud_score.risk_level == RiskLevel.HIGH:
         await ctx.execute_task(record_fraud_decision,
-            input.order_id, False, f"auto-rejected: {', '.join(fraud_score.reasons)}")
+            order_id=input.order_id, approved=False, reason=f"auto-rejected: {', '.join(fraud_score.reasons)}")
         raise ValueError("Payment rejected: high fraud risk")
 
     else:
         # Medium risk — route to human reviewer
-        await ctx.execute_task(notify_fraud_team, input, fraud_score)
+        await ctx.execute_task(notify_fraud_team, input=input, score=fraud_score)
 
-        decision: Optional[ReviewDecision] = await ctx.wait_for_event_with_timeout(
-            "fraud_review_decision", timeout=14400  # 4 hours
-        )
+        try:
+            decision: Optional[ReviewDecision] = await ctx.wait_for_event_with_timeout(
+                "fraud_review_decision", timedelta(hours=4)
+            )
+        except TimeoutError:
+            decision = None
 
         if decision and decision.approved:
             await ctx.execute_task(record_fraud_decision,
-                input.order_id, True, f"approved by {decision.reviewer}")
+                order_id=input.order_id, approved=True, reason=f"approved by {decision.reviewer}")
         elif decision:
             await ctx.execute_task(record_fraud_decision,
-                input.order_id, False, f"rejected by {decision.reviewer}: {decision.notes}")
+                order_id=input.order_id, approved=False, reason=f"rejected by {decision.reviewer}: {decision.notes}")
             raise ValueError("Payment rejected by fraud reviewer")
         else:
             await ctx.execute_task(record_fraud_decision,
-                input.order_id, False, "auto-rejected: review timeout")
+                order_id=input.order_id, approved=False, reason="auto-rejected: review timeout")
             raise ValueError("Payment rejected: fraud review timeout")
 
     # Fraud check passed — proceed to payment
     charge = await ctx.execute_task(
-        charge_payment_gateway, input.amount, input.currency, input.idempotency_key
+        charge_payment_gateway, amount=input.amount, currency=input.currency, idempotency_key=input.idempotency_key
     )
 
     return PaymentResult(

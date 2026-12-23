@@ -166,91 +166,19 @@ External systems send events using the workflow handle's `send_event()` method. 
 
 <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-
-#[tokio::main]
-async fn main() -> Result<()> {
-    let client = OrcherClient::connect("http://localhost:50051").await?;
-
-    // Start the approval workflow
-    let handle = client
-        .start_workflow("order_approval", "order_123".to_string())
-        .await?;
-
-    println!("Workflow started: {}", handle.workflow_id());
-
-    // Later: Send approval event (e.g., from a REST API handler)
-    handle.send_event("approve", ApprovalData {
-        approved: true,
-        approver: "manager@company.com".to_string(),
-        reason: "Approved by manager".to_string(),
-    }).await?;
-
-    // Wait for workflow to complete
-    let result = handle.result::<OrderResult>().await?;
-    println!("Workflow completed: {:?}", result);
-
-    Ok(())
-}
-```
+<$CodeSample path="rust/core-clients/src/lib.rs" region="approve" />
 
 </TabPanel>
 
 <TabPanel id="typescript" label="TypeScript">
 
-```typescript
-import { OrcherClient } from '@orcher/sdk';
-
-async function approveOrder() {
-  const client = new OrcherClient({ address: 'localhost:50051' });
-
-  // Start the approval workflow
-  const handle = await client.startWorkflow('orderApproval', 'order_123');
-
-  console.log('Workflow started:', handle.workflowId);
-
-  // Later: Send approval event (e.g., from a REST API handler)
-  await handle.sendEvent('approve', {
-    approved: true,
-    approver: 'manager@company.com',
-    reason: 'Approved by manager',
-  });
-
-  // Wait for workflow to complete
-  const result = await handle.result<OrderResult>();
-  console.log('Workflow completed:', result);
-}
-```
+<$CodeSample path="typescript/src/core-clients/clients.ts" region="approve" />
 
 </TabPanel>
 
 <TabPanel id="python" label="Python">
 
-```python
-from orcher import OrcherClient
-
-
-async def approve_order():
-    client = OrcherClient("localhost:50051")
-
-    # Start the approval workflow
-    handle = await client.start_workflow("order_approval", "order_123")
-
-    print(f"Workflow started: {handle.workflow_id}")
-
-    # Later: Send approval event (e.g., from a REST API handler)
-    await handle.send_event("approve", {
-        "approved": True,
-        "approver": "manager@company.com",
-        "reason": "Approved by manager",
-    })
-
-    # Wait for workflow to complete
-    result = await handle.result()
-    print(f"Workflow completed: {result}")
-```
+<$CodeSample path="python/core_clients/clients.py" region="approve" />
 
 </TabPanel>
 

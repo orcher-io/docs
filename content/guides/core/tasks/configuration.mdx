@@ -108,7 +108,8 @@ pub async fn fetch_data(
 _ctx: TaskContext,
 url: String,
 ) -> Result<String> {
-let response = reqwest::get(&url).await?.text().await?;
+let response = reqwest::get(&url).await.map_err(anyhow::Error::from)?;
+    let response = response.text().await.map_err(anyhow::Error::from)?;
 Ok(response)
 }
 
@@ -1069,7 +1070,7 @@ for item in items {
     if ctx.is_cancelled() {
         tracing::info!("Task cancelled, cleaning up...");
         cleanup().await?;
-        return Err(anyhow::anyhow!("Task cancelled"));
+        return Err(anyhow::anyhow!("Task cancelled").into());
     }
 
     process_item(item).await?;
@@ -1092,7 +1093,7 @@ let work = async {
 tokio::select! {
     result = work => result,
     _ = ctx.cancellation_token().cancelled() => {
-        Err(anyhow::anyhow!("Task was cancelled"))
+        Err(anyhow::anyhow!("Task was cancelled").into())
     }
 }
 }

@@ -6,39 +6,9 @@ description: Graceful shutdown, monitoring, and troubleshooting for Orcher worke
 
 ## Graceful Shutdown
 
-### Rust
+`shutdown()` on a worker stops it taking new work, gives the work it already has up to the shutdown grace time to finish (30 seconds unless you set it), and then stops. A task or activation still unfinished at that point isn't lost: the engine hands it to another worker.
 
-Call `worker.shutdown()` to initiate graceful shutdown:
-
-1. Broadcast shutdown signal to all drivers
-2. Stop all pollers (no new work accepted)
-3. In-flight workflows and tasks complete naturally
-4. Send `DeregisterWorker` RPC to orchestrator
-5. Worker removed from registry
-
-There is no explicit timeout — in-flight work is allowed to complete. Handle SIGINT/SIGTERM to trigger shutdown.
-
-### Python
-
-Shutdown is handled via signal handling. In-flight work completes within the Python event loop's shutdown sequence.
-
-### TypeScript
-
-TypeScript provides two-stage shutdown with configurable timeouts:
-
-```typescript
-const worker = new Worker({
-  serverUrl: 'http://localhost:50051',
-  taskQueue: 'orders',
-  shutdownGraceTime: 30000,      // 30s to finish in-flight work
-  forceShutdownTimeout: 60000,   // 60s hard cutoff
-});
-
-// Later:
-await worker.shutdown();
-```
-
-After the grace period, running tasks are cancelled. After the force timeout, the process exits.
+Call it when the process receives `SIGTERM` or `SIGINT`. The SDK guides have the code and the settings for each language: [Rust](/guides/sdk/rust/worker#graceful-shutdown), [TypeScript](/guides/sdk/typescript/worker#graceful-shutdown) and [Python](/guides/sdk/python/worker#graceful-shutdown).
 
 ### Container Signal Handling
 
@@ -58,18 +28,19 @@ CMD ["./order-worker"]
 
 ### Connected Workers
 
-Check which workers are polling a queue:
+Check which workers are polling a queue, and what is waiting on it:
 
 ```bash
-orcher queue pollers orders
+curl http://localhost:8080/api/v1/task-queues/orders
 ```
+
+[Queue Monitoring](/guides/operations/queue/monitoring#who-polls-a-queue-and-what-waits-on-it) explains the answer.
 
 ### Queue Health
 
-Monitor whether workers are keeping up:
+Count a queue's workflows by status:
 
 ```bash
-orcher queue depth
 orcher queue stats orders
 ```
 

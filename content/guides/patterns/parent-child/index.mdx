@@ -127,32 +127,7 @@ pub async fn process_order(
 
 **Start the parent workflow:**
 
-```rust
-use orcher_sdk::client::OrcherClient;
-
-#[tokio::main]
-async fn main() -> Result<()> {
-    let client = OrcherClient::new("localhost:50051").await?;
-
-    let order = OrderData {
-        id: "ord-123".to_string(),
-        customer_id: "cust-456".to_string(),
-        items: vec!["item-1".to_string(), "item-2".to_string()],
-        total: 99.99,
-    };
-
-    let handle = client
-        .start_workflow("process_order", "ord-123", order)
-        .await?;
-
-    println!("Order processing started: {}", handle.id());
-
-    let result = handle.result::<OrderResult>().await?;
-    println!("Order result: {:?}", result);
-
-    Ok(())
-}
-```
+<$CodeSample path="rust/core-clients/src/lib.rs" region="start-parent" />
 
 </TabPanel>
 
@@ -203,7 +178,7 @@ const tasks = createTaskRefs(ValidationTasks);
 // Child workflow - validates an order
 @Workflow()
 class ValidateOrder {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<ValidationResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<ValidationResult> {
     console.log(`Validating order ${order.id}`);
 
     const customer = await ctx.executeTask(tasks.checkCustomer, order.customerId);
@@ -220,7 +195,7 @@ class ValidateOrder {
 // Parent workflow - orchestrates order processing
 @Workflow()
 class ProcessOrder {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     console.log(`Processing order ${order.id}`);
 
     // Start validation child workflow
@@ -256,33 +231,7 @@ class ProcessOrder {
 
 **Start the parent workflow:**
 
-```typescript
-import { OrcherClient } from '@orcher/sdk';
-
-async function main() {
-  const client = new OrcherClient('localhost:50051');
-
-  const order: OrderData = {
-    id: 'ord-123',
-    customerId: 'cust-456',
-    items: ['item-1', 'item-2'],
-    total: 99.99,
-  };
-
-  const handle = await client.startWorkflow(
-    'process_order',
-    'ord-123',
-    order,
-  );
-
-  console.log(`Order processing started: ${handle.id}`);
-
-  const result = await handle.result<OrderResult>();
-  console.log('Order result:', result);
-}
-
-main().catch(console.error);
-```
+<$CodeSample path="typescript/src/core-clients/clients.ts" region="start-parent" />
 
 </TabPanel>
 
@@ -317,9 +266,9 @@ async def process_payment(ctx: TaskContext, amount: float) -> dict:
 async def validate_order(ctx: WorkflowContext, order: dict) -> dict:
     print(f"Validating order {order['id']}")
 
-    customer = await ctx.execute_task(check_customer, order["customer_id"])
-    inventory = await ctx.execute_task(check_inventory, order["items"])
-    pricing = await ctx.execute_task(check_pricing, order["total"])
+    customer = await ctx.execute_task(check_customer, customer_id=order["customer_id"])
+    inventory = await ctx.execute_task(check_inventory, items=order["items"])
+    pricing = await ctx.execute_task(check_pricing, total=order["total"])
 
     return {
         "valid": customer["valid"] and inventory["available"] and pricing["correct"],
@@ -332,9 +281,9 @@ async def process_order(ctx: WorkflowContext, order: dict) -> dict:
     print(f"Processing order {order['id']}")
 
     # Start validation child workflow
-    validation_handle = await ctx.start_child_workflow("validate_order", order)
+    validation_handle = await ctx.start_child_workflow("validate_order", args=(order,))
 
-    print(f"Validation workflow started: {validation_handle.id}")
+    print(f"Validation workflow started: {validation_handle.workflow_id}")
 
     # Wait for validation result
     validation = await validation_handle.result()
@@ -347,7 +296,7 @@ async def process_order(ctx: WorkflowContext, order: dict) -> dict:
         }
 
     # Continue with payment processing
-    payment = await ctx.execute_task(process_payment, order["total"])
+    payment = await ctx.execute_task(process_payment, amount=order["total"])
 
     return {
         "order_id": order["id"],
@@ -358,26 +307,7 @@ async def process_order(ctx: WorkflowContext, order: dict) -> dict:
 
 **Start the parent workflow:**
 
-```python
-from orcher import OrcherClient
-
-async def main():
-    client = OrcherClient("localhost:50051")
-
-    order = {
-        "id": "ord-123",
-        "customer_id": "cust-456",
-        "items": ["item-1", "item-2"],
-        "total": 99.99,
-    }
-
-    handle = await client.start_workflow("process_order", "ord-123", order)
-
-    print(f"Order processing started: {handle.id}")
-
-    result = await handle.result()
-    print(f"Order result: {result}")
-```
+<$CodeSample path="python/core_clients/clients.py" region="start-parent" />
 
 </TabPanel>
 

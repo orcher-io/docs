@@ -176,11 +176,10 @@ ORDER BY mean_exec_time DESC
 LIMIT 10;
 ```
 
-Check queue depth via the CLI:
+Check who polls a queue and what waits on it:
 
 ```bash
-orcher queue depth --watch
-orcher queue stats default
+curl http://localhost:8080/api/v1/task-queues/default
 ```
 
 Common causes:

@@ -5,7 +5,7 @@ description: 'Complete TOML configuration file reference for the Orcher orchestr
 sidebar_label: 'TOML Reference'
 ---
 
-Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.11; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.11/services/orchestrator/config.example.toml) has the same settings with longer notes.
+Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.15; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.15/services/orchestrator/config.example.toml) has the same settings with longer notes.
 
 ## `[server]`
 
@@ -254,6 +254,36 @@ key_path = "/etc/orchestrator/tls/server.key"
 ca_cert_path = "/etc/orchestrator/tls/ca.crt"    # Required for client cert verification
 require_client_cert = true
 ```
+
+## `[payload_storage]`
+
+Stores large payloads outside the journal. It is off by default. Before you turn it on, update every worker and client to an SDK release that reads stored payloads.
+
+```toml
+[payload_storage]
+# "off", "postgres" (the primary database), or an object store URL:
+# s3://bucket/prefix (also R2 and MinIO, with AWS_ENDPOINT), gs://bucket/prefix,
+# az://container/prefix or file:///path
+backend = "off"
+offload_above_bytes = 524288       # SDKs store a payload whose encoded size passes this (512 KiB)
+max_payload_bytes = 2147483648     # Largest payload the engine stores (2 GiB)
+unreferenced_grace_secs = 86400    # How long a payload nothing refers to is kept (24 hours)
+collect_every_secs = 900           # How often unreferenced payloads are removed (15 minutes)
+```
+
+Object stores take credentials from the provider's usual `AWS_*`, `GOOGLE_*` or `AZURE_*` variables. `ORCHER_PAYLOAD_STORAGE_BACKEND`, `ORCHER_PAYLOAD_STORAGE_OFFLOAD_ABOVE_BYTES`, `ORCHER_PAYLOAD_STORAGE_MAX_PAYLOAD_BYTES` and `ORCHER_PAYLOAD_STORAGE_UNREFERENCED_GRACE_SECS` override the file.
+
+## `[actor_streams]`
+
+An actor instance never ends, so the engine trims its streams by age and length.
+
+```toml
+[actor_streams]
+keep_for_secs = 604800             # Remove chunks older than this (7 days)
+keep_chunks = 10000                # Keep at most this many of the latest chunks per stream
+```
+
+`ORCHER_ACTOR_STREAMS_KEEP_FOR_SECS` and `ORCHER_ACTOR_STREAMS_KEEP_CHUNKS` override them.
 
 ---
 

@@ -50,15 +50,14 @@ orcher run <workflow_type[@task_queue]> [OPTIONS]
 # Examples
 orcher run process-order --param order_id=123 --param amount=99.99
 orcher run payment-workflow@payment-tasks --param data='{"foo":"bar"}'
-orcher run batch-job --local --env staging
+orcher run batch-job --env staging
 ```
 
 The workflow identifier format is `workflow_type[@task_queue]`. If `@task_queue` is omitted, the workflow type is used as the queue name.
 
 | Option | Description |
 |--------|-------------|
-| `--local` | Run locally instead of on cluster |
-| `-e, --env` | Environment to run against |
+| `-e, --env` | Namespace to run in |
 | `-p, --param` | Parameters as key=value (repeatable; supports JSON values) |
 
 **Parameter types:** The `--param` flag auto-detects types. Integers, floats, booleans, strings, JSON objects, and JSON arrays are all supported:

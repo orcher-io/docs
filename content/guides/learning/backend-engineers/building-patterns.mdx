@@ -72,6 +72,7 @@ async function main() {
   // Build a worker that connects to the Orcher server
   const worker = new Worker({
     serverUrl: "http://localhost:50051",
+    namespace: "default",
     taskQueue: "orders",
   });
 
@@ -302,7 +303,7 @@ pub async fn process_payment(
 
     // Decision logic in the workflow
     if fraud_score > 0.8 {
-        return Err(anyhow::anyhow!("Payment flagged for fraud"));
+        return Err(anyhow::anyhow!("Payment flagged for fraud").into());
     }
 
     // Step 3: Charge card (idempotent via Stripe idempotency key)
@@ -527,7 +528,7 @@ Now the individual task implementations. Notice how each task is focused and ide
 async fn validate_payment_method(method: String) -> Result<()> {
     // Validate format only (no external calls)
     if !method.starts_with("pm_") && !method.starts_with("card_") {
-        return Err(anyhow::anyhow!("Invalid payment method format"));
+        return Err(anyhow::anyhow!("Invalid payment method format").into());
     }
     Ok(())
 }
@@ -573,7 +574,7 @@ async fn charge_stripe(
         .await?;
 
     if !response.status().is_success() {
-        return Err(anyhow::anyhow!("Stripe charge failed"));
+        return Err(anyhow::anyhow!("Stripe charge failed").into());
     }
 
     let charge: StripeCharge = response.json().await?;
@@ -1895,7 +1896,7 @@ async fn reserve_inventory(items: Vec<OrderItem>) -> Result<InventoryReservation
         .await?;
 
     if !response.status().is_success() {
-        return Err(anyhow::anyhow!("Inventory reservation failed"));
+        return Err(anyhow::anyhow!("Inventory reservation failed").into());
     }
 
     Ok(InventoryReservation {

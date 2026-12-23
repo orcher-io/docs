@@ -184,7 +184,7 @@ pub async fn order_fulfillment(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration, TaskContext } from '@orcher/sdk';
 
 interface Order {
   orderId: string;
@@ -203,22 +203,22 @@ interface FulfillmentResult {
 @Tasks()
 class FulfillmentTasks {
   @Task()
-  async validateOrder(order: Order): Promise<void> {}
+  async validateOrder(ctx: TaskContext, order: Order): Promise<void> {}
 
   @Task()
-  async chargePayment(total: number): Promise<void> {}
+  async chargePayment(ctx: TaskContext, total: number): Promise<void> {}
 
   @Task()
-  async warehousePick(items: string[]): Promise<boolean> { return true; }
+  async warehousePick(ctx: TaskContext, items: string[]): Promise<boolean> { return true; }
 
   @Task()
-  async packItems(orderId: string): Promise<void> {}
+  async packItems(ctx: TaskContext, orderId: string): Promise<void> {}
 
   @Task()
-  async createShipment(order: Order): Promise<string> { return 'TRACK-123'; }
+  async createShipment(ctx: TaskContext, order: Order): Promise<string> { return 'TRACK-123'; }
 
   @Task()
-  async sendDeliveryNotification(customerId: string): Promise<void> {}
+  async sendDeliveryNotification(ctx: TaskContext, customerId: string): Promise<void> {}
 }
 
 const tasks = createTaskRefs(FulfillmentTasks);
@@ -335,39 +335,41 @@ async def order_fulfillment(ctx: WorkflowContext, order: Order) -> FulfillmentRe
     print(f"Order {order.order_id} - Starting fulfillment")
 
     # Day 0: Process order
-    await ctx.execute_task(validate_order, order)
-    await ctx.execute_task(charge_payment, order.total)
+    await ctx.execute_task(validate_order, order=order)
+    await ctx.execute_task(charge_payment, total=order.total)
     checkpoints.append("order_processed")
 
     # Day 0: Wait for warehouse to pick items (typically same day)
     await ctx.sleep(timedelta(hours=4))  # 4 hours
 
-    pick_result = await ctx.execute_task(warehouse_pick, order.items)
+    pick_result = await ctx.execute_task(warehouse_pick, items=order.items)
 
     if not pick_result:
         # Wait for inventory restock (could take days)
         await ctx.sleep(timedelta(days=3))  # 3 days
-        await ctx.execute_task(warehouse_pick, order.items)
+        await ctx.execute_task(warehouse_pick, items=order.items)
     checkpoints.append("items_picked")
 
     # Day 1: Pack and ship
     await ctx.sleep(timedelta(days=1))  # 1 day
-    await ctx.execute_task(pack_items, order.order_id)
-    tracking_id = await ctx.execute_task(create_shipment, order)
+    await ctx.execute_task(pack_items, order_id=order.order_id)
+    tracking_id = await ctx.execute_task(create_shipment, order=order)
     checkpoints.append("shipped")
 
     # Day 1-5: Transit time
     await ctx.sleep(timedelta(days=4))  # 4 days
 
     # Day 5: Delivery confirmation
-    delivered: Optional[bool] = await ctx.wait_for_event_with_timeout(
-        "delivery_confirmed",
-        timeout=86400  # 1 day grace period
-    )
+    try:
+        delivered: Optional[bool] = await ctx.wait_for_event_with_timeout(
+            "delivery_confirmed", timedelta(days=1)
+        )
+    except TimeoutError:
+        delivered = None
 
     if delivered:
         checkpoints.append("delivered")
-        await ctx.execute_task(send_delivery_notification, order.customer_id)
+        await ctx.execute_task(send_delivery_notification, customer_id=order.customer_id)
     else:
         print("Delivery not confirmed - marking as complete anyway")
         checkpoints.append("delivery_uncertain")

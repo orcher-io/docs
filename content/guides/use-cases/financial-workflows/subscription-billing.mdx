@@ -169,7 +169,7 @@ pub async fn subscription_billing(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Duration, Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface SubscriptionBilling {
   subscriptionId: string;
@@ -188,23 +188,23 @@ interface BillingResult {
 @Tasks()
 class BillingTasks {
   @Task()
-  async attemptCharge(customerId: string, amount: number, methodId: string): Promise<string> {
+  async attemptCharge(ctx: TaskContext, { customerId, amount, methodId }: { customerId: string; amount: number; methodId: string }): Promise<string> {
     const charge = await gateway.charge(customerId, amount, methodId);
     return charge.id;
   }
 
   @Task()
-  async sendDunningEmail(customerId: string, attempt: number): Promise<void> {
+  async sendDunningEmail(ctx: TaskContext, { customerId, attempt }: { customerId: string; attempt: number }): Promise<void> {
     await email.sendPaymentFailed(customerId, attempt);
   }
 
   @Task()
-  async suspendSubscription(subscriptionId: string): Promise<void> {
+  async suspendSubscription(ctx: TaskContext, subscriptionId: string): Promise<void> {
     await billing.suspend(subscriptionId);
   }
 
   @Task()
-  async recordPayment(subscriptionId: string, chargeId: string): Promise<void> {
+  async recordPayment(ctx: TaskContext, { subscriptionId, chargeId }: { subscriptionId: string; chargeId: string }): Promise<void> {
     await billing.recordPayment(subscriptionId, chargeId);
   }
 }
@@ -214,21 +214,25 @@ const tasks = createTaskRefs(BillingTasks);
 @Workflow({ name: 'subscription_billing', version: '1.0.0' })
 class SubscriptionBillingWorkflow {
   async run(ctx: WorkflowContext, billing: SubscriptionBilling): Promise<BillingResult> {
-    // Retry schedule: immediate, 1 day, 3 days, 7 days
-    const retryDelays = [0, 86400000, 259200000, 604800000];
+    // Days to wait before each attempt
+    const retryDelays = [0, 1, 3, 7];
 
     for (let attempt = 0; attempt < retryDelays.length; attempt++) {
       if (attempt > 0) {
-        await ctx.executeTask(tasks.sendDunningEmail, billing.customerId, attempt);
-        await ctx.sleep(retryDelays[attempt]);
+        await ctx.executeTask(tasks.sendDunningEmail, { customerId: billing.customerId, attempt });
+        await ctx.sleep(Duration.fromDays(retryDelays[attempt]));
       }
 
       try {
         const chargeId = await ctx.executeTask(
-          tasks.attemptCharge, billing.customerId, billing.amount, billing.paymentMethodId
+          tasks.attemptCharge, {
+            customerId: billing.customerId,
+            amount: billing.amount,
+            methodId: billing.paymentMethodId,
+          }
         );
 
-        await ctx.executeTask(tasks.recordPayment, billing.subscriptionId, chargeId);
+        await ctx.executeTask(tasks.recordPayment, { subscriptionId: billing.subscriptionId, chargeId });
 
         return {
           subscriptionId: billing.subscriptionId,
@@ -258,6 +262,7 @@ class SubscriptionBillingWorkflow {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 from dataclasses import dataclass
 
@@ -294,19 +299,19 @@ async def record_payment(subscription_id: str, charge_id: str) -> None:
 
 @workflow(name="subscription_billing", version="1.0.0")
 async def subscription_billing(ctx: WorkflowContext, bill: SubscriptionBilling) -> BillingResult:
-    # Retry schedule: immediate, 1 day, 3 days, 7 days
-    retry_delays = [0, 86400, 259200, 604800]
+    # Days to wait before each attempt
+    retry_delays = [0, 1, 3, 7]
 
     for attempt, delay in enumerate(retry_delays):
         if attempt > 0:
-            await ctx.execute_task(send_dunning_email, bill.customer_id, attempt)
-            await ctx.sleep(delay)
+            await ctx.execute_task(send_dunning_email, customer_id=bill.customer_id, attempt=attempt)
+            await ctx.sleep(timedelta(days=delay))
 
         try:
             charge_id = await ctx.execute_task(
-                attempt_charge, bill.customer_id, bill.amount, bill.payment_method_id
+                attempt_charge, customer_id=bill.customer_id, amount=bill.amount, method_id=bill.payment_method_id
             )
-            await ctx.execute_task(record_payment, bill.subscription_id, charge_id)
+            await ctx.execute_task(record_payment, subscription_id=bill.subscription_id, charge_id=charge_id)
 
             return BillingResult(
                 subscription_id=bill.subscription_id,
@@ -317,7 +322,7 @@ async def subscription_billing(ctx: WorkflowContext, bill: SubscriptionBilling) 
         except Exception as e:
             print(f"Attempt {attempt + 1} failed: {e}")
 
-    await ctx.execute_task(suspend_subscription, bill.subscription_id)
+    await ctx.execute_task(suspend_subscription, subscription_id=bill.subscription_id)
 
     return BillingResult(
         subscription_id=bill.subscription_id,

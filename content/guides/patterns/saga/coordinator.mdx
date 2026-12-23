@@ -333,7 +333,7 @@ async function compensateSaga(
 // Saga coordinator workflow
 @Workflow()
 class SagaCoordinator {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     const sagaId = `saga-${order.orderId}`;
     const state = createSagaState(sagaId);
 
@@ -423,21 +423,21 @@ async def saga_coordinator(ctx: WorkflowContext, order: dict) -> dict:
 async def execute_saga_steps(ctx, state, order):
     # Step 1: Reserve inventory
     state["current_step"] = 1
-    inventory_id = await ctx.execute_task(reserve_inventory, order["items"])
+    inventory_id = await ctx.execute_task(reserve_inventory, items=order["items"])
     state["inventory_reserved"] = True
     state["inventory_id"] = inventory_id
     state["completed_steps"].append("inventory_reserved")
 
     # Step 2: Charge payment
     state["current_step"] = 2
-    payment_id = await ctx.execute_task(charge_payment, order["amount"])
+    payment_id = await ctx.execute_task(charge_payment, amount=order["amount"])
     state["payment_captured"] = True
     state["payment_id"] = payment_id
     state["completed_steps"].append("payment_captured")
 
     # Step 3: Create shipment
     state["current_step"] = 3
-    shipment_id = await ctx.execute_task(create_shipment, order["order_id"])
+    shipment_id = await ctx.execute_task(create_shipment, order_id=order["order_id"])
     state["shipment_created"] = True
     state["shipment_id"] = shipment_id
     state["completed_steps"].append("shipment_created")
@@ -449,15 +449,15 @@ async def compensate_saga(ctx, state):
     # Compensate in reverse order
     if state["shipment_created"] and state["shipment_id"]:
         print("Canceling shipment")
-        await ctx.execute_task(cancel_shipment, state["shipment_id"])
+        await ctx.execute_task(cancel_shipment, shipment_id=state["shipment_id"])
 
     if state["payment_captured"] and state["payment_id"]:
         print("Refunding payment")
-        await ctx.execute_task(refund_payment, state["payment_id"])
+        await ctx.execute_task(refund_payment, payment_id=state["payment_id"])
 
     if state["inventory_reserved"] and state["inventory_id"]:
         print("Releasing inventory")
-        await ctx.execute_task(release_inventory, state["inventory_id"])
+        await ctx.execute_task(release_inventory, inventory_id=state["inventory_id"])
 
     print(f"Compensation completed for saga {state['saga_id']}")
 ```

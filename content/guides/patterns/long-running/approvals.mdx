@@ -186,7 +186,7 @@ pub async fn approval_workflow(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration, TaskContext } from '@orcher/sdk';
 
 interface ApprovalRequest {
   requestId: string;
@@ -212,12 +212,12 @@ interface ApprovalDecision {
 @Tasks()
 class ApprovalTasks {
   @Task()
-  async notifyApprover(request: ApprovalRequest): Promise<void> {
+  async notifyApprover(ctx: TaskContext, request: ApprovalRequest): Promise<void> {
     // Send notification to the approver
   }
 
   @Task()
-  async escalateToManager(request: ApprovalRequest): Promise<void> {
+  async escalateToManager(ctx: TaskContext, request: ApprovalRequest): Promise<void> {
     // Escalate to manager
   }
 }
@@ -333,7 +333,7 @@ async def approval_workflow(ctx: WorkflowContext, request: ApprovalRequest) -> A
     print(f"Approval request: {request.request_id} - ${request.amount}")
 
     # Send notification to approver
-    await ctx.execute_task(notify_approver, request)
+    await ctx.execute_task(notify_approver, request=request)
 
     # Wait for approval with 48-hour timeout.
     # wait_for_event_with_timeout raises TimeoutError when the deadline passes.
@@ -358,7 +358,7 @@ async def approval_workflow(ctx: WorkflowContext, request: ApprovalRequest) -> A
     print("Approval timeout - escalating to manager")
 
     # Escalate to manager
-    await ctx.execute_task(escalate_to_manager, request)
+    await ctx.execute_task(escalate_to_manager, request=request)
 
     # Wait for manager decision (24 hours)
     try:

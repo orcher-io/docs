@@ -183,7 +183,8 @@ async fn main() -> Result<()> {
 ```typescript
 import { Client } from '@orcher/sdk';
 
-const client = new Client({ serverUrl: 'http://localhost:50051' });
+const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
+await client.connect();
 
 // Start workflow
 const handle = await client.startWorkflow({
@@ -201,9 +202,9 @@ const result = await handle.result<PaymentOutput>();
   <TabPanel id="python" label="Python">
 
 ```python
-from orcher import Client
+from orcher import Client, ClientConfig
 
-async with Client(server_url="http://localhost:50051") as client:
+async with Client(ClientConfig(server_url="http://localhost:50051")) as client:
     # Start workflow
     handle = await client.start_workflow(
         workflow_type="process_payment",

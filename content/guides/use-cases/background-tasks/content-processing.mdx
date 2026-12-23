@@ -158,33 +158,34 @@ import {
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class VideoTasks {
   @Task()
-  async downloadSource(url: string): Promise<string> {
+  async downloadSource(ctx: TaskContext, url: string): Promise<string> {
     const bytes = await httpClient.get(url);
     return await storage.saveTemp('source', bytes);
   }
 
   @Task()
-  async transcodeVideo(input: TranscodeInput): Promise<string> {
+  async transcodeVideo(ctx: TaskContext, input: TranscodeInput): Promise<string> {
     return await ffmpeg.transcode(input.source, input.format, input.quality);
   }
 
   @Task()
-  async generateThumbnail(videoPath: string): Promise<string> {
+  async generateThumbnail(ctx: TaskContext, videoPath: string): Promise<string> {
     return await ffmpeg.extractFrame(videoPath, 10.0);
   }
 
   @Task()
-  async uploadToCdn(input: UploadInput): Promise<string> {
+  async uploadToCdn(ctx: TaskContext, input: UploadInput): Promise<string> {
     return await cdn.upload(input.path, input.key);
   }
 
   @Task()
-  async updateDatabase(input: MediaRecord): Promise<void> {
+  async updateDatabase(ctx: TaskContext, input: MediaRecord): Promise<void> {
     await db.updateMedia(input);
   }
 }
@@ -274,36 +275,36 @@ async def process_video_upload(
     ctx: WorkflowContext, input: VideoUpload
 ) -> ProcessedVideo:
     # Step 1: Download source file
-    source = await ctx.execute_task(download_source, input.source_url)
+    source = await ctx.execute_task(download_source, url=input.source_url)
 
     # Step 2: Transcode to multiple formats in parallel
     mp4, webm = await asyncio.gather(
-        ctx.execute_task(transcode_video, TranscodeInput(
+        ctx.execute_task(transcode_video, input=TranscodeInput(
             source=source, format="mp4", quality="720p",
         )),
-        ctx.execute_task(transcode_video, TranscodeInput(
+        ctx.execute_task(transcode_video, input=TranscodeInput(
             source=source, format="webm", quality="720p",
         )),
     )
 
     # Step 3: Generate thumbnail
-    thumbnail = await ctx.execute_task(generate_thumbnail, source)
+    thumbnail = await ctx.execute_task(generate_thumbnail, video_path=source)
 
     # Step 4: Upload all assets to CDN
     mp4_url, webm_url, thumb_url = await asyncio.gather(
-        ctx.execute_task(upload_to_cdn, UploadInput(
+        ctx.execute_task(upload_to_cdn, input=UploadInput(
             path=mp4, key=f"{input.video_id}/video.mp4",
         )),
-        ctx.execute_task(upload_to_cdn, UploadInput(
+        ctx.execute_task(upload_to_cdn, input=UploadInput(
             path=webm, key=f"{input.video_id}/video.webm",
         )),
-        ctx.execute_task(upload_to_cdn, UploadInput(
+        ctx.execute_task(upload_to_cdn, input=UploadInput(
             path=thumbnail, key=f"{input.video_id}/thumb.jpg",
         )),
     )
 
     # Step 5: Update database
-    await ctx.execute_task(update_database, MediaRecord(
+    await ctx.execute_task(update_database, input=MediaRecord(
         video_id=input.video_id,
         mp4_url=mp4_url,
         webm_url=webm_url,

@@ -159,7 +159,7 @@ pub async fn daily_report(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration, TaskContext } from '@orcher/sdk';
 
 interface RecurringTaskConfig {
   taskName: string;
@@ -176,18 +176,18 @@ interface RecurringTaskResult {
 @Tasks()
 class RecurringTasks {
   @Task()
-  async executeRecurringTask(taskName: string): Promise<void> {
+  async executeRecurringTask(ctx: TaskContext, taskName: string): Promise<void> {
     // Execute the recurring task
   }
 
   @Task()
-  async generateReport(reportType: string): Promise<void> {}
+  async generateReport(ctx: TaskContext, reportType: string): Promise<void> {}
 
   @Task()
-  async emailReport(reportType: string): Promise<void> {}
+  async emailReport(ctx: TaskContext, reportType: string): Promise<void> {}
 
   @Task()
-  async checkReportActive(reportType: string): Promise<boolean> { return true; }
+  async checkReportActive(ctx: TaskContext, reportType: string): Promise<boolean> { return true; }
 }
 
 const tasks = createTaskRefs(RecurringTasks);
@@ -200,7 +200,6 @@ class RecurringTaskWorkflow {
       `Starting recurring task: ${config.taskName} every ${config.intervalHours} hours`
     );
 
-    const interval = config.intervalHours * 3600000; // milliseconds
     let iteration = 0;
 
     while (true) {
@@ -218,7 +217,7 @@ class RecurringTaskWorkflow {
 
       // Wait until next execution
       console.log(`Waiting ${config.intervalHours} hours until next execution`);
-      await ctx.sleep(interval);
+      await ctx.sleep(Duration.fromHours(config.intervalHours));
     }
 
     return {
@@ -298,13 +297,12 @@ async def check_report_active(report_type: str) -> bool: return True
 async def recurring_task(ctx: WorkflowContext, config: RecurringTaskConfig) -> RecurringTaskResult:
     print(f"Starting recurring task: {config.task_name} every {config.interval_hours} hours")
 
-    interval = config.interval_hours * 3600  # seconds
     iteration = 0
 
     while True:
         # Execute the task
         print(f"Executing {config.task_name} (iteration {iteration + 1})")
-        await ctx.execute_task(execute_recurring_task, config.task_name)
+        await ctx.execute_task(execute_recurring_task, task_name=config.task_name)
 
         iteration += 1
 
@@ -315,7 +313,7 @@ async def recurring_task(ctx: WorkflowContext, config: RecurringTaskConfig) -> R
 
         # Wait until next execution
         print(f"Waiting {config.interval_hours} hours until next execution")
-        await ctx.sleep(interval)
+        await ctx.sleep(timedelta(hours=config.interval_hours))
 
     return RecurringTaskResult(
         task_name=config.task_name,
@@ -329,14 +327,14 @@ async def daily_report(ctx: WorkflowContext, report_type: str) -> None:
     while True:
         # Generate report
         print(f"Generating daily {report_type} report")
-        await ctx.execute_task(generate_report, report_type)
-        await ctx.execute_task(email_report, report_type)
+        await ctx.execute_task(generate_report, report_type=report_type)
+        await ctx.execute_task(email_report, report_type=report_type)
 
         # Wait 24 hours until next report
         await ctx.sleep(timedelta(days=1))
 
         # Check if report should continue
-        should_continue = await ctx.execute_task(check_report_active, report_type)
+        should_continue = await ctx.execute_task(check_report_active, report_type=report_type)
 
         if not should_continue:
             print(f"Report {report_type} has been disabled - stopping")

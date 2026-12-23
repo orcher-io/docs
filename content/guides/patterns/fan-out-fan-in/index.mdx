@@ -210,7 +210,7 @@ async def batch_processor(ctx: WorkflowContext, input: dict) -> dict:
     # Fan-Out: Start processing all items in parallel
     task_futures = []
     for item in input["items"]:
-        task_futures.append(ctx.execute_task(process_item, item))
+        task_futures.append(ctx.execute_task(process_item, item_id=item))
 
     # Fan-In: Wait for all tasks to complete
     results = []

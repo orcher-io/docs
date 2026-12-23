@@ -122,8 +122,8 @@ await ctx.executeTask(tasks.updateDb, charge.id); // ← not run again once comp
 
 ```python
 # On replay, a completed charge_stripe returns its journaled result
-charge = await ctx.execute_task(charge_stripe, payment)  # ← not run again once completed
-await ctx.execute_task(update_db, charge.id)  # ← not run again once completed
+charge = await ctx.execute_task(charge_stripe, payment=payment)  # ← not run again once completed
+await ctx.execute_task(update_db, charge_id=charge.id)  # ← not run again once completed
 ```
 
 </TabPanel>
@@ -147,7 +147,7 @@ let fraud_score = ctx.execute_task(check_fraud, user_id).await?;
 
 // On replay, this if-statement will take the SAME branch as the original run
 if fraud_score > 0.8 {
-    return Err(anyhow::anyhow!("Fraud detected"));
+    return Err(anyhow::anyhow!("Fraud detected").into());
 }
 ```
 
@@ -167,7 +167,7 @@ if (fraudScore > 0.8) {
 <TabPanel id="python" label="Python">
 
 ```python
-fraud_score = await ctx.execute_task(check_fraud, user_id)
+fraud_score = await ctx.execute_task(check_fraud, user_id=user_id)
 
 # On replay, this if-statement will take the SAME branch as the original run
 if fraud_score > 0.8:
@@ -224,14 +224,14 @@ const step3 = await ctx.executeTask(tasks.step3, step2); // ← Executes for rea
 
 ```python
 # Original run crashes here ↓
-step1 = await ctx.execute_task(step_1, data)  # ✓ Completed
-step2 = await ctx.execute_task(step_2, step1)  # ✓ Completed
-step3 = await ctx.execute_task(step_3, step2)  # ✗ CRASH
+step1 = await ctx.execute_task(step_1, data=data)  # ✓ Completed
+step2 = await ctx.execute_task(step_2, data=step1)  # ✓ Completed
+step3 = await ctx.execute_task(step_3, data=step2)  # ✗ CRASH
 
 # Retry run:
-step1 = await ctx.execute_task(step_1, data)  # ← Returns cached result (instant)
-step2 = await ctx.execute_task(step_2, step1)  # ← Returns cached result (instant)
-step3 = await ctx.execute_task(step_3, step2)  # ← Executes for real
+step1 = await ctx.execute_task(step_1, data=data)  # ← Returns cached result (instant)
+step2 = await ctx.execute_task(step_2, data=step1)  # ← Returns cached result (instant)
+step3 = await ctx.execute_task(step_3, data=step2)  # ← Executes for real
 ```
 
 </TabPanel>
@@ -583,7 +583,7 @@ async def my_workflow(
     input: MyInput,
 ) -> MyOutput:
     # Use ctx.execute_task() for durable steps - pass the task function directly
-    result = await ctx.execute_task(my_task, data)
+    result = await ctx.execute_task(my_task, input=input)
     return result
 ```
 
@@ -640,7 +640,7 @@ pub async fn process_payment(
 
     if fraud_score > 0.8 {
         // Workflow decides to reject
-        return Err(anyhow::anyhow!("Payment flagged"));
+        return Err(anyhow::anyhow!("Payment flagged").into());
     }
 
     // Workflow orchestrates multiple tasks
@@ -1082,7 +1082,7 @@ async def call_external_api(ctx: TaskContext, data: str) -> str:
 async fn process_payment(amount: i64) -> Result<String> {
     if amount <= 0 {
         // This will never succeed, no matter how many retries
-        return Err(anyhow::anyhow!("Invalid amount"));
+        return Err(anyhow::anyhow!("Invalid amount").into());
     }
 
     // ... process payment
@@ -1428,10 +1428,10 @@ await ctx.executeTask(tasks.updateDb, chargeId);
 
 ```python
 # Each execute_task() call journals to PostgreSQL via the Orchestrator
-await ctx.execute_task(charge_stripe, payment)
+await ctx.execute_task(charge_stripe, payment=payment)
 # Orchestrator writes: INSERT INTO workflow_execution_journal (workflow_id, step_id, task_name, result, ...)
 
-await ctx.execute_task(update_db, charge_id)
+await ctx.execute_task(update_db, charge_id=charge_id)
 # Orchestrator writes: INSERT INTO workflow_execution_journal (workflow_id, step_id, task_name, result, ...)
 ```
 
@@ -1584,7 +1584,7 @@ async fn process_payment(payment: Payment) -> Result<Charge> {
         Err(e) if e.is_card_declined() => {
             // Log and return a permanent failure
             log_payment_declined(&payment, &e).await?;
-            Err(anyhow::anyhow!("Card declined: {}", e))
+            Err(anyhow::anyhow!("Card declined: {}", e).into())
         }
 
         Err(e) => Err(e.into()),

@@ -14,7 +14,7 @@ Keep event handlers focused — a single workflow should handle one event type o
 
 ### Actors for State, Workflows for Chains
 
-If multiple events update the same entity — a shopping cart, user profile, device status — use an [actor](/guides/use-cases/event-driven/stateful-actors), whose single-writer guarantee removes the race by construction. If you need to react to one event by running a sequence of tasks, use a workflow. They compose: an actor operation can start a child workflow, and a workflow can invoke actor operations.
+If multiple events update the same entity — a shopping cart, user profile, device status — use an [actor](/guides/use-cases/event-driven/stateful-actors), whose single-writer guarantee removes the race by construction. If you need to react to one event by running a sequence of tasks, use a workflow. They compose: a task in the workflow can call an actor through a client.
 
 ### Design for Idempotent Event Handling
 
@@ -26,7 +26,7 @@ When you need to detect a pattern across events over time — fraud, abandoned c
 
 ### Keep Actor Operations Fast
 
-An `exclusive` operation holds the actor's writer slot per key, so a slow one blocks every other write to that entity. Keep exclusive operations to state reads and writes, and delegate heavy work — payment, shipping, transcoding — to a child workflow, as [stateful actors](/guides/use-cases/event-driven/stateful-actors#design-notes) does with checkout. And remember the corollary: throughput scales with distinct actors, so a single hot entity is your ceiling.
+An `exclusive` operation holds the actor's writer slot per key, so a slow one blocks every other write to that entity. Keep exclusive operations to state reads and writes, and do heavy work such as payment, shipping or transcoding in a workflow, as [stateful actors](/guides/use-cases/event-driven/stateful-actors#checkout-belongs-in-a-workflow) explains for checkout. And remember the corollary: throughput scales with distinct actors, so a single hot entity is your ceiling.
 
 ---
 

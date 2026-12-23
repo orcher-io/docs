@@ -152,7 +152,7 @@ pub async fn batch_etl_pipeline(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface BatchConfig {
   sourceTable: string;
@@ -175,21 +175,21 @@ interface RecordBatch {
 @Tasks()
 class ETLTasks {
   @Task()
-  async fetchBatch(source: string, offset: number, limit: number): Promise<RecordBatch> {
+  async fetchBatch(ctx: TaskContext, { source, offset, limit }: { source: string; offset: number; limit: number }): Promise<RecordBatch> {
     // Query source database for a batch of records
     const records = await db.query(source, offset, limit);
     return { records, batchIndex: Math.floor(offset / limit) };
   }
 
   @Task()
-  async transformBatch(batch: RecordBatch): Promise<RecordBatch> {
+  async transformBatch(ctx: TaskContext, batch: RecordBatch): Promise<RecordBatch> {
     // Apply transformations: clean, normalize, enrich
     const transformed = batch.records.map((r) => applyTransforms(r));
     return { records: transformed, batchIndex: batch.batchIndex };
   }
 
   @Task()
-  async loadBatch(dest: string, batch: RecordBatch): Promise<number> {
+  async loadBatch(ctx: TaskContext, { dest, batch }: { dest: string; batch: RecordBatch }): Promise<number> {
     // Upsert into destination — idempotent for safe retries
     return await db.upsertBatch(dest, batch.records);
   }
@@ -209,7 +209,11 @@ class BatchETLPipeline {
 
       // Extract
       const batch = await ctx.executeTask(
-        tasks.fetchBatch, config.sourceTable, offset, config.batchSize
+        tasks.fetchBatch, {
+          source: config.sourceTable,
+          offset,
+          limit: config.batchSize,
+        }
       );
 
       // Transform
@@ -218,7 +222,7 @@ class BatchETLPipeline {
       // Load (idempotent upsert)
       try {
         const count = await ctx.executeTask(
-          tasks.loadBatch, config.destTable, transformed
+          tasks.loadBatch, { dest: config.destTable, batch: transformed }
         );
         recordsProcessed += count;
       } catch (e) {
@@ -292,16 +296,16 @@ async def batch_etl_pipeline(ctx: WorkflowContext, config: BatchConfig) -> Batch
 
         # Extract
         batch = await ctx.execute_task(
-            fetch_batch, config.source_table, offset, config.batch_size
+            fetch_batch, source=config.source_table, offset=offset, limit=config.batch_size
         )
 
         # Transform
-        transformed = await ctx.execute_task(transform_batch, batch)
+        transformed = await ctx.execute_task(transform_batch, batch=batch)
 
         # Load (idempotent upsert)
         try:
             count = await ctx.execute_task(
-                load_batch, config.dest_table, transformed
+                load_batch, dest=config.dest_table, batch=transformed
             )
             records_processed += count
         except Exception as e:

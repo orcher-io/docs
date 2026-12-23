@@ -311,7 +311,7 @@ const tasks = createTaskRefs(BookingTasks);
 
 @Workflow()
 class BookingSaga {
-  async execute(ctx: WorkflowContext, input: BookingInput): Promise<BookingResult> {
+  async run(ctx: WorkflowContext, input: BookingInput): Promise<BookingResult> {
     // Step 1: Book hotel
     let hotelBooking: HotelBooking;
     try {
@@ -368,30 +368,30 @@ from orcher import workflow, WorkflowContext
 async def booking_saga(ctx: WorkflowContext, input: dict) -> dict:
   # Step 1: Book hotel
   try:
-    hotel_booking = await ctx.execute_task(book_hotel, input["hotel"])
+    hotel_booking = await ctx.execute_task(book_hotel, hotel=input["hotel"])
   except Exception as e:
     # First step failed, no compensation needed
     raise Exception(f"Hotel booking failed: {e}")
 
   # Step 2: Book flight
   try:
-    flight_booking = await ctx.execute_task(book_flight, input["flight"])
+    flight_booking = await ctx.execute_task(book_flight, flight=input["flight"])
   except Exception as e:
     # Compensate: Cancel hotel
     print("Flight booking failed, canceling hotel")
-    await ctx.execute_task(cancel_hotel, hotel_booking["id"])
+    await ctx.execute_task(cancel_hotel, booking_id=hotel_booking["id"])
 
     raise Exception(f"Flight booking failed: {e}")
 
   # Step 3: Book car rental
   try:
-    car_booking = await ctx.execute_task(book_car, input["car"])
+    car_booking = await ctx.execute_task(book_car, car=input["car"])
   except Exception as e:
     # Compensate: Cancel flight and hotel (reverse order)
     print("Car booking failed, canceling flight and hotel")
 
-    await ctx.execute_task(cancel_flight, flight_booking["id"])
-    await ctx.execute_task(cancel_hotel, hotel_booking["id"])
+    await ctx.execute_task(cancel_flight, booking_id=flight_booking["id"])
+    await ctx.execute_task(cancel_hotel, booking_id=hotel_booking["id"])
 
     raise Exception(f"Car booking failed: {e}")
 
