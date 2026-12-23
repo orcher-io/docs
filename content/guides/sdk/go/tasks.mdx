@@ -66,6 +66,8 @@ When a provider refuses a call over its rate limit, return `orcher.NewRateLimite
 
 <$CodeSample path="go/tasks/tasks.go" region="rate-limited" />
 
+This, `RateLimit` and `RecordRateLimitUse` need engine 0.7.15 or later.
+
 ---
 
 ## Tasks with Dependencies
@@ -123,6 +125,8 @@ A task can write values to a stream as it goes, such as a model's tokens, for cl
 <$CodeSample path="go/tasks/tasks.go" region="stream" />
 
 A task that calls a model several times records each call, and they add up. A stream written by a retried task has the values of both attempts; `StreamChunk.Attempt` tells them apart.
+
+Streams and usage records need engine 0.7.15 or later.
 
 ---
 

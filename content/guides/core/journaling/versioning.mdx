@@ -53,6 +53,12 @@ You can also set it explicitly, which takes precedence over the environment:
 
 </TabPanel>
 
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/worker/options.go" region="release" />
+
+</TabPanel>
+
 </Tabs>
 
 An empty or whitespace-only value counts as *not declared*. This matters more than it looks: without it, an exported-but-empty `ORCHER_VERSION_ID` would pin executions to a release literally named `""`, which is indistinguishable from a real one and would look like versioning was working.
@@ -259,6 +265,12 @@ Guard such a change with `patched`:
 
 </TabPanel>
 
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/versioning/checkout.go" region="patched" />
+
+</TabPanel>
+
 </Tabs>
 
 `patched("fraud-check")` answers per run, and the answer never changes for that run:
@@ -311,6 +323,8 @@ It writes each open run's history under `histories/<workflow>/<run>/`; `--type c
 </Tabs>
 
 The comparison is the worker's own, so a run that diverges here would diverge in production, and the failure names the run, the step and both sides of the disagreement. The test also fails when there is nothing to replay, so a missing export can't pass silently.
+
+The Go SDK has no such test helper yet. Use `orcher release check` for Go workers.
 
 ## When a run is blocked
 

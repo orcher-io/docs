@@ -120,6 +120,8 @@ A stream has the values that a workflow's tasks write as they go ([Tasks](/guide
 
 The stream ends when the run does. To go on later from where a reader stopped, keep `NextOffset()` and give it to `FromOffset` on a new reader.
 
+Streams need engine 0.7.15 or later.
+
 ---
 
 ## Listing Workflows

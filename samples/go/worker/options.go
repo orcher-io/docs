@@ -28,6 +28,16 @@ func tuned(ctx context.Context) (*orcher.Worker, error) {
 
 // [end:tuning]
 
+// [start:release]
+func released(ctx context.Context) (*orcher.Worker, error) {
+	return orcher.NewWorkerBuilder().
+		TaskQueue("orders").
+		VersionID("v1.4.2-abc123").
+		Build(ctx)
+}
+
+// [end:release]
+
 // [start:several]
 func runBoth(ctx context.Context) error {
 	greetings, err := orcher.NewWorkerBuilder().TaskQueue("greetings").Workflows(Greet).Build(ctx)
