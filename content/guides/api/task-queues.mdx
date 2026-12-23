@@ -1,0 +1,160 @@
+---
+id: 'api-task-queues'
+title: 'Queue and Worker Endpoints'
+description: 'See who polls a task queue, what waits on it, and which release takes new runs'
+sidebar_label: 'Queues & Workers'
+---
+
+These endpoints show whether workers keep up, and control which release of your code takes new runs.
+
+## See pollers and backlog
+
+```bash
+curl "http://localhost:8080/api/v1/task-queues/orders?namespace=default"
+```
+
+```json
+{
+  "taskQueue": "orders",
+  "namespace": "default",
+  "pollers": [
+    {
+      "kind": "task",
+      "workerInstanceId": "38df079d-4bbc-4edf-8385-011f7ba364a2",
+      "identity": "order-worker-7d9f-task-driver-poller-0",
+      "lastSeen": "2026-12-23T22:09:46.87404Z"
+    },
+    {
+      "kind": "workflow",
+      "workerInstanceId": "38df079d-4bbc-4edf-8385-011f7ba364a2",
+      "identity": "order-worker-7d9f-wf-driver-poller-2",
+      "lastSeen": "2026-12-23T22:09:46.87404Z"
+    }
+  ],
+  "backlog": {
+    "workflowActivations": {
+      "waiting": 0,
+      "capped": false,
+      "oldestSubmittedAt": null
+    },
+    "tasks": {
+      "waiting": 0,
+      "capped": false,
+      "oldestCreatedAt": null
+    }
+  }
+}
+```
+
+`pollers` lists workers that asked for work in the last 60 seconds. `backlog` counts what waits for one. [Queue monitoring](/guides/operations/queue/monitoring#who-polls-a-queue-and-what-waits-on-it) explains how to read it.
+
+## List workers
+
+```bash
+curl "http://localhost:8080/api/v1/workers?limit=1"
+```
+
+```json
+{
+  "workers": [
+    {
+      "id": "01a2a4f3-66a9-7123-aded-60a22a9d7e1d",
+      "workerId": "order-worker-7d9f",
+      "name": "order-worker-7d9f",
+      "workerType": "sdk-worker",
+      "status": "idle",
+      "healthStatus": "unknown",
+      "maxConcurrentTasks": 100,
+      "currentTaskCount": 0,
+      "capabilities": [
+        "workflow:order",
+        "task:charge",
+        "task:ship",
+        "task:__orcher_create_session",
+        "task:__orcher_complete_session"
+      ],
+      "tags": [],
+      "hostAddress": "unknown",
+      "port": 0,
+      "cpuCores": null,
+      "memoryMb": null,
+      "diskSpaceMb": null,
+      "metadata": {
+        "identity": "order-worker-7d9f",
+        "namespace": "default",
+        "sdk_metadata": {
+          "host_version": "0.26.0",
+          "sdk": "python",
+          "sdk_version": "0.5.4"
+        },
+        "task_queue": "orders"
+      },
+      "lastHeartbeat": "2026-12-23T22:09:04.682845Z",
+      "createdAt": "2026-12-23T22:09:04.682845Z"
+    }
+  ],
+  "total": 17,
+  "count": 1,
+  "offset": 0
+}
+```
+
+Filter with `status`, `workerType` and `healthStatus`. The list keeps workers that have stopped, so check `lastHeartbeat`, or use the queue view to see who is polling now.
+
+## Releases
+
+A release is the `version_id` a worker reports. The [versioning guide](/guides/core/journaling/versioning) explains how releases work and when to change them. Every call takes an optional `namespace` query parameter, `default` if left out.
+
+### Choose the release for new runs
+
+```bash
+curl -X PUT http://localhost:8080/api/v1/task-queues/orders/current-release \
+  -H "Content-Type: application/json" \
+  -d '{"versionId": "build-42"}'
+```
+
+```json
+{
+  "taskQueue": "orders",
+  "namespace": "default",
+  "currentVersionId": "build-42"
+}
+```
+
+Read it with `GET /task-queues/:queue/current-release`. Send `null` as `versionId` to unset it.
+
+### See which releases still have work
+
+```bash
+curl http://localhost:8080/api/v1/task-queues/orders/releases
+```
+
+`releases` lists each `versionId` with the number of runs `waiting` for it. An old release that isn't in the list has no run waiting for a worker.
+
+### Check a release against real runs
+
+A check replays existing runs on the new code before you switch to it. Start it, then read the outcome:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/task-queues/orders/releases/build-42/checks \
+  -H "Content-Type: application/json" \
+  -d '{"sample": 5}'
+curl http://localhost:8080/api/v1/task-queues/orders/releases/build-42/check
+```
+
+When `complete` is `true`, `safe` tells you if every replay matched. `divergences` lists the runs that didn't.
+
+### Move a run to another release
+
+```bash
+curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/rebind \
+  -H "Content-Type: application/json" \
+  -d '{"versionId": "build-42"}'
+```
+
+Use this for a run whose release no longer has workers. The run must still be open.
+
+## Next steps
+
+- [Workflow versioning](/guides/core/journaling/versioning)
+- [Queue monitoring](/guides/operations/queue/monitoring)

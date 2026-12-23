@@ -43,6 +43,7 @@ pnpm dev            # http://localhost:3001/docs
 | `pnpm build` | Build the search index, then a production build (type errors fail it) |
 | `pnpm start` | Serve a production build |
 | `pnpm typecheck` | `tsc --noEmit` over the site and scripts |
+| `pnpm check:endpoints` | Fail if a guide calls a REST endpoint the engine doesn't serve, or if the API pages leave one out. After an engine release: `node scripts/check-endpoints.mjs --update <tag>` |
 | `pnpm check:links` | Fail on any internal link to a missing page or anchor, or to a private orcher-io repository |
 | `pnpm check:samples` | Compile the samples against the published SDKs and check CLI commands; see [samples/README.md](samples/README.md) |
 

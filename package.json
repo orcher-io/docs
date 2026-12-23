@@ -10,6 +10,7 @@
     "start": "next start",
     "build:search": "node scripts/build-search-index.mjs",
     "typecheck": "tsc --noEmit",
+    "check:endpoints": "node scripts/check-endpoints.mjs",
     "check:links": "node scripts/check-links.mjs",
     "check:samples": "bash scripts/check-samples.sh"
   },
