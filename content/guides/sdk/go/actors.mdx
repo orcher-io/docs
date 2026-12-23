@@ -1,0 +1,102 @@
+---
+id: go-actors
+title: Actors
+description: Define keyed actors with durable state in the Go SDK — exclusive and shared operations, state, streams, and calling actors from a client
+sidebar_label: 'Actors'
+---
+
+An actor is a stateful object with a key. Each key, such as a user id or a cart id, is an actor of its own with its own state, which the engine keeps. Workers run the actor's operations. An operation runs alone on its key, so it can read state and then change it without a race.
+
+---
+
+## Defining an Actor
+
+<$CodeSample path="go/actors/actors.go" region="define" />
+
+- `orcher.Actor(name)` defines a kind of actor, and `Operation` and `SharedOperation` define what it can do. They register themselves, as tasks and workflows do.
+- An operation takes its context and one input, and returns a result and an error. Use `struct{}` when it needs no input.
+- An actor needs no creating. It has no state until an operation gives it some.
+
+---
+
+## Exclusive and Shared Operations
+
+| | `Operation` | `SharedOperation` |
+|---|---|---|
+| Runs beside others on the same key | No | Yes, beside other shared operations |
+| State | Read and change | Read only |
+| Context | `orcher.ActorContext` | `orcher.SharedActorContext` |
+
+A shared operation's `State()` has no methods that change it, so the compiler holds it to reading. Operations on different keys always run side by side.
+
+---
+
+## State
+
+| Method | Description |
+|--------|-------------|
+| `Get[T](key)` | The value under a key, and whether there is one |
+| `Exists(key)` | Whether there is a value |
+| `List(prefix)` | The keys that start with a prefix, or all of them |
+| `Set(key, value)` | Keep a value |
+| `Update(key, f)` | Change a value with a function, which is given the zero value when there is none |
+| `Delete(key)` | Remove a value, and say whether there was one |
+| `ClearAll()` | Remove every value |
+
+<Admonition type="caution">
+
+Each change is kept as it is made, also when the operation then fails. Check what can fail first, and change state last.
+
+</Admonition>
+
+---
+
+## Calling an Actor
+
+<$CodeSample path="go/actors/actors.go" region="client" />
+
+`Invoke` checks the input and gives the result its type. `Send` is the same for an operation whose result isn't needed: it also waits for the operation, and returns its failure.
+
+An actor that another program runs is defined with operations that have no function:
+
+<$CodeSample path="go/actors/actors.go" region="elsewhere" />
+
+### From a workflow
+
+Workflows have no actor calls of their own. Call the actor from a task, which can hold a client:
+
+<$CodeSample path="go/actors/actors.go" region="workflow" />
+
+A task can run more than once, and then so does the operation. Give the operation an id to recognize a repeat by when that matters.
+
+---
+
+## Streams
+
+An operation can write values to a stream as it goes, and clients read them as they are written:
+
+<$CodeSample path="go/actors/actors.go" region="stream" />
+
+An actor's stream goes on across operations and never ends, so end the loop yourself or with the context. `OperationStream(name, operationID)` reads what one operation writes, and ends with it.
+
+---
+
+## Context Reference
+
+| Method | Description |
+|--------|-------------|
+| `Key()` / `ActorName()` | Which actor this is |
+| `OperationName()` / `ExecutionID()` | The operation, and the id of this run of it |
+| `State()` | The actor's state |
+| `Logger()` | A `*slog.Logger` with the actor's name, key and operation |
+| `Stream(name)` | A stream to write to (`ActorContext` only) |
+
+Both are ordinary contexts, to pass on to what the operation calls.
+
+---
+
+## Next Steps
+
+- [Client](/guides/sdk/go/client): connecting to the engine
+- [Worker](/guides/sdk/go/worker): actor pollers and concurrency
+- [Testing](/guides/sdk/go/testing#actors): testing operations in memory

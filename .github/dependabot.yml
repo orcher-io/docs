@@ -29,3 +29,12 @@ updates:
       - dependency-name: orcher-sdk
     commit-message:
       prefix: chore(samples)
+
+  - package-ecosystem: gomod
+    directory: /samples/go
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: github.com/orcher-io/sdk-go
+    commit-message:
+      prefix: chore(samples)

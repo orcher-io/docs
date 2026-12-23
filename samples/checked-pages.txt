@@ -1,5 +1,5 @@
 # Guide pages whose code is fully checked. On these pages
-# scripts/check-samples.sh FAILS on any Rust/TypeScript/Python fence not taken
+# scripts/check-samples.sh FAILS on any Rust/TypeScript/Python/Go fence not taken
 # from samples/ via <$CodeSample> (and not opted out with a reason), and on any
 # `orcher ...` command in a shell block that the CLI does not accept. Every
 # other page is only counted.
@@ -8,6 +8,15 @@
 # content/guides is listed, CI switches to `check-samples.sh --strict` and this
 # file can go.
 content/guides/getting-started/quickstart.mdx
+content/guides/sdk/go/actors.mdx
+content/guides/sdk/go/client.mdx
+content/guides/sdk/go/index.mdx
+content/guides/sdk/go/patterns.mdx
+content/guides/sdk/go/sessions.mdx
+content/guides/sdk/go/tasks.mdx
+content/guides/sdk/go/testing.mdx
+content/guides/sdk/go/worker.mdx
+content/guides/sdk/go/workflows.mdx
 content/guides/sdk/python/actors.mdx
 content/guides/sdk/python/client.mdx
 content/guides/sdk/python/index.mdx

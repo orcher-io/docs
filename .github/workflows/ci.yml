@@ -46,6 +46,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: samples/go/go.mod
+          cache-dependency-path: samples/go/go.sum
       - uses: astral-sh/setup-uv@v6
       # Enforces pages listed in samples/checked-pages.txt and reports the rest;
       # switch to `--strict` once every page is listed.

@@ -1,26 +1,26 @@
 ---
 id: sdk
 title: SDK Reference
-description: The Orcher SDKs for Python, TypeScript and Rust, what each offers, and how to install them
+description: The Orcher SDKs for Python, TypeScript, Rust and Go, what each offers, and how to install them
 ---
 
 # SDK Reference
 
-Orcher has three SDKs: Python, TypeScript and Rust. Each one lets you write workflows and tasks as plain async functions, run them in a worker, and start and query them with a client. All three run on the same native core, which speaks the engine's protocol and replays workflows, so a run behaves the same whichever language its worker is written in.
+Orcher has four SDKs: Python, TypeScript, Rust and Go. Each one lets you write workflows and tasks as plain functions, run them in a worker, and start and query them with a client. All four run on the same native core, which speaks the engine's protocol and replays workflows, so a run behaves the same whichever language its worker is written in.
 
 Each SDK is pre-1.0: its API may change between minor releases, and its changelog lists what changed.
 
 ## Choose your SDK
 
-| | Python | TypeScript | Rust |
-| --- | --- | --- | --- |
-| Package | [`orcher-sdk`](https://pypi.org/project/orcher-sdk/) on PyPI, imported as `orcher` | [`@orcher/sdk`](https://www.npmjs.com/package/@orcher/sdk) on npm | [`orcher-sdk`](https://crates.io/crates/orcher-sdk) on crates.io, used as `orcher_sdk` |
-| Install | `pip install orcher-sdk` | `npm install @orcher/sdk` | `cargo add orcher-sdk` |
-| Needs | Python 3.11 or later | Node.js 22 or later | A Tokio runtime |
-| Defining workflows and tasks | `@workflow` and `@task` decorators on async functions | `task()` and `workflow()` functions, or `@Workflow`, `@Tasks` and `@Task` decorated classes | `#[workflow]` and `#[task]` attribute macros on async functions |
-| Registration | When the module is imported | When the module is imported | At startup, for everything linked into the binary |
-| Grouping tasks | A `@tasks` class, constructed with its dependencies | A `@Tasks()` class, whose constructor dependencies are injected | `#[tasks]` on a struct, with shared defaults |
-| Guide | [Python SDK](/guides/sdk/python) | [TypeScript SDK](/guides/sdk/typescript) | [Rust SDK](/guides/sdk/rust) |
+| | Python | TypeScript | Rust | Go |
+| --- | --- | --- | --- | --- |
+| Package | [`orcher-sdk`](https://pypi.org/project/orcher-sdk/) on PyPI, imported as `orcher` | [`@orcher/sdk`](https://www.npmjs.com/package/@orcher/sdk) on npm | [`orcher-sdk`](https://crates.io/crates/orcher-sdk) on crates.io, used as `orcher_sdk` | [`github.com/orcher-io/sdk-go`](https://pkg.go.dev/github.com/orcher-io/sdk-go), whose package is `orcher` |
+| Install | `pip install orcher-sdk` | `npm install @orcher/sdk` | `cargo add orcher-sdk` | `go get github.com/orcher-io/sdk-go` |
+| Needs | Python 3.11 or later | Node.js 22 or later | A Tokio runtime | Go 1.27 or later |
+| Defining workflows and tasks | `@workflow` and `@task` decorators on async functions | `task()` and `workflow()` functions, or `@Workflow`, `@Tasks` and `@Task` decorated classes | `#[workflow]` and `#[task]` attribute macros on async functions | `orcher.Workflow` and `orcher.Task` package variables |
+| Registration | When the module is imported | When the module is imported | At startup, for everything linked into the binary | At startup, for every package the program imports |
+| Grouping tasks | A `@tasks` class, constructed with its dependencies | A `@Tasks()` class, whose constructor dependencies are injected | `#[tasks]` on a struct, with shared defaults | Methods of a struct that holds their dependencies, with `orcher.TaskMethod` |
+| Guide | [Python SDK](/guides/sdk/python) | [TypeScript SDK](/guides/sdk/typescript) | [Rust SDK](/guides/sdk/rust) | [Go SDK](/guides/sdk/go) |
 
 The Python package named `orcher` on PyPI is the [command-line tool](/guides/sdk/cli), not the SDK.
 
@@ -43,6 +43,7 @@ The [quickstart](/guides/getting-started/quickstart) starts an engine on your ma
 1. **[Python SDK](/guides/sdk/python)**: workflows, tasks, the worker, the client, actors, sessions and testing.
 2. **[TypeScript SDK](/guides/sdk/typescript)**: the same topics, with both ways of defining workflows and tasks.
 3. **[Rust SDK](/guides/sdk/rust)**: the same topics, with the crate's feature flags.
+4. **[Go SDK](/guides/sdk/go)**: the same topics, with interceptors and plugins.
 
 ## Community SDKs
 

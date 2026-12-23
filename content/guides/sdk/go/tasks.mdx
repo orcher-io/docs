@@ -1,0 +1,150 @@
+---
+id: go-tasks
+title: Tasks
+description: Define tasks with the Go SDK — options, retry policies, errors, tasks with dependencies, heartbeats, cancellation, streams and idempotency
+sidebar_label: 'Tasks'
+---
+
+Tasks do the work that touches the outside world: API calls, database writes, file operations. A workflow calls a task, any worker that serves the workflow's task queue runs it, and the engine journals its result. A failed attempt is retried under the task's retry policy.
+
+Tasks run **at least once**. A task's result is journaled once, and replaying the workflow returns it without running the task again. But an attempt can do its work and then fail to report it, for example when its worker dies, and the engine then runs the task again. Write tasks so that running one twice does no harm ([Idempotency](#idempotency)).
+
+---
+
+## Defining a Task
+
+<$CodeSample path="go/tasks/tasks.go" region="define" />
+
+`orcher.Task` takes the name that the engine knows the task by, and its function. The function takes a `TaskContext` and one input, and returns a result and an error. The input and result are encoded with `encoding/json`. Use a struct for several values and `struct{}` for none.
+
+`TaskContext` is an ordinary `context.Context`. Give it to whatever the task calls, and those calls stop when the task should: at its timeout, when it is cancelled, or when the worker is stopping and its grace time is over.
+
+### Task options
+
+Options are chained on the definition. Most can also be chained on a call, where they take the place of the definition's:
+
+<$CodeSample path="go/tasks/tasks.go" region="call" />
+
+| Option | On | Default | Description |
+|--------|----|---------|-------------|
+| `Retry(attempts)` | Definition | 3 | How many times the task may run **in all**, the first included. `Retry(1)` means no retries. |
+| `RetryPolicy(policy)` | Both | [Below](#retry-policies-and-errors) | The whole policy |
+| `Timeout(d)` | Both | 5 minutes | How long one attempt may run |
+| `HeartbeatTimeout(d)` | Both | None | How long an attempt may go without a heartbeat from its own code ([Heartbeats](#heartbeats)) |
+| `Priority(n)` | Both | 0 | Runs before waiting tasks of a lower priority |
+| `QueueTimeout(d)` | Call | None | How long the task may wait for a worker to start it |
+| `Header(name, value)` | Call | | Sends a value with the task, beside its input |
+| `RateLimit(key, cost)` | Call | None | Counts the task against a provider's rate limit |
+
+The options are read by the worker that runs the **workflow**, when it calls the task. If workflows and tasks run in different programs, share the package that defines the tasks, or set the options on the call.
+
+---
+
+## Retry Policies and Errors
+
+<$CodeSample path="go/tasks/tasks.go" region="retry-policy" />
+
+| `RetryPolicy` field | Default | Description |
+|---------------------|---------|-------------|
+| `MaxAttempts` | 3 | Attempts in all. `orcher.Unlimited` retries for as long as it takes. |
+| `InitialInterval` | 1 second | The wait before the first retry |
+| `MaxInterval` | 1 minute | The longest wait between retries |
+| `BackoffCoefficient` | 2 | Multiplies the wait after each retry |
+| `NonRetryableErrorTypes` | None | Types of `ApplicationError` that are never retried |
+
+A task fails by returning an error, and a panic counts as one:
+
+- **Any error** fails the attempt, which is retried while attempts remain.
+- **`orcher.NewApplicationError(type, message)`** gives the failure a type, which a retry policy can list and the workflow can read.
+- **`orcher.NewNonRetryableError(type, message)`** is never retried, whatever the policy says.
+
+When a task fails for good, the workflow gets a `*orcher.TaskFailedError` ([Handling Failures](/guides/sdk/go/workflows#handling-failures)).
+
+### Rate limits
+
+When a provider refuses a call over its rate limit, return `orcher.NewRateLimitedError`. The task runs again after the wait, and the attempt isn't counted:
+
+<$CodeSample path="go/tasks/tasks.go" region="rate-limited" />
+
+---
+
+## Tasks with Dependencies
+
+A task that needs a database or an API client can be a method, defined with `orcher.TaskMethod`:
+
+<$CodeSample path="go/tasks/tasks.go" region="method" />
+
+Give the worker the value to call its methods on, before `Run`:
+
+<$CodeSample path="go/tasks/tasks.go" region="instance" />
+
+Workflows call the task as any other: `ctx.ExecuteTask(CloseAccount, id)`.
+
+---
+
+## Heartbeats
+
+The worker sends heartbeats for every task it runs, whatever the task's code does, so a long task needs no code to stay alive. If its worker dies, the heartbeats stop and the task is retried on another worker ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once)).
+
+Heartbeat from your code to record progress:
+
+<$CodeSample path="go/tasks/tasks.go" region="heartbeat" />
+
+`Heartbeat` and `HeartbeatWithDetails` return an error once the task should stop.
+
+Set `HeartbeatTimeout` for a task that can hang while its worker lives. The code must then heartbeat more often than that, or the engine gives up on the attempt.
+
+---
+
+## Cancellation
+
+When the engine asks a task to stop, for example because its workflow was cancelled, the task's context ends with `orcher.ErrTaskCanceled` as its cause. Calls made with the context stop by themselves:
+
+<$CodeSample path="go/tasks/tasks.go" region="cancel" />
+
+In a loop that makes no such call, check `ctx.Err()`, or `ctx.IsCancelled()` for this reason alone.
+
+---
+
+## Idempotency
+
+`ctx.TaskID()` is the same on every attempt of a task, so with the run id it makes a key for the systems that the task calls:
+
+<$CodeSample path="go/tasks/tasks.go" region="idempotency" />
+
+Don't make a new random id in the task for this: each attempt would get another one.
+
+---
+
+## Streams and Model Usage
+
+A task can write values to a stream as it goes, such as a model's tokens, for clients to read before the task is done ([Client](/guides/sdk/go/client#reading-a-stream)). `RecordUsage` records what a call to a model used:
+
+<$CodeSample path="go/tasks/tasks.go" region="stream" />
+
+A task that calls a model several times records each call, and they add up. A stream written by a retried task has the values of both attempts; `StreamChunk.Attempt` tells them apart.
+
+---
+
+## TaskContext Reference
+
+| Method | Description |
+|--------|-------------|
+| `Done()`, `Err()`, `Deadline()`, `Value(key)` | As in any `context.Context` |
+| `Heartbeat()` / `HeartbeatWithDetails(details)` | Add a heartbeat from the task's code |
+| `HeartbeatTimeout()` | The heartbeat timeout, or 0 when the code need not heartbeat |
+| `IsCancelled()` | Whether the engine asked the task to stop |
+| `Attempt()` / `IsRetry()` | The attempt, from 1; whether an earlier one failed |
+| `TaskID()`, `TaskType()`, `WorkflowID()`, `RunID()` | Identifiers |
+| `Logger()` | A `*slog.Logger` with the task's type, id, workflow and attempt |
+| `Stream(name)` | A stream of the run to write to |
+| `RecordUsage(input, output)` | Record the tokens a model call used |
+| `RecordRateLimitUse(used)` | Correct the cost given to `RateLimit` |
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/go/workflows): calling tasks and handling their failures
+- [Worker](/guides/sdk/go/worker): concurrency and task queues
+- [Testing](/guides/sdk/go/testing): mocking tasks, and testing one on its own

@@ -1,0 +1,86 @@
+---
+id: go
+title: Go SDK
+description: Build durable workflows in Go with sdk-go — typed tasks and workflows that register themselves, a worker, and a client, with no code generation and no cgo
+sidebar_label: 'Overview'
+---
+
+The Orcher Go SDK is the module `github.com/orcher-io/sdk-go`, whose package is named `orcher`. A task or a workflow is a function given to `orcher.Task` or `orcher.Workflow` and kept in a package variable. A worker built in the same program runs all of them, and a client starts workflows and reads their results.
+
+- **Checked by the compiler**: a task's input and result are types of its definition, so `ctx.ExecuteTask(ChargePayment, payment)` doesn't compile with the wrong input, and `Get` returns the right type without a cast. The same holds for workflows, child workflows, queries, updates and actors.
+- **Registers itself**: defining a task, workflow or actor registers it. There is no list to keep up to date.
+- **Plain Go**: ordinary functions, errors and `context.Context`. No code generation, and no cgo.
+- **The same core**: the SDK runs on the Rust core that the other Orcher SDKs use, so a run replays the same whichever language its worker is written in.
+
+---
+
+## Installation
+
+```bash
+go get github.com/orcher-io/sdk-go
+```
+
+You need Go 1.27 or later, and an engine to run workflows against ([Local development](/guides/local-development/getting-started)).
+
+The core library is embedded in your program for Linux, macOS and Windows, on x86-64 and arm64. Go loads it at run time without cgo, so building needs no C compiler, `GOOS` and `GOARCH` cross-compile as usual, and nothing is downloaded when the program runs.
+
+### Container images
+
+The program needs an image with a C library:
+
+| Image | Build |
+|-------|-------|
+| `debian`, `ubuntu`, `distroless/base` | `go build` |
+| `alpine` on x86-64 | `go build -tags orcher_musl -ldflags '-I /lib/ld-musl-x86_64.so.1'` |
+| `alpine` on arm64 | `go build -tags orcher_musl -ldflags '-I /lib/ld-musl-aarch64.so.1'` |
+| `scratch`, `distroless/static` | Not supported: they have no C library |
+
+To use another build of the core library, set `ORCHER_CORE_LIBRARY` to its path.
+
+---
+
+## Quick Start
+
+The files below belong to a module named `shop`.
+
+### 1. Define Tasks
+
+Tasks do the work that touches the outside world: API calls, database writes, file I/O. A task takes a `TaskContext` and one input, and is retried under its retry policy when it fails. In `orders/orders.go`:
+
+<$CodeSample path="go/orders/orders.go" region="tasks" />
+
+### 2. Define a Workflow
+
+A workflow calls tasks. The engine journals each step's result, so after a crash or a restart the workflow is replayed from its journal, and completed steps are not run again. In the same file:
+
+<$CodeSample path="go/orders/orders.go" region="definition" />
+
+### 3. Run a Worker
+
+The worker takes work from one task queue in one namespace. In `cmd/worker/main.go`:
+
+<$CodeSample path="go/cmd/worker/main.go" region="worker" />
+
+A package that nothing imports isn't part of a Go program, so its definitions aren't either. Import it for them alone with `import _`.
+
+### 4. Start Workflows (Client)
+
+In `cmd/start/main.go`:
+
+<$CodeSample path="go/cmd/start/main.go" region="client" />
+
+Run `go run ./cmd/worker` in one terminal and `go run ./cmd/start` in another.
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/go/workflows): the workflow context, timers, child workflows, events, determinism
+- [Tasks](/guides/sdk/go/tasks): options, retries, tasks with dependencies, heartbeats, cancellation
+- [Client](/guides/sdk/go/client): connecting with an API key and TLS, starting workflows, duplicate starts
+- [Worker](/guides/sdk/go/worker): configuration, shutdown, interceptors and plugins
+- [Sessions](/guides/sdk/go/sessions): running a series of tasks on one worker
+- [Actors](/guides/sdk/go/actors): keyed actors with durable state
+- [Testing](/guides/sdk/go/testing): running workflows in memory with mocked tasks and a clock that moves by itself
+- [Patterns](/guides/sdk/go/patterns): sagas, parallel tasks, fan-out/fan-in, approvals
+- [API reference](https://pkg.go.dev/github.com/orcher-io/sdk-go) on pkg.go.dev

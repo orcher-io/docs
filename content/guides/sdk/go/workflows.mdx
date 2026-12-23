@@ -1,0 +1,223 @@
+---
+id: go-workflows
+title: Workflows
+description: Define durable workflows with the Go SDK — tasks, parallel steps, timers, child workflows, events, queries and updates, and determinism
+sidebar_label: 'Workflows'
+---
+
+A workflow is a function that calls tasks, timers, events and other workflows. The engine journals the outcome of every step. When a workflow resumes, after a timer fires, a task completes or a worker restarts, the worker runs the function again from the top, and each step that already has a journaled outcome returns it instead of running again. This is replay, and it is why workflow code must be **deterministic**: given the same journal, it must take the same steps in the same order.
+
+- Do side effects (network, files, databases) in tasks or `ctx.Execute`, never directly in the workflow.
+- Read time and randomness from `ctx.Time()` and `ctx.Random()`, not from `time.Now` or `math/rand`.
+- Run things side by side with `ctx.Go`, not with a `go` statement, channels or `sync`.
+- Don't range over a map to take steps: Go changes its order from run to run.
+
+---
+
+## Defining a Workflow
+
+<$CodeSample path="go/workflows/workflows.go" region="define" />
+
+`orcher.Workflow` takes the name that the engine knows the workflow by, and its function. The function takes a `*orcher.WorkflowContext` and one input, and returns a result and an error. The input and result are encoded with `encoding/json`. Use a struct when a workflow needs several values, and `struct{}` when it needs none:
+
+<$CodeSample path="go/workflows/workflows.go" region="no-input" />
+
+Keep the name when you rename the variable: runs that have already started look for it.
+
+`WorkflowContext` is not a `context.Context`. A Go context ends at a moment that a replay can't repeat, so time limits and cancellation come from the engine instead.
+
+---
+
+## Executing Tasks
+
+`ctx.ExecuteTask(task, input)` calls a task, and `Get` waits for its result. Options for this call are chained between the two and take the place of the task's own:
+
+<$CodeSample path="go/workflows/workflows.go" region="options" />
+
+[Tasks](/guides/sdk/go/tasks#task-options) lists the options. A task runs on the workflow's task queue.
+
+### Tasks on other workers
+
+A task defined with no function is one that another program runs, in Go or in another language. Only its name and types are used:
+
+<$CodeSample path="go/workflows/workflows.go" region="elsewhere" />
+
+The same works for workflows, queries, updates and actor operations. The other program must serve the queue that the work goes to: the workflow's own for a task, and the one you name with `TaskQueue` for a child workflow.
+
+### In parallel
+
+A call starts when it is made, not when `Get` is called. Make several calls, then get their results:
+
+<$CodeSample path="go/workflows/workflows.go" region="parallel" />
+
+When a branch has several steps of its own, run it with `ctx.Go`, which returns a `Future`:
+
+<$CodeSample path="go/workflows/workflows.go" region="go" />
+
+Goroutines started with `ctx.Go` take turns, each running until it waits, in an order that a replay repeats. So they can share variables without a lock. The workflow ends when its own function returns, whether or not they have.
+
+### Inline steps
+
+For a quick side effect that doesn't need a task of its own, `ctx.Execute(name, f)` runs a function on the workflow's worker and journals what it returned:
+
+<$CodeSample path="go/workflows/workflows.go" region="inline" />
+
+| | `ExecuteTask(task, input)` | `Execute("name", f)` |
+|---|---|---|
+| Runs on | Any worker that serves the queue | The worker running the workflow |
+| Retries | Under the task's retry policy | None; the error is returned as a `StepFailedError` |
+| Timeout | The task's `Timeout` (5 minutes by default) | None |
+| In tests | Mocked | Runs |
+
+Both are at least once: a step whose result was never journaled, because its worker died at the wrong moment, runs again. Make side effects idempotent ([Tasks](/guides/sdk/go/tasks#idempotency)).
+
+---
+
+## Timers
+
+<$CodeSample path="go/workflows/workflows.go" region="timers" />
+
+The engine keeps the time, so a timer holds across worker restarts, and no worker is busy while it runs.
+
+---
+
+## Child Workflows
+
+<$CodeSample path="go/workflows/workflows.go" region="child" />
+
+- `ExecuteChildWorkflow(workflow, input)` is for a child whose result the parent needs. Like a task, it starts when the call is made and `Get` waits for it.
+- `StartChildWorkflow(workflow, input)` is for a child to work with while it runs. Its `Get` returns a handle at once, with `SendEvent`, `Cancel` and `Result`.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `WorkflowID(id)` | Made from the parent's run id | The child's workflow id |
+| `TaskQueue(queue)` | The parent's | The queue the child runs on |
+| `ExecutionTimeout(d)` | None | How long the child may take in all |
+| `RetryPolicy(policy)` | Not retried | Runs the child again when it fails |
+| `OrphanPolicy(policy)` | `OrphanCancel` | What happens to a child still running when its parent ends: `OrphanCancel` asks it to cancel, `OrphanTerminate` ends it at once, and `OrphanAbandon` leaves it running |
+
+A child that ends without a result, because it failed, was cancelled or terminated or timed out, gives the parent a `*orcher.ChildWorkflowFailedError`.
+
+---
+
+## Events
+
+Clients send events to a running workflow with `handle.SendEvent(ctx, name, value)` ([Client](/guides/sdk/go/client#workflow-handles)). The workflow takes them by name, and says what type it expects:
+
+<$CodeSample path="go/workflows/workflows.go" region="events" />
+
+- Each event is taken once, the oldest first. One that arrives before the workflow waits for it is kept until it does.
+- `WaitForEventWithTimeout` returns `false` as its second value when no event came in time. The deadline is a durable timer, and an event that comes later is kept for the next wait.
+
+---
+
+## Handling Failures
+
+A task that fails for good, because its attempts are used up or its failure allows no retry, returns a `*orcher.TaskFailedError`. Handle it, or return it to fail the workflow:
+
+<$CodeSample path="go/workflows/workflows.go" region="failures" />
+
+`TaskFailedError` has the `TaskType`, the number of `Attempts`, the `Reason`, the `ErrorType` that the task gave it, and a `Code` that tells a timeout (`orcher.FailureTimedOut`) from an error of the task's own (`orcher.FailureApplication`).
+
+A workflow that returns an error fails, and so does one that panics. It isn't run again unless it was started with a retry policy ([Client](/guides/sdk/go/client#retrying-a-workflow)).
+
+### Cancellation
+
+When a client asks a workflow to cancel, the workflow's current or next wait returns `orcher.ErrWorkflowCanceled`. It is returned once. Later calls work as usual, so the workflow can clean up:
+
+<$CodeSample path="go/workflows/workflows.go" region="cancel" />
+
+A workflow that returns `ErrWorkflowCanceled`, wrapped or not, ends as cancelled. One that returns something else completes or fails as usual.
+
+---
+
+## Queries, Updates and Workflow State
+
+`ctx.SetState` and `ctx.GetState` keep values by key for the current run. The state is rebuilt by replay, so it costs no call to the engine. Queries and updates are defined like tasks, and work with that state:
+
+<$CodeSample path="go/workflows/workflows.go" region="queries" />
+
+- A **query** reads. Clients ask it with `handle.Query(ctx, GetStatus, struct{}{})`, and get a `string` back here.
+- An **update** changes the workflow's state, and its answer goes back to the client that asked. It runs again on every replay.
+- Neither can call tasks or wait. To start work from an update, set state or send an event that the workflow waits for.
+
+To answer from the workflow's own variables, define the query with no function and register one inside the workflow. `ctx.RegisterUpdateHandler` does the same for updates:
+
+<$CodeSample path="go/workflows/workflows.go" region="handlers" />
+
+---
+
+## Determinism
+
+### Deterministic helpers
+
+<$CodeSample path="go/workflows/workflows.go" region="deterministic" />
+
+- `ctx.Random()` gives random values that a replay repeats: `UUID`, `Random` (a number in `[0, 1)`), `RandomRange(low, high)`, `Bool`, `Choose`, `ChooseMultiple` and `Shuffle`.
+- `ctx.Time().Now()` is when the last thing the workflow waited for happened, or when the workflow started. It doesn't move while the code runs.
+
+### Logging
+
+The function runs again on every replay, and a log line in it repeats. Log from tasks, or skip it while replaying:
+
+<$CodeSample path="go/workflows/workflows.go" region="logging" />
+
+Use `IsReplaying` only for logs and counters. An effect that must happen once belongs in a task or in `ctx.Execute`.
+
+### Changing a workflow that has open runs
+
+A run that started on the old code must be able to replay on the new code. Guard a change with `ctx.Patched`:
+
+<$CodeSample path="go/workflows/workflows.go" region="patched" />
+
+`Patched` is `false` for a run whose history already went past this point without the change, and `true` for every other. Once no run from before the change is left, remove the guard. The id must be unique within the workflow.
+
+Code that no longer matches a run's journal doesn't corrupt it: the activation is held, the run stays open, and the worker logs what differs. See [Guarantees](/guides/core/guarantees#when-the-code-no-longer-matches-the-journal), and [Versioning](/guides/core/journaling/versioning) for routing runs to releases.
+
+---
+
+## Restarting with a Fresh History
+
+Every step is added to the run's journal, and replay reads all of it. A workflow that loops for a long time should restart itself now and then:
+
+<$CodeSample path="go/workflows/workflows.go" region="restart" />
+
+Return `ctx.RestartFresh(input)` as the error. It ends the run and starts a new one with the same workflow id, the given input and an empty history. `TaskQueue`, `Timeout`, `RetryPolicy` and `WorkflowType` are chained on it to change them for the new run.
+
+---
+
+## Payload Size
+
+Each payload, such as an input, a result or an event, is limited by the engine to 8 MiB by default. A task whose result is too large fails with `orcher.FailurePayloadTooLarge` and isn't retried. Store large data elsewhere and pass a reference ([Patterns](/guides/sdk/go/patterns#passing-large-data-by-reference)).
+
+---
+
+## WorkflowContext Reference
+
+| Method | Description |
+|--------|-------------|
+| `ExecuteTask(task, input)` | Call a task |
+| `Execute(name, f)` | Run a function on this worker and journal its result |
+| `Go(f)` | Run a function beside the rest of the workflow |
+| `Sleep(d)` | Durable timer |
+| `WaitForEvent[T](name)` | Wait for the next event with this name |
+| `WaitForEventWithTimeout[T](name, d)` | The same, for at most this long |
+| `ExecuteChildWorkflow(workflow, input)` | Run a child workflow for its result |
+| `StartChildWorkflow(workflow, input)` | Start a child workflow and get a handle |
+| `CreateSession(options)` | Hold one worker for a series of tasks ([Sessions](/guides/sdk/go/sessions)) |
+| `SetState(key, value)` / `GetState[T](key)` | State of this run |
+| `RegisterQueryHandler(query, f)` / `RegisterUpdateHandler(update, f)` | Answer a query or update from the workflow's variables |
+| `Random()` / `Time()` | Random values and a clock that a replay repeats |
+| `Patched(id)` | Whether this run takes the new side of a change |
+| `RestartFresh(input)` | End the run and start a fresh one |
+| `IsCancelRequested()` | Whether the workflow has learned that it was asked to cancel |
+| `IsReplaying()` | Whether the code is repeating what it already did |
+| `WorkflowID()`, `RunID()`, `WorkflowType()`, `Namespace()`, `TaskQueue()`, `Attempt()` | Metadata |
+
+---
+
+## Next Steps
+
+- [Tasks](/guides/sdk/go/tasks): retries, heartbeats, cancellation
+- [Client](/guides/sdk/go/client): starting workflows, events, queries and updates
+- [Patterns](/guides/sdk/go/patterns): sagas, parallel tasks, fan-out/fan-in
