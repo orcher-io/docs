@@ -109,9 +109,18 @@ function HomePageCover({ tabs }: { tabs: HeroTab[] }) {
             </span>
           </div>
 
-          <div className="relative">
+          {/* Every panel sits in the same grid cell, so the box is always as tall as
+              the longest sample and switching tabs doesn't move the page. */}
+          <div className="relative grid grid-cols-1">
             {tabs.map((tab) => (
-              <div key={tab.id} role="tabpanel" hidden={active?.id !== tab.id}>
+              <div
+                key={tab.id}
+                role="tabpanel"
+                className={cn(
+                  "col-start-1 row-start-1 min-w-0",
+                  active?.id !== tab.id && "invisible"
+                )}
+              >
                 {tab.code}
               </div>
             ))}
