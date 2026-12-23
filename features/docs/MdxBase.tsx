@@ -10,6 +10,10 @@ import { expandCodeSamples } from '~/lib/samples.mjs'
 import { SerializeOptions } from '~/types/next-mdx-remote-serialize'
 
 const mdxOptions: SerializeOptions = {
+  // The guides are this repository's own files and use JS expressions, which
+  // next-mdx-remote 6 removes by default. Access to eval, process and the like
+  // stays blocked (blockDangerousJS).
+  blockJS: false,
   mdxOptions: {
     useDynamicImport: true,
     remarkPlugins: [[remarkMath, { singleDollarTextMath: false }], remarkGfm],

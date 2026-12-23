@@ -4,3 +4,9 @@ allowBuilds:
   '@parcel/watcher': true
   esbuild: true
   sharp: true
+# The packages here take whatever Next.js the site uses ("*"), and the
+# lockfile kept old versions for them. One version for all of them.
+overrides:
+  next: ^15.5.31
+  # Next.js pins a PostCSS with open advisories.
+  postcss: ^8.5.35
