@@ -1,0 +1,109 @@
+---
+id: go-worker
+title: Worker Configuration
+description: Configure and run the Go SDK worker — what it runs, concurrency, versioning, graceful shutdown, interceptors and plugins
+sidebar_label: 'Worker'
+---
+
+A `Worker` takes work from one task queue in one namespace, runs the workflows, tasks and [actors](/guides/sdk/go/actors) that the program defines, and reports their results.
+
+---
+
+## Creating and Running a Worker
+
+<$CodeSample path="go/worker/main.go" region="main" />
+
+`Build` checks the settings and the definitions, and its error names everything that is wrong with them, such as two tasks with one name. `Run` takes work until its context ends or `Shutdown` is called.
+
+### What it runs
+
+A worker runs everything the program defines. A package that nothing imports is not part of a Go program, so import it for its definitions with `import _ "shop/orders"`.
+
+To run several workers in one program, say what each of them runs:
+
+<$CodeSample path="go/worker/options.go" region="several" />
+
+`Workflows`, `Tasks` and `Actors` can be combined. Once one is used, the worker runs only what is listed.
+
+---
+
+## Configuration
+
+| Builder method | Default | Description |
+|----------------|---------|-------------|
+| `TaskQueue(name)` | Required | The queue the worker takes its work from |
+| `ServerURL(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
+| `Namespace(name)` | `default` | The namespace whose work it runs |
+| `APIKey(key)` | None | Sent with every call |
+| `OrganizationID(id)` | None | The organization, for an engine that serves several |
+| `TLS(config)` | From the URL | Certificates, as for the [client](/guides/sdk/go/client#tls-and-mutual-tls) |
+| `VersionID(id)` | `ORCHER_VERSION_ID` | The release this code belongs to ([below](#versioning-releases)) |
+| `Identity(name)` | From the host's name and the process id | The worker's name as the engine shows it |
+| `MaxConcurrentWorkflows(n)` | 100 | Workflows run at once. One that waits is not running. |
+| `MaxConcurrentTasks(n)` | 100 | Tasks run at once |
+| `MaxConcurrentActorOperations(n)` | 100 | Actor operations run at once |
+| `WorkflowPollerCount(n)`, `TaskPollerCount(n)`, `ActorPollerCount(n)` | 4 each | Requests for work held open at once |
+| `MaxSessions(n)` | 10 | [Sessions](/guides/sdk/go/sessions) held at once |
+| `MaxLiveRuns(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
+| `ShutdownGraceTime(d)` | 30 seconds | How long a stopping worker lets running work finish |
+| `Encryption(encryption)` / `Compression(compression)` | None | How payloads are encoded; must match the [client](/guides/sdk/go/client#payload-encryption) |
+| `Logger(logger)` | `slog.Default()` | Where the worker logs |
+| `Interceptor(interceptor)` / `Plugin(plugin)` | None | [Below](#interceptors) |
+
+<$CodeSample path="go/worker/options.go" region="tuning" />
+
+### Keeping runs in memory
+
+By default a workflow's code is replayed from the start each time it goes on. With `MaxLiveRuns`, that many waiting runs keep their goroutines in memory and go on from where they were. It saves work for runs with a long history, and costs the memory that their code holds. A run that isn't in memory is replayed as before, so nothing depends on it.
+
+### Versioning releases
+
+`VersionID` names the release that a worker runs, such as a git commit or an image tag. A run stays with the release that claimed it first. Set it on every worker of a queue or on none; see [Versioning](/guides/core/journaling/versioning).
+
+---
+
+## Graceful Shutdown
+
+When `Run`'s context ends, the worker takes no more work and lets what is running finish within `ShutdownGraceTime`. After that, the contexts of the tasks still running end. `Run` returns `nil` after a stop that was asked for, and an error when the worker couldn't go on.
+
+`Shutdown(ctx)` stops a worker from elsewhere in the program, and waits until it has stopped.
+
+A task that a killed worker was running is retried on another worker once its heartbeats stop ([Heartbeats](/guides/sdk/go/tasks#heartbeats)).
+
+---
+
+## Scaling
+
+Run more processes of the same worker, with the same namespace and task queue, to run more work at once. Raise `MaxConcurrentTasks` when a process has CPU and memory to spare, and add processes when it doesn't.
+
+To keep some work apart, such as GPU tasks, put it in workflows with a task queue of their own, and run a separate worker for that queue. A workflow can start one as a child with `TaskQueue`.
+
+---
+
+## Interceptors
+
+An interceptor wraps what the worker runs, for logging, tracing or access checks. Set the functions you need; one that is `nil` wraps nothing:
+
+<$CodeSample path="go/worker/options.go" region="interceptor" />
+
+- `Task` wraps each attempt of a task, `Workflow` a workflow's function, and `Operation` an operation on an actor.
+- The first interceptor added is outermost.
+- `Workflow` runs again on every replay, so it must be as deterministic as a workflow. Use `ctx.IsReplaying()` to log or count something once.
+
+---
+
+## Plugins
+
+A plugin packs tasks and interceptors together with the settings they need, such as access to a model. Its package defines the tasks with no function, for workflows to call, and `Setup` gives this worker the functions:
+
+<$CodeSample path="go/worker/options.go" region="plugin" />
+
+The options chained in `Setup` become the task's defaults for workflows on this worker. Two workers in one program can have the same plugin with different settings.
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/go/workflows): the workflow context
+- [Tasks](/guides/sdk/go/tasks): retries, heartbeats and cancellation
+- [Workers](/guides/operations/workers): running workers in operation

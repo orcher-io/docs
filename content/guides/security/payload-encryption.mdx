@@ -7,7 +7,7 @@ sidebar_label: 'Payload Encryption'
 
 Give your clients and workers a key and they encrypt every payload before it leaves the process and decrypt it after it arrives. The engine never holds the key. It stores what it is sent and returns it unchanged, so the values cannot be read in its database, in a backup of it, or in the dashboard without the key.
 
-Encryption is off unless you turn it on. It needs SDK releases that carry it (Rust 0.18, TypeScript 0.5.21, Python 0.5) and engine 0.7.5 or later.
+Encryption is off unless you turn it on. It needs SDK releases that carry it (Rust 0.18, TypeScript 0.5.21, Python 0.5, Go 0.1) and engine 0.7.5 or later.
 
 ## Turn it on
 
@@ -36,6 +36,12 @@ Give the same 32-byte key to every client and every worker that exchange payload
 <TabPanel id="python" label="Python">
 
 <$CodeSample path="python/encryption/keys.py" region="basic" />
+
+</TabPanel>
+
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/client/client.go" region="encryption" />
 
 </TabPanel>
 
@@ -109,6 +115,12 @@ To rotate, give every client and worker the new key as the current one and keep 
 
 </TabPanel>
 
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/client/client.go" region="rotation" />
+
+</TabPanel>
+
 </Tabs>
 
 Deploy the new configuration to readers before writers: a process that still holds only the old key cannot read what the new key wrote. Drop an old key only when no open run and no stored result you still need was written with it.
@@ -142,6 +154,12 @@ Payloads can be gzip-compressed, alone or before encryption. Compressing first i
 <TabPanel id="python" label="Python">
 
 <$CodeSample path="python/encryption/keys.py" region="compression" />
+
+</TabPanel>
+
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/client/client.go" region="compression" />
 
 </TabPanel>
 

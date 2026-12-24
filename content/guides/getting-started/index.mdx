@@ -50,7 +50,7 @@ hideToc: true
       <p className="text-xs text-foreground-light m-0 mt-1">Each SDK is pre-1.0: its API may change between minor releases, and its changelog lists what changed.</p>
     </div>
   </div>
-  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
     <Link href="/guides/sdk/rust" className="no-underline group">
       <div className="h-full border p-5 flex flex-col gap-3 hover:border-brand-600 transition-colors">
         <div className="flex items-center justify-between">
@@ -85,6 +85,18 @@ hideToc: true
         </div>
         <div className="text-xs text-foreground-light leading-relaxed flex-1">Functional or decorator-based definitions, typed task references, and dependency injection for tasks.</div>
         <code className="font-mono text-xs border-t border-default pt-3"><span className="select-none text-foreground-muted">$ </span><span style={{ color: "var(--code-token-function)" }}>npm</span> <span style={{ color: "var(--code-foreground)" }}>install</span> <span style={{ color: "var(--code-token-string)" }}>@orcher/sdk</span></code>
+      </div>
+    </Link>
+    <Link href="/guides/sdk/go" className="no-underline group">
+      <div className="h-full border p-5 flex flex-col gap-3 hover:border-brand-600 transition-colors">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <IconCode size={16} strokeWidth={1.5} className="text-brand-600" />
+            <span className="text-sm font-medium text-foreground">Go</span>
+          </div>
+        </div>
+        <div className="text-xs text-foreground-light leading-relaxed flex-1">Tasks and workflows as package variables that register themselves, with every input and result checked by the compiler.</div>
+        <code className="font-mono text-xs break-all border-t border-default pt-3"><span className="select-none text-foreground-muted">$ </span><span style={{ color: "var(--code-token-function)" }}>go</span> <span style={{ color: "var(--code-foreground)" }}>get</span> <span style={{ color: "var(--code-token-string)" }}>github.com/orcher-io/sdk-go</span></code>
       </div>
     </Link>
   </div>

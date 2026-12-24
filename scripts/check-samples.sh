@@ -6,17 +6,18 @@
 #   scripts/check-samples.sh --strict   enforce every page under content/guides
 #
 # Steps (each reports its own status; the run fails if any enforced step fails):
-#   fences  scripts/check-fences.mjs: every Rust/TS/Python block comes from
+#   fences  scripts/check-fences.mjs: every Rust/TS/Python/Go block comes from
 #           samples/ via <$CodeSample> (or is opted out with a reason), and every
 #           <$CodeSample> resolves
 #   rust    cargo check of the samples/rust workspace (warnings are errors)
 #   ts      tsc --noEmit over samples/typescript
 #   python  compileall + mypy (strict) over each samples/python/<topic>/
+#   go      go vet and go test over the samples/go module
 #   cli     every `orcher ...` line in a shell block names a real subcommand
 #           and real flags (scripts/check-fences.mjs --cli)
 #
 # A missing toolchain fails its step. Skip a step only on purpose, with
-# SKIP_RUST=1, SKIP_TS=1, SKIP_PYTHON=1 or SKIP_CLI=1.
+# SKIP_RUST=1, SKIP_TS=1, SKIP_PYTHON=1, SKIP_GO=1 or SKIP_CLI=1.
 #
 # Environment:
 #   CARGO_TARGET_DIR  default samples/rust/target
@@ -163,6 +164,23 @@ PY
   return "$status"
 }
 
+# --- go --------------------------------------------------------------------
+go_samples() {
+  need go go SKIP_GO
+  cd "$SAMPLES/go"
+  go version
+  go list -m github.com/orcher-io/sdk-go
+  local unformatted
+  unformatted="$(gofmt -l .)"
+  if [ -n "$unformatted" ]; then
+    echo "check-samples: run gofmt -w on: $unformatted" >&2
+    return 1
+  fi
+  go vet ./...
+  # The testing guide's tests run in memory, with no engine.
+  go test ./...
+}
+
 # --- cli -------------------------------------------------------------------
 cli() {
   local command
@@ -176,6 +194,7 @@ step fences fences
 if [ "${SKIP_RUST:-}" = 1 ]; then skip rust SKIP_RUST=1; else step rust rust; fi
 if [ "${SKIP_TS:-}" = 1 ]; then skip typescript SKIP_TS=1; else step typescript typescript; fi
 if [ "${SKIP_PYTHON:-}" = 1 ]; then skip python SKIP_PYTHON=1; else step python python_samples; fi
+if [ "${SKIP_GO:-}" = 1 ]; then skip go SKIP_GO=1; else step go go_samples; fi
 if [ "${SKIP_CLI:-}" = 1 ]; then skip cli SKIP_CLI=1; else step cli cli; fi
 
 echo

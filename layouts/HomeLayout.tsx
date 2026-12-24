@@ -7,14 +7,15 @@ import { resolveSample } from '~/lib/samples.mjs'
 import { SidebarSkeleton } from './MainSkeleton'
 
 /**
- * The hero shows the quickstart's workflow: the `hero` region of the same
- * sample files the quickstart page includes, which CI compiles against the
- * published SDKs.
+ * The hero shows the quickstart's workflow: the `hero` region of its sample
+ * files, which CI compiles against the published SDKs. The quickstart page
+ * includes the same files, except Go's until the quickstart repository has it.
  */
 const HERO_SAMPLES = [
   { id: 'rust', label: 'Rust', file: 'worker.rs', lang: 'rust', path: 'rust/quickstart/src/bin/worker.rs' },
   { id: 'python', label: 'Python', file: 'worker.py', lang: 'python', path: 'python/quickstart/worker.py' },
   { id: 'typescript', label: 'TypeScript', file: 'worker.ts', lang: 'typescript', path: 'typescript/src/quickstart/worker.ts' },
+  { id: 'go', label: 'Go', file: 'main.go', lang: 'go', path: 'go/quickstart/main.go' },
 ]
 
 const HomeLayout = ({ children }: PropsWithChildren) => {

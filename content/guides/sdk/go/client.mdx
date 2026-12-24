@@ -1,0 +1,190 @@
+---
+id: go-client
+title: Client API
+description: Connect with an API key and TLS, start workflows, handle duplicate starts, and send events, queries and updates with the Go SDK client
+sidebar_label: 'Client'
+---
+
+A `Client` starts workflows and works with them: it waits for results, sends events, asks queries and updates, cancels and lists. It also calls [actors](/guides/sdk/go/actors). It is safe for use by several goroutines, and one is enough for a program.
+
+---
+
+## Connecting
+
+<$CodeSample path="go/client/client.go" region="connect" />
+
+`NewClient` checks its settings but doesn't connect. The first call does.
+
+| `ClientConfig` field | Default | Description |
+|----------------------|---------|-------------|
+| `ServerURL` | `http://localhost:50051` | Where the engine is, with the scheme |
+| `Namespace` | `default` | The namespace the client works in |
+| `APIKey` | None | Sent with every call |
+| `OrganizationID` | None | The organization, for an engine that serves several |
+| `TLS` | From the URL | Certificates beyond what an `https` URL gives by itself |
+| `Encryption` / `Compression` | None | How payloads are encoded ([below](#payload-encryption)) |
+| `ConnectionTimeout` | The core's | How long to wait for a connection |
+
+The client reads no environment variables, so pass the API key in yourself.
+
+### TLS and mutual TLS
+
+An `https://` URL connects over TLS and checks the engine's certificate against the system's authorities. Set `TLS` for a private authority, or for a client certificate:
+
+<$CodeSample path="go/client/client.go" region="tls" />
+
+The fields take PEM. Set `DomainName` when the name in the engine's certificate isn't the URL's host.
+
+---
+
+## Starting Workflows
+
+<$CodeSample path="go/client/client.go" region="start" />
+
+`StartWorkflow` doesn't wait for the workflow. It returns a handle, whose `Result` has the type that the workflow returns.
+
+| `StartWorkflowOptions` field | Default | Description |
+|------------------------------|---------|-------------|
+| `TaskQueue` | Required | The queue that the workflow's worker serves |
+| `WorkflowID` | A random UUID | Your own id for the workflow |
+| `WorkflowExecutionTimeout` | None | How long it may take in all, retries and restarts included |
+| `WorkflowRunTimeout` | None | How long one run may take |
+| `WorkflowTaskTimeout` | The engine's | How long a worker has to take it one step on |
+| `WorkflowIDReusePolicy` | `AllowDuplicate` | What to do when the id has been used ([below](#duplicate-starts-and-id-reuse)) |
+| `RetryPolicy` | Not retried | Runs it again when it fails ([below](#retrying-a-workflow)) |
+| `CronSchedule` | None | Starts it again and again ([below](#cron-schedules)) |
+| `Priority` | 0 | Runs before waiting workflows of a lower priority |
+
+A client can start a workflow that runs in another program, in Go or not. Define it with no function: `orcher.Workflow[Order, string]("process_order", nil)`.
+
+### Duplicate starts and id reuse
+
+A workflow id names at most one open run in a namespace. Starting an id whose run is still open fails with the code `orcher.CodeWorkflowAlreadyExists` under every policy except `TerminateIfRunning`. The policies differ in what they allow once earlier runs have ended:
+
+| `WorkflowIDReusePolicy` | A start with an id already used |
+|-------------------------|---------------------------------|
+| `AllowDuplicate` | Starts once the earlier run has ended, however it ended |
+| `AllowDuplicateFailedOnly` | Starts only if the earlier run did not complete |
+| `RejectDuplicate` | Never starts an id twice |
+| `TerminateIfRunning` | Ends the open run, if there is one, and starts |
+
+To make a start idempotent, take the workflow id from your own data and use the run that has it when it is taken:
+
+<$CodeSample path="go/client/client.go" region="start-once" />
+
+### Retrying a workflow
+
+A workflow that fails is not retried by default; recover inside it, with task retries and compensation. With a retry policy, it runs again as a new run with its own history:
+
+<$CodeSample path="go/client/client.go" region="retry" />
+
+### Cron schedules
+
+<$CodeSample path="go/client/client.go" region="cron" />
+
+---
+
+## Workflow Handles
+
+`GetWorkflowHandle` makes a handle for a workflow that was started before, or elsewhere. The workflow's definition gives the handle its types. It makes no call, so an unknown id shows up on the first call through the handle.
+
+<$CodeSample path="go/client/client.go" region="handle" />
+
+The handle works with the latest run of the id. `handle.ForRun(runID)` is a handle for one run.
+
+### Waiting for a result
+
+`Result` waits for as long as its context allows. When the context ends, only the waiting stops:
+
+<$CodeSample path="go/client/client.go" region="deadline" />
+
+### Stopping a workflow
+
+<$CodeSample path="go/client/client.go" region="stop" />
+
+`Cancel` asks the workflow to cancel, and lets it clean up ([Cancellation](/guides/sdk/go/workflows#cancellation)). `Terminate` gives it no chance to.
+
+### Resetting a workflow
+
+`Reset` runs a workflow again from an entry of its history: what came up to that entry is kept, and what came after is not. It returns the id of the new run. Find the entry's number with `orcher workflow history <workflow-id>`.
+
+<$CodeSample path="go/client/client.go" region="reset" />
+
+---
+
+## Reading a Stream
+
+A stream has the values that a workflow's tasks write as they go ([Tasks](/guides/sdk/go/tasks#streams-and-model-usage)). Read them as they are written:
+
+<$CodeSample path="go/client/client.go" region="stream" />
+
+The stream ends when the run does. To go on later from where a reader stopped, keep `NextOffset()` and give it to `FromOffset` on a new reader.
+
+Streams need engine 0.7.15 or later.
+
+---
+
+## Listing Workflows
+
+<$CodeSample path="go/client/client.go" region="list" />
+
+`SearchWorkflows(ctx, query, options)` takes a query in the engine's search syntax instead of filters.
+
+<Admonition type="note">
+
+Listing several `Statuses` at once and choosing an `Order` need engine 0.7.16 or later. An older engine uses only the first status, and lists by start time, the latest first.
+
+</Admonition>
+
+---
+
+## Errors
+
+<$CodeSample path="go/client/client.go" region="errors" />
+
+- A `*orcher.WorkflowError` is about the workflow: it failed, was cancelled or terminated or timed out, doesn't exist, or its id is taken. `Code` says which.
+- A `*orcher.ClientError` is a call that failed, such as one the engine refused or that didn't reach it. `Retryable` says whether the same call can succeed later.
+- When your context ended first, the error is the context's.
+
+---
+
+## Payload Encryption
+
+Give clients and workers the same key, and they encrypt every payload with AES-256-GCM before it leaves the process. The engine never has the key:
+
+<$CodeSample path="go/client/client.go" region="encryption" />
+
+`orcher.GenerateEncryptionKey` makes a key. Names, ids and error messages are not encrypted. [Payload Encryption](/guides/security/payload-encryption) covers what is, how to change the key, and compression.
+
+---
+
+## Client Reference
+
+| Method | Description |
+|--------|-------------|
+| `StartWorkflow(ctx, workflow, input, options)` | Start a workflow and get a handle |
+| `GetWorkflowHandle(workflow, id)` | A handle for an existing workflow |
+| `ListWorkflows(ctx, options)` / `SearchWorkflows(ctx, query, options)` | List runs, a page at a time |
+| `Actor(actor, key)` | An actor to call ([Actors](/guides/sdk/go/actors)) |
+
+### WorkflowHandle
+
+| Method | Description |
+|--------|-------------|
+| `WorkflowID()` / `RunID()` | The workflow's id; the run's, or empty for the latest |
+| `ForRun(runID)` | A handle for one run |
+| `Result(ctx)` | Wait for the result |
+| `Status(ctx)` / `Describe(ctx)` | Where the workflow is; its details |
+| `SendEvent(ctx, name, value)` | Send an event |
+| `Query(ctx, query, args)` / `Update(ctx, update, args)` | Ask a query or an update |
+| `Cancel(ctx)` / `CancelWithOptions(ctx, options)` / `Terminate(ctx, reason)` | Stop the workflow |
+| `Reset(ctx, eventID, reason)` | Run it again from an entry of its history |
+| `Stream(name)` | Read what its tasks write |
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/go/workflows): taking events, answering queries and updates
+- [Worker](/guides/sdk/go/worker): connecting workers to the same engine and namespace
+- [Patterns](/guides/sdk/go/patterns): approvals and other event-driven workflows

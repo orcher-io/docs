@@ -30,6 +30,15 @@ updates:
     commit-message:
       prefix: chore(samples)
 
+  - package-ecosystem: gomod
+    directory: /samples/go
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: github.com/orcher-io/sdk-go
+    commit-message:
+      prefix: chore(samples)
+
   # Every action is pinned to a commit; this moves the pins to new releases.
   - package-ecosystem: github-actions
     directory: /

@@ -1,0 +1,92 @@
+---
+id: go-testing
+title: Testing
+description: Test Go SDK workflows in memory with orchertest — mocked tasks, events, a clock that moves by itself, and tasks and actors on their own
+sidebar_label: 'Testing'
+---
+
+Package `github.com/orcher-io/sdk-go/orchertest` runs workflows in memory, with no engine and no worker. Tasks are given their answers, and the clock moves by itself, so a workflow that waits for days is tested in milliseconds. It works with plain `go test`.
+
+The examples test this workflow, which refunds an order and asks for approval first when the amount is large:
+
+<$CodeSample path="go/testing/refunds.go" region="workflow" />
+
+---
+
+## Testing a Workflow
+
+<$CodeSample path="go/testing/refunds_test.go" region="mocked" />
+
+`ExecuteWorkflow` runs a workflow to its end and returns its result. The workflow's code runs again from its start at every step, as it may on a worker, so code that isn't deterministic fails its test.
+
+---
+
+## Mocking Tasks
+
+`env.MockTask(task)` says what a task answers. The compiler checks the answer against the task's types. A task with no mock fails the workflow's call.
+
+| Method | The task |
+|--------|----------|
+| `Returns(value)` | Returns this on every call |
+| `ReturnsSequence(values...)` | Returns the next value on each call, and fails after the last |
+| `WithFn(f)` | Returns what a function makes of its input |
+| `FailsWith(err)` | Fails every call |
+| `After(d)` | Answers this much later on the clock; chained before one of the others |
+
+A failure is retried as the task's retry policy says, and then reaches the workflow, so you can test how the workflow handles it:
+
+<$CodeSample path="go/testing/refunds_test.go" region="failure" />
+
+`env.TaskCallCount(task)` is how many times a task ran, and `env.TaskCalls(task)` the input of each time. `env.MockChildWorkflow(workflow)` does for a child workflow what `MockTask` does for a task; a child with no mock runs its own code.
+
+---
+
+## Events, Queries and Updates
+
+`StartWorkflow` runs a workflow until it waits, and returns a handle to work with it:
+
+<$CodeSample path="go/testing/refunds_test.go" region="events" />
+
+The handle also has `Update`, `Cancel`, `Terminate`, `Status` and `GetState`.
+
+---
+
+## Time
+
+The environment has a clock of its own. When everything in the workflow waits for the clock, `ExecuteWorkflow` and `Result` move it on:
+
+<$CodeSample path="go/testing/refunds_test.go" region="time" />
+
+`env.AdvanceTime(d)` moves the clock yourself, after `StartWorkflow`, to look at the workflow part of the way. `env.SetCurrentTime(t)` sets it before a workflow that reads the time starts.
+
+---
+
+## Testing a Task
+
+`orchertest.RunTask` runs a task's function with a context made for the test. The probe sees what the task did with it:
+
+<$CodeSample path="go/testing/refunds_test.go" region="task" />
+
+`probe.Cancel()` cancels the task, `probe.HeartbeatDetails` reads its progress, and `probe.StreamValues` what it wrote to a stream. A task defined with `TaskMethod` is a method, so call it on a value of your own with the same context.
+
+---
+
+## Actors
+
+`orchertest.NewTestActor` is one actor in memory, which keeps its state between operations:
+
+<$CodeSample path="go/testing/refunds_test.go" region="actor" />
+
+---
+
+## What It Doesn't Cover
+
+Nothing goes through an engine or over the network, so a test doesn't show that a worker is connected, serves the right queue or has the options you meant. For that, run a worker and a client against a [local engine](/guides/local-development/getting-started), in one test or in a program of their own.
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/go/workflows): the behavior under test
+- [Tasks](/guides/sdk/go/tasks): retries and errors
+- [Patterns](/guides/sdk/go/patterns): workflows worth testing
