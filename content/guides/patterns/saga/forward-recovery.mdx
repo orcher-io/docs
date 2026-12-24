@@ -117,12 +117,12 @@ pub async fn forward_recovery_saga(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Duration, Workflow, WorkflowContext, createTaskRefs } from '@orcher/sdk';
 
 // Forward recovery saga - retry until success
 @Workflow()
 class ForwardRecoverySaga {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     console.log('Starting forward recovery saga');
 
     // Step 1: Reserve inventory (retry until success)
@@ -133,7 +133,7 @@ class ForwardRecoverySaga {
         break;
       } catch (e) {
         console.log(`Inventory reservation failed: ${e}, retrying in 30s`);
-        await ctx.sleep(30000);
+        await ctx.sleep(Duration.fromSeconds(30));
       }
     }
 
@@ -147,7 +147,7 @@ class ForwardRecoverySaga {
         break;
       } catch (e) {
         console.log(`Payment failed: ${e}, retrying in 60s`);
-        await ctx.sleep(60000);
+        await ctx.sleep(Duration.fromSeconds(60));
       }
     }
 
@@ -161,7 +161,7 @@ class ForwardRecoverySaga {
         break;
       } catch (e) {
         console.log(`Shipment creation failed: ${e}, retrying in 120s`);
-        await ctx.sleep(120000);
+        await ctx.sleep(Duration.fromSeconds(120));
       }
     }
 
@@ -182,6 +182,7 @@ class ForwardRecoverySaga {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, WorkflowContext
 
 # Forward recovery saga - retry until success
@@ -192,33 +193,33 @@ async def forward_recovery_saga(ctx: WorkflowContext, order: dict) -> dict:
     # Step 1: Reserve inventory (retry until success)
     while True:
         try:
-            inventory_id = await ctx.execute_task(reserve_inventory, order["items"])
+            inventory_id = await ctx.execute_task(reserve_inventory, items=order["items"])
             break
         except Exception as e:
             print(f"Inventory reservation failed: {e}, retrying in 30s")
-            await ctx.sleep(30000)
+            await ctx.sleep(timedelta(seconds=30))
 
     print(f"Inventory reserved: {inventory_id}")
 
     # Step 2: Charge payment (retry until success)
     while True:
         try:
-            payment_id = await ctx.execute_task(charge_payment, order["amount"])
+            payment_id = await ctx.execute_task(charge_payment, amount=order["amount"])
             break
         except Exception as e:
             print(f"Payment failed: {e}, retrying in 60s")
-            await ctx.sleep(60000)
+            await ctx.sleep(timedelta(seconds=60))
 
     print(f"Payment captured: {payment_id}")
 
     # Step 3: Create shipment (retry until success)
     while True:
         try:
-            shipment_id = await ctx.execute_task(create_shipment, order["order_id"])
+            shipment_id = await ctx.execute_task(create_shipment, order_id=order["order_id"])
             break
         except Exception as e:
             print(f"Shipment creation failed: {e}, retrying in 120s")
-            await ctx.sleep(120000)
+            await ctx.sleep(timedelta(seconds=120))
 
     print("Forward recovery saga completed")
     return {

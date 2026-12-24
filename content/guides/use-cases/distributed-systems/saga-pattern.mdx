@@ -126,32 +126,33 @@ import {
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class TravelTasks {
   @Task()
-  async bookFlight(details: FlightDetails): Promise<Booking> {
+  async bookFlight(ctx: TaskContext, details: FlightDetails): Promise<Booking> {
     return await flightApi.book(details);
   }
 
   @Task()
-  async bookHotel(details: HotelDetails): Promise<Booking> {
+  async bookHotel(ctx: TaskContext, details: HotelDetails): Promise<Booking> {
     return await hotelApi.book(details);
   }
 
   @Task()
-  async bookCar(details: CarDetails): Promise<Booking> {
+  async bookCar(ctx: TaskContext, details: CarDetails): Promise<Booking> {
     return await carApi.book(details);
   }
 
   @Task()
-  async cancelFlight(bookingId: string): Promise<void> {
+  async cancelFlight(ctx: TaskContext, bookingId: string): Promise<void> {
     await flightApi.cancel(bookingId);
   }
 
   @Task()
-  async cancelHotel(bookingId: string): Promise<void> {
+  async cancelHotel(ctx: TaskContext, bookingId: string): Promise<void> {
     await hotelApi.cancel(bookingId);
   }
 }
@@ -218,21 +219,21 @@ async def cancel_hotel(booking_id: str) -> None:
 @workflow(name="book_trip", version="1.0.0")
 async def book_trip(ctx: WorkflowContext, input: TripBooking) -> BookingResult:
     # Step 1: Book flight
-    flight = await ctx.execute_task(book_flight, input.flight)
+    flight = await ctx.execute_task(book_flight, details=input.flight)
 
     # Step 2: Book hotel (compensate flight on failure)
     try:
-        hotel = await ctx.execute_task(book_hotel, input.hotel)
+        hotel = await ctx.execute_task(book_hotel, details=input.hotel)
     except Exception as e:
-        await ctx.execute_task(cancel_flight, flight.id)
+        await ctx.execute_task(cancel_flight, booking_id=flight.id)
         raise e
 
     # Step 3: Book car (compensate hotel + flight on failure)
     try:
-        car = await ctx.execute_task(book_car, input.car)
+        car = await ctx.execute_task(book_car, details=input.car)
     except Exception as e:
-        await ctx.execute_task(cancel_hotel, hotel.id)
-        await ctx.execute_task(cancel_flight, flight.id)
+        await ctx.execute_task(cancel_hotel, booking_id=hotel.id)
+        await ctx.execute_task(cancel_flight, booking_id=flight.id)
         raise e
 
     return BookingResult(

@@ -207,7 +207,7 @@ const tasks = createTaskRefs(ParallelSagaTasks);
 // Parallel saga with compensation
 @Workflow()
 class ParallelSaga {
-  async execute(
+  async run(
     ctx: WorkflowContext,
     order: MultiServiceOrder,
   ): Promise<ParallelSagaResult> {
@@ -298,7 +298,7 @@ async def parallel_saga(ctx: WorkflowContext, order: dict) -> dict:
     # Execute all services (spawn tasks, then await)
     pending = []
     for service in order["services"]:
-        pending.append((service, ctx.execute_task(execute_service, service, order["order_id"])))
+        pending.append((service, ctx.execute_task(execute_service, service=service, order_id=order["order_id"])))
 
     for service, task_future in pending:
         try:
@@ -315,7 +315,7 @@ async def parallel_saga(ctx: WorkflowContext, order: dict) -> dict:
 
         for service, result_id in compensation_ids:
             try:
-                await ctx.execute_task(compensate_service, service, result_id)
+                await ctx.execute_task(compensate_service, service=service, result_id=result_id)
             except Exception as e:
                 print(f"Compensation failed: {e}")
 
