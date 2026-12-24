@@ -1,5 +1,7 @@
 //! The first workflow a reader writes, and the client that starts it.
 
+pub mod patterns;
+
 // [start:define]
 use orcher_sdk::prelude::*;
 
