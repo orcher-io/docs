@@ -18,7 +18,7 @@ Orcher runs on any cloud platform that supports containers and PostgreSQL. The o
 
 A cloud deployment consists of two components:
 
-1. **Orchestrator** — Stateless container(s) running the `orchestrator` binary. Exposes gRPC (50051) for SDK workers HTTP (8080) for the REST API and health checks, and metrics (9464).
+1. **Orchestrator** — Stateless container(s) running the `orchestrator` binary. Exposes gRPC (50051) for SDK workers, HTTP (8080) for the REST API and health checks, and metrics (9464).
 2. **PostgreSQL** — Primary data store for workflow state, journal, task executions. Use a managed service with automated backups and failover.
 
 SDK workers run wherever your application code runs (ECS tasks, Kubernetes pods, serverless functions, VMs) and connect to the orchestrator's gRPC endpoint.
