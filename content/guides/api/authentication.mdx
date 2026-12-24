@@ -1,7 +1,7 @@
 ---
 id: 'api-authentication'
 title: 'Authentication'
-description: 'API keys and scopes for the Orcher REST API'
+description: 'API keys, identity provider tokens and scopes for the Orcher REST API'
 sidebar_label: 'Authentication'
 ---
 
@@ -12,7 +12,7 @@ A local engine accepts requests without a credential. Set `auth_mode` before oth
 auth_mode = "api-key"
 ```
 
-The REST and gRPC APIs then share the same credentials. The engine also accepts tokens from an identity provider (`oidc`) and client certificates (`mtls`, `api-key-and-mtls`). With the two certificate modes it serves no REST API. See the [TOML reference](/guides/deployment/configuration/toml-reference) for every setting.
+The REST and gRPC APIs then share the same credentials. It also accepts [tokens from your identity provider](#use-tokens-from-your-identity-provider), on their own or beside API keys. With the two client certificate modes (`mtls` and `api-key-and-mtls`), the engine serves no REST API. See the [TOML reference](/guides/deployment/configuration/toml-reference) for every setting.
 
 ## Create the first key
 
@@ -53,7 +53,7 @@ These endpoints never need one: `/health`, `/health/live`, `/health/ready`, and 
 
 ## Scopes
 
-A key can do only what its scopes allow.
+A key or token can do only what its scopes allow.
 
 | Scope | Allows |
 | --- | --- |
@@ -64,7 +64,7 @@ A key can do only what its scopes allow.
 | `api-keys:manage` | Create and revoke keys |
 | `*` | Everything |
 
-A call outside the key's scopes gets 403 and names the missing scope:
+A call outside those scopes gets 403 and names the missing scope:
 
 ```json
 {
@@ -124,6 +124,24 @@ curl -X DELETE http://localhost:8080/api/v1/api-keys/$KEY_ID -H "Authorization: 
 ```
 
 Revoking returns the key with `isActive` set to `false` and `revokedAt` filled in.
+
+## Use tokens from your identity provider
+
+The engine has no user accounts or login of its own. If you have an OpenID Connect provider, such as Keycloak, Okta, Auth0 or Azure AD, it can accept the access tokens that provider issues:
+
+```toml
+[security]
+auth_mode = "api-key"   # API keys and tokens. Use "oidc" to accept only tokens
+
+[security.oidc]
+issuer = "https://idp.example.com/realms/acme"   # exactly as in the tokens' `iss`
+audience = "orcher"                              # must be in the tokens' `aud`
+scopes_claim = "scope"                           # the claim that lists the scopes
+```
+
+Get a token from your provider and send it the way you send a key, as `Authorization: Bearer <token>`.
+
+The scopes claim holds the names from the table above, as a list or separated by spaces. A token without the claim can do nothing. Set `scopes_claim`, because without it every token from the provider can do everything.
 
 ## Next steps
 
