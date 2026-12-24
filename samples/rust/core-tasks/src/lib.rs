@@ -1,6 +1,7 @@
 //! The first task a reader writes, and the workflow that runs it.
 
 pub mod configure;
+pub mod idempotent;
 
 // [start:define]
 use orcher_sdk::error::TaskError;
