@@ -241,7 +241,7 @@ kubectl rollout undo deployment/orcher-api -n orcher
 kubectl rollout undo deployment/orcher-worker -n orcher
 ```
 
-**Key principle**: Since workers are stateless, you can upgrade them independently, and old and new workers can run simultaneously. But Orcher routes work by workflow name and task queue — **not by code version** — so during a rolling deploy an in-flight workflow may be picked up and continued by _either_ an old or a new worker. That is safe only when the change is replay-compatible (it doesn't alter the step sequence of workflows already in progress). For a breaking change to workflow logic, drain in-flight executions first or register the new logic under a distinct workflow name (see [Versioning](/guides/core/workflows/lifecycle)).
+**Key principle**: Since workers are stateless, you can upgrade them independently, and old and new workers can run simultaneously. But Orcher routes work by workflow name and task queue — **not by code version** — so during a rolling deploy an in-flight workflow may be picked up and continued by _either_ an old or a new worker. That is safe only when the change is replay-compatible (it doesn't alter the step sequence of workflows already in progress). For a breaking change to workflow logic, drain in-flight executions first or register the new logic under a distinct workflow name (see [Versioning](/guides/core/journaling/versioning)).
 
 **Database Schema Migrations:**
 
