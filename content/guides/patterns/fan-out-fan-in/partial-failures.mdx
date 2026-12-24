@@ -221,7 +221,7 @@ async def resilient_processor(ctx: WorkflowContext, input: dict) -> dict:
     # Fan-Out: Process all items
     task_handles = []
     for item in input["items"]:
-        task_handles.append((item, ctx.execute_task(process_item, item)))
+        task_handles.append((item, ctx.execute_task(process_item, item=item)))
 
     # Fan-In: Collect results, handling failures individually
     for item_id, task_future in task_handles:

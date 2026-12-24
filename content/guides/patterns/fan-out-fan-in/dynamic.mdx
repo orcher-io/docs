@@ -232,7 +232,7 @@ async def data_aggregator(ctx: WorkflowContext, sources: list[dict]) -> dict:
     task_handles = []
     for source in sources:
         print(f"Starting query for source: {source['source_id']}")
-        task_handles.append(ctx.execute_task(fetch_source_data, source))
+        task_handles.append(ctx.execute_task(fetch_source_data, source=source))
 
     # Fan-In: Collect data from all sources
     all_data = []
