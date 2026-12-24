@@ -24,7 +24,7 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 | `server_url(url)` | `http://localhost:50051` | Server gRPC address, with its scheme |
 | `namespace(name)` | `default` | The namespace whose work this worker runs |
 | `task_queue(name)` | `default` | The task queue it polls |
-| `api_key(key)` | None | Sent as `authorization: Bearer <key>` on every call |
+| `api_key(key)` | None | Sent as `authorization: Bearer <key>` on every call, and [over `http` only to this machine](/guides/sdk/rust/client) |
 | `organization_id(id)` | None | Sent as `x-organization-id`; only for an API key that doesn't belong to an organization itself |
 | `tls(ClientTlsConfig)` | None (follows the URL scheme) | A private CA, a client certificate for mutual TLS, or another server name ([below](#tls-and-mutual-tls)) |
 | `version_id(id)` | `ORCHER_VERSION_ID` | The code release this worker runs ([below](#versioning-releases)) |
@@ -41,13 +41,15 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 
 <$CodeSample path="rust/sdk-worker/src/main.rs" region="tuning" />
 
-The SDK reads two environment variables: `ORCHER_VERSION_ID`, the default for `version_id`, and `ORCHER_MAX_MESSAGE_BYTES`, the largest gRPC message the worker sends or receives (32 MiB by default). Read anything else, such as the server URL or an API key, yourself, as `main` above does with `ORCHER_API_KEY`.
+The SDK reads three environment variables: `ORCHER_VERSION_ID`, the default for `version_id`; `ORCHER_MAX_MESSAGE_BYTES`, the largest gRPC message the worker sends or receives (32 MiB by default); and `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS`, described below. Read anything else, such as the server URL or an API key, yourself, as `main` above does with `ORCHER_API_KEY`.
 
 ### Namespaces and authentication
 
 A worker serves exactly one namespace, set with `namespace(...)`; workflows started in other namespaces never reach it. Start workflows in the same namespace, with `ClientConfig::with_namespace` or `StartWorkflowOptions::with_namespace` ([Client](/guides/sdk/rust/client)). There is no namespace setting on `#[workflow]`.
 
 When the server requires API keys, give the worker one with `api_key(...)`. It is sent on polls, results, heartbeats and the worker's registration alike.
+
+The worker sends the key only over `https`, or to this machine. With an `http` address on another machine, `run()` returns an error. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`. Versions before 0.18.7 send the key without this check.
 
 ### TLS and mutual TLS
 
