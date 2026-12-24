@@ -1,55 +1,41 @@
 ---
 id: 'metrics'
 title: 'Metrics'
-description: 'Monitor Orcher with Prometheus metrics for workflows, tasks, queues, and storage'
+description: 'Scrape Prometheus metrics from the Orcher engine'
 sidebar_label: 'Metrics'
 ---
 
-The orchestrator exposes Prometheus-compatible metrics on a dedicated HTTP endpoint. These cover workflow execution, task performance, queue depth, database pool health, journal cache efficiency, polling latency, retry rates, and dead letter queue depth.
+The engine reports Prometheus metrics about workflows, tasks, polling, and its database connections. They are on by default.
 
-- **Prometheus-native** — Standard `/metrics` endpoint with all metrics following Prometheus naming conventions
-- **Dedicated metrics port** — Metrics are served on port 8001, separate from the gRPC (50051) and HTTP (8080) APIs
-- **Comprehensive coverage** — 100+ metrics across workflows, tasks, queues, storage, polling, retries, and DLQ
-- **Zero-config** — Sensible defaults with environment variable overrides
+## Where metrics are served
 
----
-
-## Metrics Endpoint
-
-The orchestrator serves metrics at:
-
-```
-http://<host>:8001/metrics
-```
-
-A health endpoint is also available:
-
-```
-http://<host>:8001/health
-```
-
-### Configuration
+Metrics have their own address, apart from the REST API:
 
 ```bash
-# Enable metrics (enabled by default)
-ORCHER_METRICS_ENABLED=true
-
-# Metrics bind address
-ORCHER_METRICS_ADDRESS="0.0.0.0:8001"
-
-# Log level and format
-LOG_LEVEL=info
-LOG_FORMAT=json    # json or pretty
+curl http://localhost:9464/metrics
 ```
 
----
+By default the engine listens for this on `127.0.0.1:9464`, so only programs on the same machine can read it. Metrics ask for no credential, and their labels name every namespace and workflow type. Let only your Prometheus server reach them.
 
-## Next Steps
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `METRICS_BIND_ADDR`, `--metrics-addr`, or `metrics_addr` under `[server]` | `127.0.0.1:9464` | The address to serve metrics on |
+| `ORCHER_ALLOWED_HOSTS` | none | Host names a scraper may use, separated by commas |
 
-- [Metric Reference](/guides/observability/metrics/reference) — Full list of all exposed metrics
-- [Prometheus Setup](/guides/observability/metrics/prometheus) — Scrape configuration and useful PromQL queries
-- [Alerting](/guides/observability/metrics/alerting) — Recommended alert rules
-- [Logging](/guides/observability/logging) — Structured logging configuration
-- [Tracing](/guides/observability/tracing) — OpenTelemetry spans from the Python SDK
-- [Debugging](/guides/observability/debugging) — Debugging workflow execution
-- [Storage](/guides/operations/storage) — PostgreSQL configuration
+### Scrape from another machine or container
+
+1. Set `METRICS_BIND_ADDR=0.0.0.0:9464`.
+2. If Prometheus reaches the engine by name, such as `orcher:9464`, add that name: `ORCHER_ALLOWED_HOSTS=orcher`. Otherwise the engine answers 403. IP addresses and `localhost` always work, so scraping Kubernetes pods needs no change.
+
+Several engines on one machine each need their own metrics address.
+
+### Upgrading from 0.7.15 or earlier
+
+Before engine 0.7.16, metrics were on the HTTP port, at `http://localhost:8080/metrics`. That path now answers 404, so point your scrapers at the new address. To keep metrics beside the REST API, set `METRICS_BIND_ADDR` to the same value as `HTTP_BIND_ADDR`.
+
+## Next steps
+
+- [Prometheus setup](/guides/observability/metrics/prometheus): scrape configuration and useful queries
+- [Metric reference](/guides/observability/metrics/reference): every metric and its labels
+- [Alerting](/guides/observability/metrics/alerting): rules to start with
+- [Logging](/guides/observability/logging): the engine's logs

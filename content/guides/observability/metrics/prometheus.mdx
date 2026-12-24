@@ -1,35 +1,24 @@
 ---
 id: 'metrics-prometheus'
 title: 'Prometheus Setup'
-description: 'Configure Prometheus scraping for Orcher metrics and useful PromQL queries'
+description: 'Scrape Orcher metrics with Prometheus, and queries to start with'
 sidebar_label: 'Prometheus Setup'
 ---
 
-## Scrape Configuration
+First make the metrics address reachable for Prometheus, as [Metrics](/guides/observability/metrics#scrape-from-another-machine-or-container) explains.
 
-Add the orchestrator to your `prometheus.yml`:
+## Scrape configuration
+
+Add the engine to your `prometheus.yml`. List every engine if you run several.
 
 ```yaml
 global:
   scrape_interval: 15s
-  evaluation_interval: 15s
 
 scrape_configs:
-  # Orcher orchestrator metrics
-  - job_name: 'orcher-orchestrator'
+  - job_name: 'orcher'
     static_configs:
-      - targets: ['orchestrator:8001']
-        labels:
-          service: 'orchestrator'
-    metrics_path: /metrics
-    scrape_interval: 10s
-
-  # Orchestrator health (for up/down detection)
-  - job_name: 'orcher-orchestrator-health'
-    static_configs:
-      - targets: ['orchestrator:8001']
-    metrics_path: /health
-    scrape_interval: 30s
+      - targets: ['orcher:9464']
 ```
 
 For infrastructure metrics, add exporters for your backing services:
@@ -46,137 +35,81 @@ For infrastructure metrics, add exporters for your backing services:
       - targets: ['pgbouncer-exporter:9127']
 ```
 
-## Docker Compose
-
-The monitoring stack is available via the `observability` profile:
-
-```bash
-cd docker
-docker compose --profile observability up -d
-```
-
-This starts Prometheus (port 9090) and Grafana (port 3000) alongside the orchestrator.
-
 ## Kubernetes
 
-Use a ServiceMonitor with the Prometheus Operator:
-
-```yaml
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  name: orcher-orchestrator
-spec:
-  selector:
-    matchLabels:
-      app: orcher-orchestrator
-  endpoints:
-    - port: metrics
-      interval: 10s
-      path: /metrics
-```
-
-Or annotate pods for discovery:
+The engine's [manifests](/guides/deployment/kubernetes/manifests) annotate the pods, so a Prometheus that discovers pods finds them:
 
 ```yaml
 metadata:
   annotations:
     prometheus.io/scrape: "true"
-    prometheus.io/port: "8001"
+    prometheus.io/port: "9464"
     prometheus.io/path: "/metrics"
 ```
 
----
+With the Prometheus Operator, use a PodMonitor. It scrapes the pods directly, so the metrics port stays out of the service:
 
-## Useful PromQL Queries
+```yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: orchestrator
+  namespace: orcher
+spec:
+  selector:
+    matchLabels:
+      app: orchestrator
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 10s
+      path: /metrics
+```
 
-### Workflow Performance
+## Useful queries
+
+### Workflows
 
 ```promql
-# Workflow success rate (5-minute window)
+# Share of runs that complete
 sum(rate(orcher_workflows_completed_total[5m]))
 /
-(sum(rate(orcher_workflows_completed_total[5m])) + sum(rate(orcher_workflows_failed_total[5m])))
+(sum(rate(orcher_workflows_completed_total[5m])) + (sum(rate(orcher_workflows_failed_total[5m])) or vector(0)))
 
-# Average workflow duration
-rate(orcher_workflow_duration_seconds_sum[5m])
-/
-rate(orcher_workflow_duration_seconds_count[5m])
-
-# Active workflows over time
-orcher_workflows_executing
+# Open runs, by workflow
+max by (namespace, workflow_type) (orcher_workflows_executing)
 ```
 
-### Task Performance
+### Tasks
 
 ```promql
-# Task failure rate
-sum(rate(orcher_tasks_failed_total[5m]))
-/
-sum(rate(orcher_tasks_submitted_total[5m]))
-
-# Average task duration
-rate(orcher_task_duration_seconds_sum[5m])
-/
-rate(orcher_task_duration_seconds_count[5m])
-
-# Task throughput (tasks/second)
+# Tasks completed per second
 sum(rate(orcher_tasks_completed_total[5m]))
+
+# 95th percentile of how long each task runs
+histogram_quantile(0.95, sum by (le, task_type) (rate(orcher_task_duration_seconds_bucket[5m])))
 ```
 
-### Queue Health
+### Are there enough workers?
 
 ```promql
-# Queue depth by queue
-orcher_queue_depth
+# How long the oldest ready work has waited, in seconds
+max by (namespace) (orcher_workflows_oldest_ready_seconds)
+max by (namespace) (orcher_tasks_oldest_ready_seconds)
 
-# Publish latency (p99)
-histogram_quantile(0.99, rate(orcher_queue_publish_latency_seconds_bucket[5m]))
+# 95th percentile of the time to pick up a task, by queue
+histogram_quantile(0.95, sum by (le, task_queue) (rate(orcher_schedule_to_start_seconds_bucket[5m])))
 ```
 
-### Database Health
+To see how much waits on one queue, ask the [queue endpoint](/guides/operations/queue/monitoring#who-polls-a-queue-and-what-waits-on-it).
+
+### Database
 
 ```promql
-# Connection pool utilization
+# Share of the connections in use, by engine
 orcher_db_pool_utilization_ratio
-
-# Query latency (p95)
-histogram_quantile(0.95, rate(orcher_db_query_duration_seconds_bucket[5m]))
-
-# Pool acquisition timeouts (should be 0)
-rate(orcher_db_pool_acquisition_timeouts_total[5m])
 ```
 
-### Cache Efficiency
+## Next steps
 
-```promql
-# Journal cache hit ratio
-orcher_journal_cache_hit_ratio
-
-# DB reads avoided by cache
-rate(orcher_journal_cache_db_reads_avoided[5m])
-
-# Storage cache hit ratio
-orcher_storage_cache_hit_ratio
-```
-
-### Retry & DLQ
-
-```promql
-# Retry exhaustion rate (tasks going to DLQ)
-rate(orcher_retry_exhausted_total[5m])
-
-# DLQ depth
-orcher_dlq_current_depth
-
-# DLQ net growth trend
-rate(orcher_dlq_net_growth[1h])
-```
-
----
-
-## Next Steps
-
-- [Alerting](/guides/observability/metrics/alerting) — Recommended alert rules
-- [Metric Reference](/guides/observability/metrics/reference) — Full list of all exposed metrics
-- [Metrics Overview](/guides/observability/metrics) — Endpoint configuration
+- [Alerting](/guides/observability/metrics/alerting): rules to start with
+- [Metric reference](/guides/observability/metrics/reference): every metric and its labels
