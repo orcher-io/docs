@@ -1,241 +1,132 @@
 ---
 id: 'workflows-lifecycle'
-title: 'Versioning, Lifecycle & Queries'
-description: 'Manage workflow versions, understand lifecycle states, and query workflows from external code.'
+title: 'Workflow Lifecycle'
+description: 'The statuses of a workflow run, how a run ends, and how to check on one.'
 sidebar_label: 'Lifecycle'
 ---
 
-## Workflow Versioning
-
-As your application evolves, you'll need to change workflow logic — adding steps, changing inputs, or modifying behavior. The `version` field labels each workflow definition so you can track which version produced a given run and roll out new code deliberately.
-
-The version you set is recorded with each execution, but it is an **observability label — not an automatic router**. Orcher dispatches work by workflow name and task queue, not by version, and it does not pin an in-flight workflow to the code version it started on. Determinism is why this matters: a workflow already in progress replays its journal against your _current_ code, so changing the step sequence of a running workflow causes non-determinism errors on replay.
-
-To change workflow logic safely while executions are in flight, avoid editing code that in-progress workflows will replay. Instead:
-
-- **Run versions side by side** — register the new logic under a distinct workflow name and route new executions there, keeping the old definition deployed until existing runs finish.
-- **Drain, then cut over** — stop starting new executions on the old code, let in-flight ones complete, then deploy the change.
-- **Restart-fresh** — for long-running workflows, [restart-fresh](/guides/core/workflows/patterns) onto the new logic from a clean journal at a safe point.
-
-<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-  <TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-
-// Version 1.0.0
-#[workflow(
-    name = "order_workflow",
-    version = "1.0.0"
-)]
-pub async fn order_workflow_v1(
-    ctx: WorkflowContext,
-    order_id: String,
-) -> Result<String> {
-    // Original implementation
-    Ok(order_id)
-}
-
-// Version 2.0.0 (with new features)
-#[workflow(
-    name = "order_workflow_v2",
-    version = "2.0.0"
-)]
-pub async fn order_workflow_v2(
-    ctx: WorkflowContext,
-    input: OrderInput,  // New input type
-) -> Result<OrderOutput> {  // New output type
-    // Enhanced implementation
-    Ok(OrderOutput { order_id: input.order_id })
-}
-```
-
-  </TabPanel>
-  <TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, WorkflowContext } from '@orcher/sdk';
-
-// Version 1.0.0
-@Workflow({ name: 'order_workflow', version: '1.0.0' })
-export class OrderWorkflowV1 {
-  async run(ctx: WorkflowContext, orderId: string): Promise<string> {
-    // Original implementation
-    return orderId;
-  }
-}
-
-// Version 2.0.0 (with new features)
-@Workflow({ name: 'order_workflow_v2', version: '2.0.0' })
-export class OrderWorkflowV2 {
-  async run(ctx: WorkflowContext, input: OrderInput): Promise<OrderOutput> {
-    // Enhanced implementation
-    return { orderId: input.orderId };
-  }
-}
-```
-
-  </TabPanel>
-  <TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, WorkflowContext
-
-# Version 1.0.0
-@workflow(name="order_workflow", version="1.0")
-async def order_workflow_v1(ctx: WorkflowContext, order_id: str) -> str:
-    # Original implementation
-    return order_id
-
-# Version 2.0.0 (with new features)
-@workflow(name="order_workflow_v2", version="2.0")
-async def order_workflow_v2(ctx: WorkflowContext, order_id: str, priority: int = 0) -> dict:
-    # Enhanced implementation
-    return {"order_id": order_id}
-```
-
-  </TabPanel>
-</Tabs>
-
----
-
-## Workflow Lifecycle
-
-Every workflow progresses through a set of states. Understanding these states helps you reason about what your workflow is doing at any point and how to handle different scenarios.
+Each time you start a workflow, the engine creates a run. The run is `RUNNING` until it ends, and then it has one final status that says how it ended.
 
 <StatesDiagram
-  label="A workflow is pending, then running; it may suspend and resume any number of times; it ends in exactly one of seven terminal states"
-  caption="A workflow runs, suspending and resuming as needed, until it settles into exactly one terminal state."
+  label="A run starts as running, moves between working and waiting while its status stays running, and ends in one of seven final statuses"
+  caption="Working and waiting are both RUNNING. A run ends once, with one final status."
   states={[
-    { title: 'Pending', note: 'waiting for a worker' },
-    { title: 'Running', note: 'on a worker', accent: true },
-    { title: 'Suspended', note: 'timer, event or task' },
+    { title: 'Working', note: 'on a worker', accent: true },
+    { title: 'Waiting', note: 'timer, event or task' },
   ]}
-  transitions={[{ forward: 'dispatched' }, { forward: 'suspend', back: 'resume' }]}
+  transitions={[{ forward: 'waits', back: 'goes on' }]}
   endings={{
-    name: 'reaches one terminal state',
-    from: 1,
+    name: 'ends with one status',
+    from: 0,
     items: [
       { title: 'Completed' },
       { title: 'Failed', failed: true },
-      { title: 'Timed Out' },
-      { title: 'Canceled' },
+      { title: 'Cancelled' },
       { title: 'Terminated' },
+      { title: 'Timed out' },
+      { title: 'Restarted fresh' },
       { title: 'Reset' },
-      { title: 'Restarted-Fresh' },
     ],
   }}
 />
 
-- **Pending** — The workflow has been created (via `start_workflow`) but not yet picked up by a worker. It waits in a task queue for dispatch — typically brief unless every worker is busy.
+## While it runs
 
-- **Running** — A worker is actively executing the workflow code, progressing through steps, executing tasks, and writing journal entries. A workflow may move between Running and Suspended many times over its life.
+A run is `RUNNING` from the moment you start it, also before a worker has picked it up. If no worker polls its task queue, it stays `RUNNING` and does nothing until one does.
 
-- **Suspended** — The workflow is waiting for something: a durable timer to fire, an event to arrive, or a child workflow to finish. The worker releases it while it waits, so no resources are consumed. When the condition is met, it is re-dispatched and returns to Running.
+A run spends most of its time waiting for a task, a timer, an event or a child workflow. Its status is still `RUNNING`, but no worker is busy with it, so it can wait for months. When the wait is over, any worker on the queue can go on with it.
 
-- **Completed** — The workflow function returned successfully. The result is stored and can be retrieved from the client (for example, `handle.result()`). Terminal.
+## How it ends
 
-- **Failed** — The workflow function returned an error (or threw an uncaught exception). The error is stored for inspection. Depending on the retry policy, the workflow may be retried before reaching this state. Terminal.
+| Status | What happened |
+| --- | --- |
+| `COMPLETED` | The workflow returned. Its result is stored |
+| `FAILED` | The workflow returned or threw an error. The error is stored |
+| `CANCELLED` | Someone asked it to stop, and it did after its cleanup |
+| `TERMINATED` | Someone stopped it at once, without cleanup |
+| `TIMED_OUT` | It ran longer than the time limit it was started with |
+| `RESTARTED_FRESH` | A new run took over with an empty journal |
+| `RESET` | Someone started it again from an earlier point in its journal, as a new run |
 
-- **Timed Out** — The workflow exceeded its configured execution or run timeout before finishing. Terminal.
+A final status never changes. After the last two, the same workflow ID goes on in a new run.
 
-- **Canceled** — Cancellation was requested through the API and the workflow stopped cooperatively, with an opportunity to run cleanup logic. Terminal.
+- **Failure:** a failed workflow isn't started again unless you start it with a retry policy. With one, the engine starts a new run for each attempt, and the runs before the last show `RESTARTED_FRESH`. Most workflows don't need this, because each [task is retried](/guides/core/tasks/configuration) by itself.
+- **Time limits:** a run has none unless you set one. The engine can take a few seconds to notice that a limit has passed.
+- **Restarting fresh:** a workflow that runs for a very long time does this itself, to keep its journal short. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows) and [Go](/guides/sdk/go/workflows).
 
-- **Terminated** — The workflow was forcefully terminated through the API. It stops immediately, without a chance to clean up — the blunter counterpart to Canceled. Terminal.
+## Check on a run
 
-- **Reset** — The workflow was rewound to an earlier journal point via the reset API. A new execution replays the journal up to the target event, then re-executes from there making fresh decisions; the original execution is marked Reset. Useful for recovering from a bad deploy or debugging a production failure without re-running from scratch.
-
-- **Restarted-Fresh** — The workflow called restart-fresh: the current execution ends and a new one continues the work with a clean journal, keeping history bounded. Terminal for this execution.
-
----
-
-## Querying Workflows
-
-You can inspect the state of running or completed workflows from outside the workflow. This is useful for building dashboards, checking on long-running processes, or retrieving results.
+Get a handle with the workflow ID, from any program that can reach the engine:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-
-#[tokio::main]
-async fn main() -> Result<()> {
-    let client = Client::connect("http://localhost:50051").await?;
-
-    // Start workflow
-    let handle = client
-        .start_workflow("process_payment", payment_input)
-        .await?;
-
-    // Get result (waits for completion)
-    let result: PaymentOutput = handle.result().await?;
-
-    Ok(())
-}
-```
+<$CodeSample path="rust/core-workflows/src/status.rs" region="status" />
 
   </TabPanel>
   <TabPanel id="typescript" label="TypeScript">
 
-```typescript
-import { Client } from '@orcher/sdk';
-
-const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
-await client.connect();
-
-// Start workflow
-const handle = await client.startWorkflow({
-  workflowType: 'process_payment',
-  workflowId: 'payment-001',
-  taskQueue: 'default',
-  args: [paymentInput],
-});
-
-// Get result (waits for completion)
-const result = await handle.result<PaymentOutput>();
-```
+<$CodeSample path="typescript/src/core-workflows/status.ts" region="status" />
 
   </TabPanel>
   <TabPanel id="python" label="Python">
 
-```python
-from orcher import Client, ClientConfig
+<$CodeSample path="python/core_workflows/status.py" region="status" />
 
-async with Client(ClientConfig(server_url="http://localhost:50051")) as client:
-    # Start workflow
-    handle = await client.start_workflow(
-        workflow_type="process_payment",
-        workflow_id="payment-001",
-        task_queue="default",
-        args=(payment_input,),
-    )
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-    # Get result (waits for completion)
-    result = await handle.result()
-```
+<$CodeSample path="go/firstworkflow/status.go" region="status" />
 
   </TabPanel>
 </Tabs>
+
+For an order that waits for a timer, this prints:
+
+```text
+status: RUNNING
+waiting for: 0 tasks, 1 timers
+```
+
+A workflow ID leads to its newest run. In Rust the status prints as `Running`. To wait for the result instead, call `result` on the handle.
+
+From a terminal, `get` shows the status and `history` shows the journal:
+
+```bash
+orcher workflow get order-42
+orcher workflow history order-42
+```
+
+To ask a running workflow about its own data, such as how far it has come, use a [query](/guides/core/events/sending-events).
+
+<Admonition type="note">
+
+When you ask an SDK for one earlier run by its run ID, two statuses are reported differently for now. All SDKs show a run that was reset as running, and TypeScript shows a run that restarted fresh as `UNKNOWN`. The [REST API](/guides/api/workflows#get-the-status) shows the real status.
+
+</Admonition>
+
+## Change the code while runs are open
+
+An open run goes on with whatever code your workers have. If a new version asks for different steps, runs that started on the old one stop making progress until code that matches is back.
+
+The `version` you can set on a workflow is only a label. It doesn't choose which code a run gets. To release a change safely, use [workflow versioning](/guides/core/journaling/versioning). It keeps open runs on the code they started with, and tells you before a release if it would break one.
 
 ---
 
 ## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/workflows/best-practices" className="no-underline">
+  <Link href="/guides/core/journaling/versioning" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices</h3>
-      <p className="text-sm text-foreground-light">Guidelines for writing maintainable, reliable, and performant workflows</p>
+      <h3 className="text-lg font-semibold mb-2">Workflow Versioning</h3>
+      <p className="text-sm text-foreground-light">Release new workflow code while runs are open</p>
     </div>
   </Link>
 
-  <Link href="/guides/core/tasks" className="no-underline">
+  <Link href="/guides/core/workflows/best-practices" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Tasks</h3>
-      <p className="text-sm text-foreground-light">Learn how to define and execute tasks within workflows</p>
+      <h3 className="text-lg font-semibold mb-2">Best Practices</h3>
+      <p className="text-sm text-foreground-light">Guidelines for workflow code</p>
     </div>
   </Link>
 </div>
