@@ -21,13 +21,15 @@ The `Client` connects to the Orcher server over gRPC. It starts workflows and re
 |-----------------------|---------|-------------|
 | `ClientConfig::new(url)` | `http://localhost:50051` | Server URL, with its scheme |
 | `with_namespace(name)` | `default` | Namespace for starts and handles that don't name one |
-| `with_api_key(key)` | None | Sent as `authorization: Bearer <key>` on every call |
+| `with_api_key(key)` | None | Sent as `authorization: Bearer <key>` on every call, and over `http` only to this machine |
 | `with_organization_id(id)` | None | Sent as `x-organization-id`; only for an API key that doesn't belong to an organization itself |
 | `with_tls(ClientTlsConfig)` | None (follows the URL scheme) | A private CA, a client certificate for mutual TLS, or another server name ([below](#tls-and-mutual-tls)) |
 | `with_timeout(duration)` | 30 s | Timeout for each request |
 | `with_identity(name)` | `orcher-client-<uuid>` | Identity reported to the server |
 
 The SDK doesn't read `ORCHER_API_KEY` or any other variable for the client; pass the key in yourself. A client that is already connected can also take a key: `Client::with_api_key` returns a client that sends it from the next call on, over the same connection (since 0.7.1; earlier it changed nothing that was sent). Clones taken before the call keep their old credentials.
+
+With an API key and an `http` address on another machine, `Client::with_config` returns `ClientError::ConnectionFailed`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. A key you add to a connected client at such an address isn't sent, and there is no error. Versions before 0.18.7 send the key without this check.
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="api-key-later" />
 
