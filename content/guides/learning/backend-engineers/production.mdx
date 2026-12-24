@@ -158,7 +158,7 @@ pub async fn process_payment(
 }
 
 #[task]
-#[instrument]
+#[instrument(skip(ctx))]
 async fn charge_stripe(ctx: TaskContext, payment: PaymentInput) -> Result<StripeCharge> {
     info!("Calling Stripe API");
 

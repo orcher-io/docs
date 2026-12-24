@@ -118,7 +118,6 @@ async function main() {
     taskQueue: 'default',
     maxConcurrentWorkflows: 20,   // workflows executing at once in this process
     maxConcurrentTasks: 40,       // tasks executing at once in this process
-    pollInterval: 100,            // ms — how often to pull work when idle
     workflowPollerCount: 2,       // parallel pollers pulling workflow work
     taskPollerCount: 4,           // parallel pollers pulling task work
     heartbeatInterval: 30_000,    // ms — liveness reported to the orchestrator
