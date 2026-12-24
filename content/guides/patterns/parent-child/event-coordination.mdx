@@ -202,7 +202,7 @@ const tasks = createTaskRefs(ShippingTasks);
 // Child workflow that can be expedited
 @Workflow()
 class FulfillmentWorkflow {
-  async execute(ctx: WorkflowContext, orderId: string): Promise<FulfillmentResult> {
+  async run(ctx: WorkflowContext, orderId: string): Promise<FulfillmentResult> {
     console.log(`Starting standard fulfillment for ${orderId}`);
 
     // Check if expedite event is received (5 minute timeout).
@@ -227,7 +227,7 @@ class FulfillmentWorkflow {
 // Parent workflow that controls child
 @Workflow()
 class OrderOrchestrator {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     // Start child fulfillment workflow
     const childHandle = await ctx.startChildWorkflow(
       'fulfillment_workflow',
@@ -269,7 +269,7 @@ class OrderOrchestrator {
 import { Client } from '@orcher/sdk';
 
 async function expediteOrder(workflowId: string): Promise<void> {
-  const client = new Client({ serverUrl: 'http://localhost:50051' });
+  const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
   await client.connect();
 
   // Get a handle to the running parent workflow, then send it an event
