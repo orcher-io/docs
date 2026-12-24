@@ -34,7 +34,7 @@ To run several workers in one program, say what each of them runs:
 | `TaskQueue(name)` | Required | The queue the worker takes its work from |
 | `ServerURL(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
 | `Namespace(name)` | `default` | The namespace whose work it runs |
-| `APIKey(key)` | None | Sent with every call |
+| `APIKey(key)` | None | Sent with every call, and [over `http` only to this machine](/guides/sdk/go/client) |
 | `OrganizationID(id)` | None | The organization, for an engine that serves several |
 | `TLS(config)` | From the URL | Certificates, as for the [client](/guides/sdk/go/client#tls-and-mutual-tls) |
 | `VersionID(id)` | `ORCHER_VERSION_ID` | The release this code belongs to ([below](#versioning-releases)) |
