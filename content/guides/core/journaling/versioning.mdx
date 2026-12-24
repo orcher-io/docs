@@ -198,7 +198,7 @@ A release check that finds a diverging run keeps that run where it is in the sam
 
 After you promote a release, it can take up to a minute before its workers take over open runs, because a worker that is already waiting for work asks again only when that wait ends.
 
-A run moves only when workers of the current release ask for such runs. Workers on Rust SDK 0.18.6 do. TypeScript SDK 0.5.25 and Python SDK 0.5.4 don't yet, so their runs stay on the release they started on.
+A run moves only when workers of the current release ask for such runs. Workers on Rust SDK 0.18.6 do, with `orcher-sdk-core` 0.27.2 or later. If your `Cargo.lock` still has 0.27.1, run `cargo update -p orcher-sdk-core`. TypeScript SDK 0.5.25 and Python SDK 0.5.4 include an older core and need a new SDK release first, so their runs stay on the release they started on.
 
 ### Choose which runs move
 
