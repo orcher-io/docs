@@ -1,618 +1,153 @@
 ---
 id: 'tasks-idempotency'
 title: 'Idempotency Patterns'
-description: 'Learn how to design tasks that are safe to retry using idempotency keys, database upserts, check-before-execute patterns, and proper error handling.'
+description: 'Make tasks safe to run more than once, with idempotency keys, database writes that can be repeated, and look-ups.'
 sidebar_label: 'Idempotency'
 ---
 
-Tasks should be designed to be safely retried without causing duplicate side effects.
+A task runs **at least once**. Suppose a worker charges a card and then crashes before it reports the result. The journal has no result for that step, so the engine runs the task again, and the card is charged twice.
 
-### Using Idempotency Keys
+A task is **idempotent** when running it twice has the same effect as running it once. This page shows three ways to get there. Use the first one that the service you call allows.
 
-A task runs **at least once**. If a worker charges a card and then crashes before its result reaches the engine, the journal has no result for that step, so the engine retries the task once its start-to-close or heartbeat timeout expires, and the task calls the payment provider again. Replay cannot prevent this: it only skips steps whose results are already in the journal.
+## Send a key that the service recognizes
 
-Pass the external system an idempotency key that is **the same on every attempt**, so a repeated call returns the original result instead of acting twice. Build it from a business id (an order or payment id), or from the workflow id together with the task id (Rust `ctx.workflow_id()` and `ctx.task_id()`, TypeScript `ctx.workflowId()` and `ctx.taskId()`, Python `ctx.info.workflow_id` and `ctx.task_id`). The task id stays the same across a task's retries, but it is numbered within one workflow, so the same id appears in every workflow: on its own, two customers' charges would share a key. Never include the attempt number: that gives each retry a new key, and the provider would charge again.
+Many services accept an idempotency key with a request. When the same key arrives again, the service returns the first result and does nothing new:
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-<TabPanel id="rust" label="Rust">
+<$CodeSample path="rust/core-tasks/src/idempotent.rs" region="key" />
 
-```rust
-#[task(
-name = "charge_card",
-retry = 3  // ← Task may be retried up to 3 times
-)]
-pub async fn charge_card(
-_ctx: TaskContext,
-input: PaymentInput,
-) -> Result<ChargeResult> {
-// Get Stripe API client
-let stripe_client = get_stripe_client();
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-// Create charge with idempotency key
-let charge = stripe::Charge::create(
-    &stripe_client,
-    ChargeParams {
-        amount: input.amount,        // e.g., 5000 (= $50.00)
-        currency: "usd",              // USD currency
-        source: input.card_token,     // Customer's card token
+<$CodeSample path="typescript/src/core-tasks/idempotent.ts" region="key" />
 
-        // ⭐ THE KEY LINE: Idempotency key prevents duplicate charges
-        // Format: "order_12345"
-        // If Stripe sees this key again, it returns the original charge
-        // without creating a new one
-        idempotency_key: Some(format!("order_{}", input.order_id)),
-        ..Default::default()
-    }
-).await?;
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-// Return charge details
-Ok(ChargeResult {
-    charge_id: charge.id,         // e.g., "ch_abc123"
-    amount: charge.amount,         // 5000
-    status: "succeeded".to_string(),
-})
-}
-```
+<$CodeSample path="python/core_tasks/idempotent.py" region="key" />
 
-</TabPanel>
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-<TabPanel id="typescript" label="TypeScript">
+<$CodeSample path="go/firsttask/idempotent.go" region="key" />
 
-```typescript
-// Inside a @Tasks() class:
-@Task({
-  name: 'chargeCard',
-  retryPolicy: { maxAttempts: 3 },  // ← Task may be retried up to 3 times
-})
-async chargeCard(
-  _ctx: TaskContext,
-  input: PaymentInput
-): Promise<ChargeResult> {
-  // Get Stripe API client
-  const stripe = getStripeClient();
+  </TabPanel>
+</Tabs>
 
-  // Create charge with idempotency key
-  const charge = await stripe.charges.create({
-amount: input.amount,        // e.g., 5000 (= $50.00)
-currency: 'usd',              // USD currency
-source: input.cardToken,      // Customer's card token
-  }, {
-// ⭐ THE KEY LINE: Idempotency key prevents duplicate charges
-// Format: "order_12345"
-// If Stripe sees this key again, it returns the original charge
-// without creating a new one
-idempotencyKey: `order_${input.orderId}`,
-  });
+In these samples, `provider` stands for your payment provider's client.
 
-  // Return charge details
-  return {
-chargeId: charge.id,     // e.g., "ch_abc123"
-amount: charge.amount,    // 5000
-status: 'succeeded',
-  };
-}
-```
+The key must be the same on every attempt, and different for work that should happen again:
 
-</TabPanel>
+| Key | Good for |
+| --- | --- |
+| An ID from your own system, such as an order or invoice number | Most work. It also protects against two workflows doing the same thing. |
+| Workflow ID and task ID | Work with no ID of its own. The key stays the same if you start a new run with the same workflow ID. |
+| Run ID and task ID | The same, when each new run should do the work again |
 
-<TabPanel id="python" label="Python">
+Some values look like keys but don't work:
 
-```python
-import stripe
-from orcher import task, TaskContext
-from dataclasses import dataclass
+- **The task ID alone.** Tasks are numbered within a workflow, so the first task of every workflow has the same ID.
+- **The attempt number, the time, or a random value made in the task.** Each attempt would get a new key.
 
-@dataclass
-class PaymentInput:
-    amount: int
-    card_token: str
-    order_id: str
+### Make the key in the workflow
 
-@dataclass
-class ChargeResult:
-    charge_id: str
-    amount: int
-    status: str
+A random key is fine if the workflow makes it, with the random source on its context. The workflow gets the same value on every replay, and each new run gets a new one:
 
-@task(
-    name="charge_card",
-    retry_policy={"max_attempts": 3},  # Task may be retried up to 3 times
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/idempotent.rs" region="workflow-key" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/idempotent.ts" region="workflow-key" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/idempotent.py" region="workflow-key" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/idempotent.go" region="workflow-key" />
+
+  </TabPanel>
+</Tabs>
+
+## Write to a database so that a repeat changes nothing
+
+Setting a value is safe to repeat. Adding to one isn't, because the second attempt adds again.
+
+To make a change like that safe, record its key in the same statement. This PostgreSQL statement adds `$3` to a product's stock, once for each key:
+
+```sql
+WITH move AS (
+  INSERT INTO stock_moves (key, product_id, amount)
+  VALUES ($1, $2, $3)
+  ON CONFLICT (key) DO NOTHING
+  RETURNING product_id, amount
 )
-async def charge_card(ctx: TaskContext, input: PaymentInput) -> ChargeResult:
-    # Create charge with idempotency key
-    charge = stripe.Charge.create(
-        amount=input.amount,           # e.g., 5000 (= $50.00)
-        currency="usd",                # USD currency
-        source=input.card_token,       # Customer's card token
-        # THE KEY LINE: Idempotency key prevents duplicate charges
-        # Format: "order_12345"
-        # If Stripe sees this key again, it returns the original charge
-        # without creating a new one
-        idempotency_key=f"order_{input.order_id}",
-    )
-
-    # Return charge details
-    return ChargeResult(
-        charge_id=charge.id,       # e.g., "ch_abc123"
-        amount=charge.amount,      # 5000
-        status="succeeded",
-    )
+UPDATE stock
+SET quantity = stock.quantity + move.amount
+FROM move
+WHERE stock.product_id = move.product_id;
 ```
 
-</TabPanel>
+`stock_moves.key` must be the table's primary key or have a unique constraint. On a repeat, the insert does nothing, so there is no row to add. Both changes are in one statement, so a crash can't leave only one of them behind.
 
+If you use several statements instead, put them in one transaction.
+
+## Look before you act
+
+Some services take no key, but let you search by a reference that you gave them. Ask whether the work is already done before you do it:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/idempotent.rs" region="look-up" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/idempotent.ts" region="look-up" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/idempotent.py" region="look-up" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/idempotent.go" region="look-up" />
+
+  </TabPanel>
 </Tabs>
 
-**What happens when the worker crashes after the charge:**
+This is weaker than a key. After a timeout, the old attempt can still be running when the new one starts, and both may look before either acts.
 
-1. Attempt 1 sends the charge with key `order_12345`; Stripe charges the card.
-2. The worker crashes before reporting the result, so the journal has none.
-3. The task's timeout expires and the engine schedules attempt 2.
-4. Attempt 2 sends the same key; Stripe returns the original charge and does not charge again.
-5. The result reaches the journal. From then on, replay returns it without running the task.
-
-**Key Takeaways:**
-- A task can run more than once, so every external side effect needs a key the external system deduplicates on
-- Base the key on something stable: an order id, a payment id, or the workflow id with the task id; never a timestamp, the attempt number, or the task id alone
-- The journal covers steps whose results it recorded; the key covers the gap between the side effect and that record
-- Set a start-to-close or heartbeat timeout so a task lost with its worker is retried promptly
-
-### Generating the key in the workflow
-
-When no business id exists yet, generate the key in the workflow and pass it to the task as input. A workflow's random values are deterministic, so the key is the same on every replay and on every retry of the task.
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-// Inside the workflow: the same value on every replay.
-let key = format!("charge-{}", ctx.rand().uuid());
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-// Inside the workflow: the same value on every replay.
-const key = `charge-${ctx.random.uuid()}`;
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-# Inside the workflow: the same value on every replay.
-key = f"charge-{ctx.random.uuid()}"
-```
-
-</TabPanel>
-
-</Tabs>
-
-Pass `key` in the task's input and send it to the provider as the idempotency key. If the external system has no idempotency keys, use the check-before-execute pattern below: look up whether the operation already happened under your id before performing it.
+If a service offers neither, no code can rule out a repeat. A note in your own database moves the risk, but doesn't remove it: write the note after the call, and a crash in between repeats the call. Write it before, and a crash in between means that the call never happens. Choose the one that does less harm.
 
 ---
 
-### Strategy 2: Database Upsert Pattern
-
-**Concept:** Use database operations that are naturally idempotent (INSERT ON CONFLICT, UPSERT, atomic UPDATE).
-
-**When to Use:**
-- Database writes
-- Inventory management
-- Counter updates
-- Status changes
-
-**How It Works:**
-
-Instead of read-modify-write (which is NOT idempotent), use atomic database operations that produce the same result when run multiple times.
-
-**Complete Example with Breakdown:**
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-#[task(name = "update_inventory")]
-pub async fn update_inventory(
-_ctx: TaskContext,
-input: InventoryUpdate,
-) -> Result<()> {
-let db = get_database();
-
-// Use UPSERT (INSERT ... ON CONFLICT) for idempotency
-db.execute(
-    "INSERT INTO inventory (product_id, quantity, updated_at)
-     VALUES ($1, $2, NOW())
-     ON CONFLICT (product_id)
-     DO UPDATE SET
-       quantity = $2,
-       updated_at = NOW()",
-    &[&input.product_id, &input.quantity]
-).await?;
-
-Ok(())
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-// Inside a @Tasks() class:
-@Task({ name: 'updateInventory' })
-async updateInventory(
-  _ctx: TaskContext,
-  input: InventoryUpdate
-): Promise<void> {
-  const db = getDatabase();
-
-  // Use UPSERT for idempotency
-  await db.query(`
-INSERT INTO inventory (product_id, quantity, updated_at)
-VALUES ($1, $2, NOW())
-ON CONFLICT (product_id)
-DO UPDATE SET
-  quantity = $2,
-  updated_at = NOW()
-  `, [input.productId, input.quantity]);
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import task, TaskContext
-from dataclasses import dataclass
-
-@dataclass
-class InventoryUpdate:
-product_id: str
-quantity: int
-
-@task(name="update_inventory")
-async def update_inventory(ctx: TaskContext, input: InventoryUpdate) -> None:
-db = get_database()
-
-# Use UPSERT (INSERT ... ON CONFLICT) for idempotency
-await db.execute(
-    """
-    INSERT INTO inventory (product_id, quantity, updated_at)
-    VALUES ($1, $2, NOW())
-    ON CONFLICT (product_id)
-    DO UPDATE SET
-      quantity = $2,
-      updated_at = NOW()
-    """,
-    input.product_id,
-    input.quantity,
-)
-```
-
-</TabPanel>
-
-</Tabs>
-
-### Check-Before-Execute Pattern
-
-Before performing a non-idempotent operation, check whether it has already been done. This pattern is useful when the external system doesn't support idempotency keys — you query the current state first and skip the operation if it was already applied.
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-#[task(name = "send_welcome_email")]
-pub async fn send_welcome_email(
-_ctx: TaskContext,
-user_id: String,
-) -> Result<EmailResult> {
-let db = get_database();
-
-// Check if email was already sent
-let already_sent: bool = db.query_one(
-    "SELECT EXISTS(
-       SELECT 1 FROM sent_emails
-       WHERE user_id = $1 AND email_type = 'welcome'
-     )",
-    &[&user_id]
-).await?;
-
-if already_sent {
-    tracing::info!("Email already sent to user {}", user_id);
-    return Ok(EmailResult {
-        message_id: "already_sent".to_string(),
-        sent: false,
-    });
-}
-
-// Send email
-let result = email_service::send_welcome(&user_id).await?;
-
-// Record that email was sent
-db.execute(
-    "INSERT INTO sent_emails (user_id, email_type, message_id)
-     VALUES ($1, 'welcome', $2)",
-    &[&user_id, &result.message_id]
-).await?;
-
-Ok(result)
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-// Inside a @Tasks() class:
-@Task({ name: 'sendWelcomeEmail' })
-async sendWelcomeEmail(
-  _ctx: TaskContext,
-  userId: string
-): Promise<EmailResult> {
-  const db = getDatabase();
-
-  // Check if email was already sent
-  const result = await db.query(
-`SELECT EXISTS(
-   SELECT 1 FROM sent_emails
-   WHERE user_id = $1 AND email_type = 'welcome'
- )`,
-[userId]
-  );
-
-  const alreadySent = result.rows[0].exists;
-
-  if (alreadySent) {
-console.log(`Email already sent to user ${userId}`);
-return {
-  messageId: 'already_sent',
-  sent: false,
-};
-  }
-
-  // Send email
-  const emailResult = await emailService.sendWelcome(userId);
-
-  // Record that email was sent
-  await db.query(
-`INSERT INTO sent_emails (user_id, email_type, message_id)
- VALUES ($1, 'welcome', $2)`,
-[userId, emailResult.messageId]
-  );
-
-  return emailResult;
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import task, TaskContext
-from dataclasses import dataclass
-
-@dataclass
-class EmailResult:
-message_id: str
-sent: bool
-
-@task(name="send_welcome_email")
-async def send_welcome_email(ctx: TaskContext, user_id: str) -> EmailResult:
-db = get_database()
-
-# Check if email was already sent
-already_sent = await db.fetchval(
-    """
-    SELECT EXISTS(
-      SELECT 1 FROM sent_emails
-      WHERE user_id = $1 AND email_type = 'welcome'
-    )
-    """,
-    user_id,
-)
-
-if already_sent:
-    print(f"Email already sent to user {user_id}")
-    return EmailResult(message_id="already_sent", sent=False)
-
-# Send email
-result = await email_service.send_welcome(user_id)
-
-# Record that email was sent
-await db.execute(
-    """
-    INSERT INTO sent_emails (user_id, email_type, message_id)
-    VALUES ($1, 'welcome', $2)
-    """,
-    user_id,
-    result.message_id,
-)
-
-return result
-```
-
-</TabPanel>
-
-</Tabs>
-
----
-
-### Error Handling
-
-Tasks should handle errors appropriately and return meaningful error messages.
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-use anyhow::{Context, Result};
-
-#[task(
-name = "fetch_external_data",
-retry = 5
-)]
-pub async fn fetch_external_data(
-ctx: TaskContext,
-url: String,
-) -> Result<ApiResponse> {
-let response = reqwest::get(&url)
-    .await
-    .context("Failed to connect to API")?;
-
-match response.status() {
-    status if status.is_success() => {
-        let data = response.json().await?;
-        Ok(data)
-    }
-    status if status.is_server_error() => {
-        // 5xx errors are transient - should retry
-        Err(anyhow::anyhow!(
-            "Server error (will retry): HTTP {}",
-            status
-        ))
-    }
-    status => {
-        // 4xx errors are permanent - don't retry
-        Err(anyhow::anyhow!(
-            "Client error (permanent): HTTP {}",
-            status
-        ))
-    }
-}
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-// Inside a @Tasks() class:
-@Task({
-  name: 'fetchExternalData',
-  retryPolicy: {
-    maxAttempts: 5,
-    nonRetryableErrorTypes: ['ClientError'],
-  },
-})
-async fetchExternalData(
-  _ctx: TaskContext,
-  url: string
-): Promise<ApiResponse> {
-  const response = await fetch(url);
-
-  if (response.ok) {
-return response.json();
-  }
-
-  if (response.status >= 500) {
-// 5xx errors are transient - should retry
-throw new Error(`Server error (will retry): HTTP ${response.status}`);
-  }
-
-  // 4xx errors are permanent - mark as non-retryable
-  const error = new Error(`Client error: HTTP ${response.status}`);
-  error.name = 'ClientError';
-  throw error;
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-import httpx
-from orcher import task, TaskContext
-from orcher.errors import ApplicationFailure
-
-@task(
-name="fetch_external_data",
-retry_policy={"max_attempts": 5},
-)
-async def fetch_external_data(ctx: TaskContext, url: str) -> dict:
-async with httpx.AsyncClient() as client:
-    response = await client.get(url)
-
-if response.is_success:
-    return response.json()
-
-if response.status_code >= 500:
-    # 5xx errors are transient - should retry
-    raise RuntimeError(
-        f"Server error (will retry): HTTP {response.status_code}"
-    )
-
-# 4xx errors are permanent - mark as non-retryable
-raise ApplicationFailure(
-    message=f"Client error: HTTP {response.status_code}",
-    error_type="ClientError",
-    retryable=False,
-)
-```
-
-</TabPanel>
-
-</Tabs>
-
----
-
-### Next Steps
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
   <Link href="/guides/core/tasks/testing" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Testing Tasks →</h3>
-      <p className="text-sm text-foreground-light">Learn how to test tasks independently and common task patterns</p>
+      <h3 className="text-lg font-semibold mb-2">Testing Tasks</h3>
+      <p className="text-sm text-foreground-light">Test a task, and a workflow that uses it</p>
     </div>
   </Link>
 
-  <Link href="/guides/core/tasks/configuration" className="no-underline">
+  <Link href="/guides/core/guarantees" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">← Configuration</h3>
-      <p className="text-sm text-foreground-light">Task macros, retry policies, timeouts, and task context</p>
+      <h3 className="text-lg font-semibold mb-2">Guarantees</h3>
+      <p className="text-sm text-foreground-light">What Orcher promises, and what it asks of you</p>
     </div>
   </Link>
 </div>
