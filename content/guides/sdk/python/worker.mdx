@@ -69,6 +69,8 @@ An engine that requires authentication rejects a worker without a valid API key.
 
 <$CodeSample path="python/worker/auth.py" region="auth" />
 
+The worker sends the key only over `https`, or to this machine. With an `http` address on another machine, `run()` raises `RuntimeError`. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`. Versions before 0.5.5 send the key without this check.
+
 TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the engine against the system trust store, with no other setting. An `http://` URL connects in plaintext, even with certificates set, so use `https://` whenever the engine expects TLS.
 
 `.tls()` adds certificates to every connection the worker opens. Give a CA certificate to trust a private or self-signed authority, and a client certificate and key for mutual TLS:
