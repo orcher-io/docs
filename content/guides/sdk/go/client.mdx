@@ -19,13 +19,15 @@ A `Client` starts workflows and works with them: it waits for results, sends eve
 |----------------------|---------|-------------|
 | `ServerURL` | `http://localhost:50051` | Where the engine is, with the scheme |
 | `Namespace` | `default` | The namespace the client works in |
-| `APIKey` | None | Sent with every call |
+| `APIKey` | None | Sent with every call, and over `http` only to this machine |
 | `OrganizationID` | None | The organization, for an engine that serves several |
 | `TLS` | From the URL | Certificates beyond what an `https` URL gives by itself |
 | `Encryption` / `Compression` | None | How payloads are encoded ([below](#payload-encryption)) |
 | `ConnectionTimeout` | The core's | How long to wait for a connection |
 
-The client reads no environment variables, so pass the API key in yourself.
+The client doesn't take its settings from environment variables, so pass the API key in yourself.
+
+With an `APIKey` and an `http` address on another machine, `NewClient` returns an error, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. Workers follow the same rule: theirs is an error from `Run`. Go SDK 0.1.0 sends the key without this check, so upgrade to 0.1.1 or later.
 
 ### TLS and mutual TLS
 
