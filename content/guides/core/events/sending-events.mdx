@@ -197,7 +197,7 @@ async def fulfillment_workflow(ctx: WorkflowContext, order_id: str) -> Fulfillme
 @workflow
 async def parent_workflow(ctx: WorkflowContext, order_id: str) -> ParentResult:
     # Start child workflow
-    child_handle = await ctx.start_child_workflow("fulfillment_workflow", order_id)
+    child_handle = await ctx.start_child_workflow("fulfillment_workflow", args=(order_id,))
 
     # Wait for an external expedite request (1 minute window)
     expedite = await ctx.wait_for_event_with_timeout(

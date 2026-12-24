@@ -213,7 +213,7 @@ pub async fn payment_processing(
             ctx.set_state("status", &"failed")?;
             Ok(PaymentResult::Failed(callback.error_message))
         }
-        _ => Err(anyhow::anyhow!("Unknown payment status")),
+        _ => Err(anyhow::anyhow!("Unknown payment status").into()),
     }
 }
 ```
