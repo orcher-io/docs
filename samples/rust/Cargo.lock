@@ -1720,6 +1720,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sample-core-tasks"
+version = "0.0.0"
+dependencies = [
+ "orcher-sdk",
+ "serde",
+]
+
+[[package]]
 name = "sample-core-workflows"
 version = "0.0.0"
 dependencies = [

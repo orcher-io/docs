@@ -1,699 +1,109 @@
 ---
 id: 'tasks-getting-started'
-title: 'Task Execution & First Task'
-description: 'Understand the two task execution APIs (ctx.execute and ctx.execute_task) and write your first task in Orcher.'
+title: 'Your First Task'
+description: 'Write a task, run it from a workflow, and learn what happens when it fails.'
 sidebar_label: 'Getting Started'
 ---
 
-Orcher provides two different APIs for executing work from workflows. Understanding the difference is crucial for writing correct workflows.
+A task is an ordinary function that does one piece of work, such as sending an email, charging a card or writing to a database. The engine hands it to a worker, retries it when it fails, and records its result in the workflow's journal.
 
-### ctx.execute() - Inline Durable Execution with Automatic Journaling
+## Write the task
 
-**Available in:** Rust, TypeScript
-
-The `ctx.execute()` API provides **durable execution** by automatically journaling the result of an inline async block or closure. This is the core primitive for building reliable workflows.
-
-**Signature (Rust):**
-```rust
-ctx.execute<F, T>(
-  step_name: &str,
-  closure: F
-) -> Result<T>
-where
-  F: Future<Output = Result<T>>
-```
-
-**Signature (TypeScript):**
-```typescript
-ctx.execute<TOutput>(
-  stepName: string,
-  closure: () => Promise<TOutput>
-): Promise<TOutput>
-```
-
-**How it works:**
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-
-#[workflow(version = "1.0.0")]
-async fn payment_workflow(
-ctx: WorkflowContext,
-order: Order,
-) -> Result<Receipt> {
-// Execute inline code with automatic journaling
-let payment = ctx.execute("charge_card", || async {
-    // This code runs inside the workflow
-    // Result is automatically journaled to PostgreSQL
-    stripe::charge(order.amount, order.card).await
-}).await?;
-// ↑ Result written to execution_log table
-// On crash/restart: replays instantly from journal (no duplicate charge!)
-
-// Another durable step
-let inventory = ctx.execute("reserve_inventory", || async {
-    inventory_service::reserve(order.items).await
-}).await?;
-
-// If workflow crashes here and restarts:
-// 1. "charge_card" returns cached result from journal (no API call)
-// 2. "reserve_inventory" returns cached result from journal (no API call)
-// 3. Execution continues from this point
-
-Ok(Receipt::new(payment, inventory))
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, WorkflowContext } from '@orcher/sdk';
-
-@Workflow({ name: 'paymentWorkflow', version: '1.0' })
-class PaymentWorkflow {
-  async run(ctx: WorkflowContext, order: Order): Promise<Receipt> {
-    // Execute inline code with automatic journaling
-    const payment = await ctx.execute('charge_card', async () => {
-      // This code runs inside the workflow
-      // Result is automatically journaled to PostgreSQL
-      return await stripe.charges.create({
-        amount: order.amount,
-        source: order.card,
-      });
-    });
-    // ↑ Result written to execution_log table
-    // On crash/restart: replays instantly from journal (no duplicate charge!)
-
-    // Another durable step
-    const inventory = await ctx.execute('reserve_inventory', async () => {
-      return await inventoryService.reserve(order.items);
-    });
-
-    // If workflow crashes here and restarts:
-    // 1. "charge_card" returns cached result from journal (no API call)
-    // 2. "reserve_inventory" returns cached result from journal (no API call)
-    // 3. Execution continues from this point
-
-    return new Receipt(payment, inventory);
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, WorkflowContext
-
-@workflow(version="1.0.0")
-async def payment_workflow(
-ctx: WorkflowContext,
-order: Order,
-) -> Receipt:
-# Execute inline code with automatic journaling
-payment = await ctx.execute("charge_card", lambda: stripe.charge(
-    order.amount, order.card
-))
-# ^ Result written to execution_log table
-# On crash/restart: replays instantly from journal (no duplicate charge!)
-
-# Another durable step
-inventory = await ctx.execute("reserve_inventory", lambda: inventory_service.reserve(
-    order.items
-))
-
-# If workflow crashes here and restarts:
-# 1. "charge_card" returns cached result from journal (no API call)
-# 2. "reserve_inventory" returns cached result from journal (no API call)
-# 3. Execution continues from this point
-
-return Receipt(payment, inventory)
-```
-
-</TabPanel>
-
-</Tabs>
-
-**How Automatic Journaling Works:**
-
-<StepsDiagram
-  label="A step is run and recorded on the first execution; after a crash the same call finds the record and returns it without running the step again"
-  columns={[
-    {
-      title: 'First execution',
-      steps: [
-        { title: 'ctx.execute("charge_card", …)', note: 'called', code: true },
-        { title: 'Check the execution log', note: 'no entry for this step' },
-        { title: 'Run the closure', note: 'returns the charge', accent: true },
-        { title: 'Record the result', note: 'status completed' },
-        { title: 'Return it to the workflow' },
-      ],
-    },
-    {
-      title: 'After the workflow crashes and restarts',
-      steps: [
-        { title: 'ctx.execute("charge_card", …)', note: 'called again', code: true },
-        { title: 'Check the execution log', note: 'the entry exists' },
-        { title: 'Return the recorded result', note: 'the closure does not run', accent: true },
-        { title: 'No second charge' },
-        { title: 'Carry on from the next step' },
-      ],
-    },
-  ]}
-/>
-
-**Benefits:**
-- **Automatic Journaling** — Every step is automatically saved to PostgreSQL
-- **Replay Protection** — Completed steps never re-execute on workflow restart
-- **No Duplicate Operations** — External APIs (Stripe, SendGrid) never called twice
-- **Fast Replay** — Results cached in-memory, replays in &lt;1ms
-- **Complete Audit Trail** — Every step's input/output stored as JSONB
-- **Inline Code** — Write workflow logic naturally without defining separate tasks
-
-**When to use:**
-- For most workflow steps (this is the primary API)
-- When you want automatic durability and replay protection
-- For inline API calls, database operations, or any code that should be journaled
-- When you don't need to reuse the logic across multiple workflows
-
-### ctx.execute_task() - Pre-Defined Named Tasks
-
-**Available in:** Rust, TypeScript (as `ctx.executeTask()`)
-
-The `ctx.execute_task()` API executes **pre-defined tasks** that are registered separately. Use this when you need reusable task functions.
-
-**Signature (Rust):**
-```rust
-ctx.execute_task<T: IntoTaskName, I, O>(
-  task: T,       // Type-safe task reference or &str
-  input: I
-) -> Result<O>
-```
-
-**Signature (TypeScript):**
-```typescript
-ctx.executeTask<I, O>(
-  taskRef: TaskReference<I, O>,
-  input: I
-): Promise<O>
-```
-
-**How it works:**
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-
-// 1. Define a reusable task (registered globally)
-#[task(name = "send_email")]
-pub async fn send_email(
-_ctx: TaskContext,
-input: EmailInput,
-) -> Result<EmailResult> {
-let client = get_email_client();
-let result = client.send(
-    &input.to,
-    &input.subject,
-    &input.body
-).await?;
-
-Ok(EmailResult {
-    message_id: result.id,
-    sent: true,
-})
-}
-
-// 2. Execute the task using a type-safe reference in a workflow
-#[workflow(name = "notify_user")]
-pub async fn notify_user(
-ctx: WorkflowContext,
-email: String,
-) -> Result<String> {
-let input = EmailInput {
-    to: email,
-    subject: "Welcome".to_string(),
-    body: "Thanks for signing up".to_string(),
-};
-
-// Execute pre-defined task by reference
-let result: EmailResult = ctx
-    .execute_task(send_email, input)  // ← Function reference
-    .await?;
-
-Ok(result.message_id)
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Tasks, Task, Workflow, TaskContext, WorkflowContext, createTaskRefs } from '@orcher/sdk';
-
-// 1. Define reusable tasks (registered globally)
-@Tasks()
-class EmailTasks {
-  @Task({ name: 'send_email' })
-  async sendEmail(ctx: TaskContext, input: EmailInput): Promise<EmailResult> {
-    const client = getEmailClient();
-    const result = await client.send(
-      input.to,
-      input.subject,
-      input.body
-    );
-
-    return {
-      messageId: result.id,
-      sent: true,
-    };
-  }
-}
-
-// Create type-safe task references
-const emailTasks = createTaskRefs(EmailTasks);
-
-// 2. Execute the task using a type-safe reference in a workflow
-@Workflow({ name: 'notifyUser', version: '1.0' })
-class NotifyUserWorkflow {
-  async run(ctx: WorkflowContext, email: string): Promise<string> {
-    const input: EmailInput = {
-      to: email,
-      subject: 'Welcome',
-      body: 'Thanks for signing up'
-    };
-
-    // Execute pre-defined task by reference
-    const result = await ctx.executeTask(emailTasks.sendEmail, input);
-
-    return result.messageId;
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import task, workflow, TaskContext, WorkflowContext
-from dataclasses import dataclass
-
-@dataclass
-class EmailInput:
-to: str
-subject: str
-body: str
-
-@dataclass
-class EmailResult:
-message_id: str
-sent: bool
-
-# 1. Define a reusable task (registered globally)
-@task(name="send_email")
-async def send_email(ctx: TaskContext, input: EmailInput) -> EmailResult:
-client = get_email_client()
-result = await client.send(input.to, input.subject, input.body)
-
-return EmailResult(
-    message_id=result.id,
-    sent=True,
-)
-
-# 2. Execute the task by name in a workflow
-@workflow()
-async def notify_user(ctx: WorkflowContext, email: str) -> str:
-input = EmailInput(
-    to=email,
-    subject="Welcome",
-    body="Thanks for signing up",
-)
-
-# Execute pre-defined task by reference
-result: EmailResult = await ctx.execute_task(send_email, input=input)
-
-return result.message_id
-```
-
-</TabPanel>
-
-</Tabs>
-
-**Benefits:**
-- **Reusable** — Define once, use in multiple workflows
-- **Testable** — Tasks can be unit tested independently
-- **Language Agnostic** — Call Rust tasks from TypeScript workflows and vice versa
-- **Organized** — Separate task definition from workflow orchestration logic
-
-**When to use:**
-- When you need to reuse the same logic across multiple workflows
-- When you want to unit test task logic independently
-- For cross-language task calls (Rust task from TypeScript workflow)
-
-### Comparison: ctx.execute() vs ctx.execute_task()
-
-| Feature | ctx.execute() | ctx.execute_task() |
-|---------|---------------|-------------------|
-| **Code Location** | Inline in workflow | Separate task definition |
-| **Journaling** | ✓ Automatic | ✓ Automatic |
-| **Replay Protection** | ✓ Yes | ✓ Yes |
-| **Reusability** | ✗ Single workflow only | ✓ Use across multiple workflows |
-| **Unit Testing** | Difficult (coupled to workflow) | ✓ Easy (independent function) |
-| **Cross-Language** | ✗ No | ✓ Yes |
-| **Type Safety** | ✓ Yes (inline code) | ✓ Full type-safe references |
-| **Best For** | Most workflow steps | Reusable tasks |
-
-### Which Should You Use?
-
-**Use `ctx.execute()` when:**
-- Writing most workflow steps (this is the primary API)
-- You want inline code with automatic journaling
-- The logic is specific to one workflow
-
-**Use `ctx.execute_task()` when:**
-- You need to reuse logic across multiple workflows
-- You want to unit test task logic independently
-- Calling tasks defined in a different language
-
-**Example: Combining Both APIs**
+This task sends a new user a welcome email:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-<TabPanel id="rust" label="Rust">
+  <TabPanel id="rust" label="Rust">
 
-```rust
-#[workflow]
-async fn order_workflow(ctx: WorkflowContext, order: Order) -> Result<Receipt> {
-    // Use ctx.execute() for inline workflow-specific logic
-    let payment = ctx.execute("charge_card", || async {
-        stripe::charge(order.amount, order.card).await
-    }).await?;
+<$CodeSample path="rust/core-tasks/src/lib.rs" region="define" />
 
-    // Use ctx.execute_task() for reusable, high-throughput operations
-    // (This task is reused across 5 different workflows)
-    let inventory = ctx.execute_task(reserve_inventory, order.items).await?;
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-    // Use ctx.execute() for workflow-specific notification logic
-    let notification = ctx.execute("send_confirmation", || async {
-        email_service::send_order_confirmation(&order, &payment).await
-    }).await?;
+<$CodeSample path="typescript/src/core-tasks/welcome.ts" region="define" />
 
-    Ok(Receipt::new(payment, inventory, notification))
-}
-```
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-</TabPanel>
-<TabPanel id="typescript" label="TypeScript">
+<$CodeSample path="python/core_tasks/welcome.py" region="define" />
 
-```typescript
-import { Workflow, WorkflowContext } from '@orcher/sdk';
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-@Workflow({ name: 'order_workflow', version: '1.0' })
-class OrderWorkflow {
-  async run(ctx: WorkflowContext, order: Order): Promise<Receipt> {
-    // Use ctx.execute() for inline workflow-specific logic
-    const payment = await ctx.execute('charge_card', async () => {
-      return await stripe.charge(order.amount, order.card);
-    });
+<$CodeSample path="go/firsttask/welcome.go" region="define" />
 
-    // Use ctx.executeTask() for reusable, high-throughput operations
-    // (This task is reused across 5 different workflows)
-    const inventory = await ctx.executeTask(reserveInventory, { items: order.items });
-
-    // Use ctx.execute() for workflow-specific notification logic
-    const notification = await ctx.execute('send_confirmation', async () => {
-      return await emailService.sendOrderConfirmation(order, payment);
-    });
-
-    return new Receipt(payment, inventory, notification);
-  }
-}
-```
-
-</TabPanel>
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, WorkflowContext
-
-@workflow(name="order_workflow", version="1.0")
-async def order_workflow(ctx: WorkflowContext, order: Order) -> Receipt:
-    # Use ctx.execute() for inline workflow-specific logic
-    payment = await ctx.execute("charge_card", lambda: stripe.charge(order.amount, order.card))
-
-    # Use ctx.execute_task() for reusable, high-throughput operations
-    # (This task is reused across 5 different workflows)
-    inventory = await ctx.execute_task(reserve_inventory, items=order.items)
-
-    # Use ctx.execute() for workflow-specific notification logic
-    notification = await ctx.execute(
-        "send_confirmation",
-        lambda: email_service.send_order_confirmation(order, payment),
-    )
-
-    return Receipt(payment, inventory, notification)
-```
-
-</TabPanel>
+  </TabPanel>
 </Tabs>
+
+- **The first parameter is the task context.** It tells the task which workflow it belongs to and which attempt this is.
+- **The input and the result travel through the engine**, so both must be serializable.
+- **Retries and the time limit belong to the task.** This one gets up to 5 attempts in all, and each may take 30 seconds.
+
+A task can do what a workflow can't: call an API, read the clock or draw a random number.
+
+## Run it from a workflow
+
+Pass the workflow context the task and its input, and wait for the result:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/lib.rs" region="call" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/welcome.ts" region="call" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/welcome.py" region="call" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/welcome.go" region="call" />
+
+  </TabPanel>
+</Tabs>
+
+The task runs on a worker that serves the workflow's task queue. When it finishes, its result goes into the journal, and the workflow reads it from there from then on. [Your First Workflow](/guides/core/workflows/getting-started#start-it) shows how to start a workflow.
+
+For a small step that only one workflow needs, you can use an [inline step](/guides/core/workflows/getting-started#run-a-task-or-a-small-inline-step) instead.
+
+## What happens when it fails
+
+| What went wrong | What the engine does |
+| --- | --- |
+| The task returned or threw an error | Tries again after 1 second, then 2, then 4, up to a minute between attempts |
+| An attempt ran past its time limit | Fails the attempt and tries again. It checks every few seconds, so this can come a little late. |
+| The worker stopped | Notices the missing heartbeats, after 30 seconds by default, and tries again on any worker that serves the queue |
+| The error is marked as not retryable, like the bad address above | Fails the task at once |
+
+When the attempts run out, or the error isn't retryable, the call in the workflow fails. The workflow can handle that error or fail with it: see [Rust](/guides/sdk/rust/workflows#handling-failures), [TypeScript](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow), [Python](/guides/sdk/python/workflows#when-a-task-fails) or [Go](/guides/sdk/go/workflows#handling-failures).
+
+## A task can run more than once
+
+Suppose the email is sent, and the worker stops before it reports the result. The engine can't know that the email went out, so it runs the task again.
+
+That is what the key in the example is for. It is made of the workflow ID and the task ID, which stay the same on every attempt. A provider that accepts such a key can recognize the second request and ignore it. [Idempotency Patterns](/guides/core/tasks/idempotency) covers this, and what to do when a service has no such key.
 
 ---
 
-### Your First Task
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use serde::{Deserialize, Serialize};
-
-#[task(
-name = "send_email",
-description = "Send email notification",
-retry = 3
-)]
-pub async fn send_email(
-_ctx: TaskContext,
-input: EmailInput,
-) -> Result<EmailResult> {
-// Call external email API
-let result = email_service::send(
-    &input.to,
-    &input.subject,
-    &input.body
-).await?;
-
-Ok(EmailResult {
-    message_id: result.id,
-    sent: true,
-})
-}
-
-// Define input/output types
-#[derive(Serialize, Deserialize)]
-struct EmailInput {
-to: String,
-subject: String,
-body: String,
-}
-
-#[derive(Serialize, Deserialize)]
-struct EmailResult {
-message_id: String,
-sent: bool,
-}
-```
-
-**Use in a workflow:**
-
-```rust
-#[workflow(name = "notify_user", version = "1.0.0")]
-pub async fn notify_user(
-ctx: WorkflowContext,
-user_email: String,
-) -> Result<String> {
-let email_input = EmailInput {
-    to: user_email,
-    subject: "Welcome!".to_string(),
-    body: "Thanks for signing up.".to_string(),
-};
-
-let result: EmailResult = ctx
-    .execute_task(send_email, email_input)
-    .await?;
-
-Ok(result.message_id)
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Tasks, Task, TaskContext, createTaskRefs } from '@orcher/sdk';
-
-interface EmailInput {
-  to: string;
-  subject: string;
-  body: string;
-}
-
-interface EmailResult {
-  messageId: string;
-  sent: boolean;
-}
-
-@Tasks()
-class EmailTasks {
-  @Task({
-    name: 'sendEmail',
-    retryPolicy: {
-      maxAttempts: 3,
-    },
-  })
-  async sendEmail(
-    _ctx: TaskContext,
-    input: EmailInput
-  ): Promise<EmailResult> {
-    // Call external email API
-    const result = await emailService.send({
-      to: input.to,
-      subject: input.subject,
-      body: input.body,
-    });
-
-    return {
-      messageId: result.id,
-      sent: true,
-    };
-  }
-}
-
-const emailTasks = createTaskRefs(EmailTasks);
-```
-
-**Use in a workflow:**
-
-```typescript
-import { Workflow, WorkflowContext } from '@orcher/sdk';
-
-@Workflow({ name: 'notifyUser', version: '1.0' })
-class NotifyUserWorkflow {
-  async run(ctx: WorkflowContext, userEmail: string): Promise<string> {
-    const emailInput: EmailInput = {
-      to: userEmail,
-      subject: 'Welcome!',
-      body: 'Thanks for signing up.',
-    };
-
-    const result = await ctx.executeTask(emailTasks.sendEmail, emailInput);
-
-    return result.messageId;
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import task, workflow, TaskContext, WorkflowContext
-from dataclasses import dataclass
-
-@dataclass
-class EmailInput:
-to: str
-subject: str
-body: str
-
-@dataclass
-class EmailResult:
-message_id: str
-sent: bool
-
-@task(
-name="send_email",
-retry_policy={"max_attempts": 3},
-)
-async def send_email(ctx: TaskContext, input: EmailInput) -> EmailResult:
-# Call external email API
-result = await email_service.send(input.to, input.subject, input.body)
-
-return EmailResult(
-    message_id=result.id,
-    sent=True,
-)
-```
-
-**Use in a workflow:**
-
-```python
-@workflow(name="notify_user", version="1.0.0")
-async def notify_user(ctx: WorkflowContext, user_email: str) -> str:
-email_input = EmailInput(
-    to=user_email,
-    subject="Welcome!",
-    body="Thanks for signing up.",
-)
-
-result: EmailResult = await ctx.execute_task(send_email, input=email_input)
-
-return result.message_id
-```
-
-</TabPanel>
-
-</Tabs>
-
----
-
-### Next Steps
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
   <Link href="/guides/core/tasks/configuration" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Configuration →</h3>
-      <p className="text-sm text-foreground-light">Configure task macros, retry policies, timeouts, and task context</p>
+      <h3 className="text-lg font-semibold mb-2">Configuration</h3>
+      <p className="text-sm text-foreground-light">Set retries, time limits and heartbeats</p>
     </div>
   </Link>
 
   <Link href="/guides/core/tasks/idempotency" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Idempotency Patterns →</h3>
-      <p className="text-sm text-foreground-light">Learn how to make tasks safe to retry</p>
+      <h3 className="text-lg font-semibold mb-2">Idempotency Patterns</h3>
+      <p className="text-sm text-foreground-light">Make tasks safe to run more than once</p>
     </div>
   </Link>
 </div>

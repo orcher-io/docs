@@ -56,3 +56,4 @@ content/guides/core/workflows/determinism.mdx
 content/guides/core/journaling/versioning.mdx
 content/guides/use-cases/ai-agents.mdx
 content/guides/core/workflows/getting-started.mdx
+content/guides/core/tasks/getting-started.mdx

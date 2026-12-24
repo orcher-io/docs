@@ -10,6 +10,7 @@ members = [
     "sdk-tasks",
     "sdk-client",
     "core-clients",
+    "core-tasks",
     "core-workflows",
     "sdk-worker",
     "sdk-sessions",
