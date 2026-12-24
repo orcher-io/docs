@@ -1,0 +1,79 @@
+---
+id: 'orchestrator-upgrades'
+title: 'Upgrade, Roll Back and Restore'
+description: 'Move the engine to a new version, go back to the previous one, and restore the database from a backup'
+---
+
+All state is in PostgreSQL. To upgrade, you update its schema and then replace the engines. To recover from a lost database, you restore a backup and start the engines on it.
+
+## Upgrade
+
+1. Read [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md) for every release between your version and the new one.
+2. [Back up the database](#back-up).
+3. Update the schema with the new version's image:
+
+   ```bash
+   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.17 orcher-migrate run
+   ```
+
+   The running engines keep working on the new schema.
+4. Replace the engines one at a time. Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
+
+   ```bash
+   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.17 -n orcher
+   kubectl rollout status deployment/orchestrator -n orcher
+   ```
+
+The image also applies missing migrations each time it starts, so with a single engine you can skip step 3. To make step 3 the only place where the schema changes, set `ORCHER_AUTO_MIGRATE=false`.
+
+The `orchestrator` binary itself never changes the schema. On a database that is missing migrations it exits with `database schema is behind this build`.
+
+Workers are upgraded separately. A new version of your workflow code needs its own care, because runs that are already open may have to replay it. See [Versioning](/guides/core/journaling/versioning).
+
+## Roll back
+
+Put the previous version of the engine back, and leave the schema as it is:
+
+```bash
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.16 -n orcher
+```
+
+Engines 0.7.15 and 0.7.16 were tested on the schema of 0.7.17. If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
+
+## Back up
+
+With a managed database, turn on automatic backups and point-in-time recovery. Otherwise use PostgreSQL's own tools. `pg_dump` works while the engines run:
+
+```bash
+pg_dump -Fc -d "$DATABASE_URL" > orcher.dump
+```
+
+A dump holds the database as it was when the dump started. To lose less than the time since the last dump, use [continuous archiving](https://www.postgresql.org/docs/current/continuous-archiving.html).
+
+## Restore
+
+1. Stop all engines, so that nothing writes to the old database.
+2. Create an empty database and restore the dump into it:
+
+   ```bash
+   createdb -h postgres -U postgres -O orcher orcher_restored
+   pg_restore -h postgres -U postgres -d orcher_restored orcher.dump
+   ```
+
+   Use an administrator, because the dump creates the `pg_stat_statements` extension. The tables keep their owner, so on a new server create the engine's user first.
+
+3. Set `DATABASE_URL` to the restored database, and start the engines with the version you ran when you took the backup, or a newer one.
+
+Open runs then continue from where they were in the backup:
+
+- **Steps that finished after the backup run again**, because the restored history doesn't have them. Their effects outside Orcher have already happened, so those steps must be [idempotent](/guides/patterns/idempotency).
+- **Runs started after the backup are gone.** Start them again from your own records.
+- **Runs that belong to a [release](/guides/core/journaling/versioning)** need a worker of that release, as they did before.
+
+Try a restore before you need one, on a separate database with a separate engine. Point no workers at it that can reach production systems, because the open runs in the copy continue as soon as a worker connects.
+
+## Next steps
+
+- [High Availability](/guides/operations/orchestrator/high-availability): run several engines
+- [Storage](/guides/operations/storage): connections, migrations and tables
+- [Docker in production](/guides/deployment/docker/production): the same upgrade with Docker Compose
