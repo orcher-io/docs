@@ -1,203 +1,75 @@
 ---
 id: 'tasks-best-practices'
 title: 'Best Practices'
-description: 'Production-ready patterns and guidelines for writing reliable, maintainable tasks in Orcher.'
+description: 'Guidelines for tasks that stay correct when they are retried, deployed and run at scale.'
 sidebar_label: 'Best Practices'
 ---
 
-### 1. Keep Tasks Focused
+Read this before you take a task to production. Each point has the reason behind it, so you can tell when it applies to you.
 
-**Good:** Single responsibility
+## One effect per task
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+When an attempt fails, the whole task runs again. If one task charges a card and then sends an email, a failed email charges the card a second time. Make them two tasks: once the charge is recorded, a problem with the email can't repeat it.
 
-<TabPanel id="rust" label="Rust">
+The same goes for a task that works through a long list. If it fails near the end, it starts from the beginning. Run a task for each item, or for each small batch, and [fan out](/guides/patterns/fan-out-fan-in) from the workflow.
 
-```rust
-#[task(name = "validate_email")]
-pub async fn validate_email(
-_ctx: TaskContext,
-email: String,
-) -> Result<bool> {
-Ok(email.contains('@'))
-}
-```
+## Make every task safe to repeat
 
-</TabPanel>
+Any task that is retried can repeat work it had already done. Give each request a key that the other service recognizes. [Idempotency Patterns](/guides/core/tasks/idempotency) shows how.
 
-<TabPanel id="typescript" label="TypeScript">
+## Choose a name you can keep
 
-```typescript
-// Inside a @Tasks() class:
-@Task({ name: 'validateEmail' })
-async validateEmail(
-  _ctx: TaskContext,
-  email: string
-): Promise<boolean> {
-  return email.includes('@');
-}
-```
+The journal records each task by name. If you rename a task while workflows are open, those that already ran it no longer match the code, and they stop until the old name is back. [Versioning](/guides/core/journaling/versioning) covers changes like this.
 
-</TabPanel>
+Name a task for what it does, such as `charge_card`, and not for how. A name like `charge_card_stripe` is wrong on the day you change providers.
 
-<TabPanel id="python" label="Python">
+In Rust, leave out the `name` attribute, so that the task has the name of its function. [Tasks in Rust](/guides/sdk/rust/tasks#standalone-tasks) explains why.
 
-```python
-from orcher import task, TaskContext
+## Change inputs and results with care
 
-@task(name="validate_email")
-async def validate_email(ctx: TaskContext, email: str) -> bool:
-return "@" in email
-```
+A task that is waiting when you deploy still has the old input, and an open workflow reads old results from its journal. So new code must accept both. Add a field as optional, and don't rename or remove one while something still uses it.
 
-</TabPanel>
+## Keep inputs and results small
 
-</Tabs>
+They are stored in the engine's database and may be sent to a worker many times, because replay reads them again. The engine refuses anything over 8 MiB by default. Put large data in an object store and pass its address.
 
-### 2. Use Descriptive Names
+Don't pass passwords or keys. A task can read those from its worker's environment. For personal data, consider [payload encryption](/guides/security/payload-encryption).
 
-<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-<TabPanel id="rust" label="Rust">
+## Set a time limit that fits
 
-```rust
-// ✔ Good: Clear intent
-#[task(name = "charge_credit_card_stripe")]
-#[task(name = "reserve_inventory_item")]
-#[task(name = "send_order_confirmation_email")]
+A task with no limit of its own gets 5 minutes for each attempt. That is too short for a long import, which is cut off and started again. It is long for a call that normally takes a second, because a stuck call holds up the workflow until the limit.
 
-// ❌ Bad: Vague names
-#[task(name = "process")]
-#[task(name = "handle_data")]
-#[task(name = "do_stuff")]
-```
+Choose a limit a little above the slowest run you would accept. [Task Configuration](/guides/core/tasks/configuration#time-limits) lists the limits.
 
-</TabPanel>
-<TabPanel id="typescript" label="TypeScript">
+## Don't retry what can't succeed
 
-```typescript
-// Inside a @Tasks() class:
+A declined card stays declined. Mark such errors as not retryable, so the workflow hears about them at once. Leave the rest to the retries: a task doesn't need a retry loop of its own.
 
-// ✔ Good: Clear intent
-@Task({ name: 'charge_credit_card_stripe' })
-@Task({ name: 'reserve_inventory_item' })
-@Task({ name: 'send_order_confirmation_email' })
+## Don't block the worker
 
-// ❌ Bad: Vague names
-@Task({ name: 'process' })
-@Task({ name: 'handle_data' })
-@Task({ name: 'do_stuff' })
-```
+A worker runs many tasks at once. Heavy computing, or a library that waits without `async`, can hold up all of them:
 
-</TabPanel>
-<TabPanel id="python" label="Python">
-
-```python
-# ✔ Good: Clear intent
-@task(name="charge_credit_card_stripe")
-@task(name="reserve_inventory_item")
-@task(name="send_order_confirmation_email")
-
-# ❌ Bad: Vague names
-@task(name="process")
-@task(name="handle_data")
-@task(name="do_stuff")
-```
-
-</TabPanel>
-</Tabs>
-
-### 3. Configure Appropriate Timeouts
-
-<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-<TabPanel id="rust" label="Rust">
-
-```rust
-// ✔ Good: Match timeout to expected duration
-#[task(name = "quick_validation", timeout_mins = 1)]
-#[task(name = "batch_import", timeout_mins = 30)]
-#[task(name = "ml_training", timeout_mins = 180)]
-
-// ❌ Bad: No timeout for long operations
-#[task(name = "video_encoding")]  // Could run forever
-```
-
-</TabPanel>
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-// Inside a @Tasks() class:
-
-// ✔ Good: Match timeout to expected duration
-@Task({ name: 'quick_validation', timeout: 60000 })
-@Task({ name: 'batch_import', timeout: 1800000 })
-@Task({ name: 'ml_training', timeout: 10800000 })
-
-// ❌ Bad: No timeout for long operations
-@Task({ name: 'video_encoding' })  // Could run forever
-```
-
-</TabPanel>
-<TabPanel id="python" label="Python">
-
-```python
-# ✔ Good: Match timeout to expected duration
-@task(name="quick_validation", timeout=60.0)
-@task(name="batch_import", timeout=1800.0)
-@task(name="ml_training", timeout=10800.0)
-
-# ❌ Bad: No timeout for long operations
-@task(name="video_encoding")  # Could run forever
-```
-
-</TabPanel>
-</Tabs>
-
-### 4. Design for Idempotency
-
-Always use idempotency keys or check-before-execute patterns to ensure tasks can be safely retried.
-
-### 5. Send Heartbeats for Long Operations
-
-Send periodic heartbeats to prevent timeout and provide progress visibility.
-
-### 6. Handle Cancellation Gracefully
-
-Always check for cancellation in long-running tasks and clean up resources properly.
-
-### 7. Use Type-Safe Inputs and Outputs
-
-Define clear types for task inputs and outputs to catch errors at compile time.
+- **Rust:** move it to [the blocking pool](/guides/sdk/rust/tasks#cpu-heavy-work).
+- **TypeScript:** move heavy computing to a worker thread.
+- **Python:** write the task as a [plain function](/guides/sdk/python/tasks), without `async`, and the worker runs it in a thread. That page also covers heavy computing.
+- **Go:** nothing to do, because each task has its own goroutine.
 
 ---
 
-### Next Steps
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/workflows" className="no-underline">
+  <Link href="/guides/core/workflows/best-practices" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">← Workflows</h3>
-      <p className="text-sm text-foreground-light">Learn how workflows orchestrate tasks</p>
+      <h3 className="text-lg font-semibold mb-2">Workflow Best Practices</h3>
+      <p className="text-sm text-foreground-light">The same kind of advice for workflow code</p>
     </div>
   </Link>
 
-  <Link href="/guides/core/journaling" className="no-underline">
+  <Link href="/guides/core/error-handling" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Automatic Journaling →</h3>
-      <p className="text-sm text-foreground-light">Learn how Orcher automatically journals every step</p>
+      <h3 className="text-lg font-semibold mb-2">Dealing with Errors</h3>
+      <p className="text-sm text-foreground-light">What a workflow can do when a task fails for good</p>
     </div>
   </Link>
 </div>
-
----
-
-### Related Guides
-
-- [Error Handling](/guides/core/error-handling) - Handle failures and retries
-- [Testing](/guides/local-development/testing-workflows) - Test workflows and tasks
-- [Best Practices](/guides/core/workflows/best-practices) - Production-ready patterns
