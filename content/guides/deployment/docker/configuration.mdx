@@ -1,97 +1,74 @@
 ---
 id: 'docker-configuration'
-title: 'Orchestrator Configuration'
-description: 'Configure the Orcher orchestrator via environment variables, CLI flags, and TOML configuration files'
+title: 'Configure the Docker Image'
+description: 'Environment variables, config file and commands of the Orcher engine image'
 sidebar_label: 'Configuration'
 ---
 
-The orchestrator is configured entirely via environment variables and CLI flags. Environment variables take precedence over defaults; CLI flags take precedence over environment variables.
+The image needs only `DATABASE_URL`. Set everything else with environment variables or a config file. A variable wins over the file.
 
-## Environment Variables
+## Environment variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | — | PostgreSQL or PgBouncer connection string (required) |
-| `GRPC_BIND_ADDR` | `0.0.0.0:50051` | gRPC server bind address |
-| `HTTP_BIND_ADDR` | `0.0.0.0:8080` | HTTP server bind address (REST API, dashboard, health) |
-| `METRICS_BIND_ADDR` | `127.0.0.1:9464` | Metrics bind address. To scrape from another container, set `0.0.0.0:9464` |
-| `LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error` |
-| `LOG_FORMAT` | `compact` | Output format: `compact`, `json`, `pretty`, `bunyan` |
-| `ORCHER_ORCHESTRATOR_CONFIG` | — | Path to TOML config file (optional) |
+These have another default in the image than in the engine itself, or exist only in the image:
 
-## CLI Flags
+| Variable | Default in the image | Description |
+| --- | --- | --- |
+| `GRPC_BIND_ADDR` | `0.0.0.0:50051` | Where the gRPC API listens |
+| `HTTP_BIND_ADDR` | `0.0.0.0:8080` | Where the dashboard, REST API and health checks listen |
+| `ORCHER_PG_MAX_CONNECTIONS` | `20` | Most connections the engine opens to PostgreSQL |
+| `ORCHER_PG_MIN_CONNECTIONS` | `2` | Connections it keeps open when idle |
+| `ORCHER_AUTO_MIGRATE` | `true` | Apply missing migrations on every start |
+| `ORCHER_DB_WAIT_SECS` | `60` | How long to retry the migrations while PostgreSQL starts |
 
-```bash
-orchestrator [OPTIONS]
+These matter most often besides them:
 
-Options:
-  -c, --config <FILE>             Configuration file path
-      --grpc-addr <ADDR>          gRPC server bind address
-      --http-addr <ADDR>          HTTP server bind address
-      --database-url <URL>        Database URL
-      --coordination-mode <MODE>  Workflow coordination mode
-      --log-level <LEVEL>         Log level [default: info]
-      --log-format <FORMAT>       Log format [default: compact]
-```
+| Variable | Description |
+| --- | --- |
+| `ORCHER_INSECURE` | `true` lets the engine run without authentication. Without it, the image starts only with authentication on, because it listens on every address of the container |
+| `ORCHER_ALLOWED_HOSTS` | Names other containers use to reach the REST API while authentication is off, such as `orcher` |
+| `LOG_LEVEL`, `LOG_FORMAT` | `info` and `compact` by default. Use `json` to collect logs |
+| `ORCHER_UI_ENABLED` | `false` turns the dashboard off |
 
-## TOML Configuration
+The [configuration reference](/guides/deployment/configuration) has the rest.
 
-For complex deployments, use a TOML configuration file:
+## Use a config file
+
+Some settings, such as authentication, exist only in the config file. Write the ones you want to change:
 
 ```toml
-[server]
-grpc_addr = "0.0.0.0:50051"
-http_addr = "0.0.0.0:8080"
-metrics_addr = "0.0.0.0:9464"
-max_concurrent_streams = 1000
-
-[orchestrator]
-max_workers = 100
-max_concurrent_tasks = 1000
-heartbeat_timeout_secs = 90
-
-[storage]
-database_url = "postgresql://orcher:orcher@localhost:6432/orcher"
-
-[polling]
-claim_timeout_secs = 300
-poll_timeout_secs = 60
-reclaim_interval_secs = 10
-enable_notifications = true
-batch_claim_size = 10
-
-[timeout_watcher]
-enabled = true
-poll_interval_secs = 5
-batch_size = 100
-grace_period_secs = 5
-
-[workflow_retry]
-enabled = true
-default_max_attempts = 3
-default_initial_backoff_secs = 1
-default_backoff_multiplier = 2.0
-default_max_backoff_secs = 300
-
-[background_jobs]
-metrics_enabled = true
-metrics_interval_secs = 3600
-retention_enabled = true
-retention_interval_secs = 86400
-
-[background_jobs.retention_days]
-workflow_executions = 90
-execution_logs = 30
-journal_entries = 90
-task_executions = 90
-outbox_queue = 7
+# engine.toml
+[security]
+auth_mode = "api-key"
 ```
 
----
+Mount the file and tell the engine where it is:
 
-## Next Steps
+```yaml
+services:
+  orcher:
+    environment:
+      ORCHER_ORCHESTRATOR_CONFIG: /etc/orcher/engine.toml
+    volumes:
+      - ./engine.toml:/etc/orcher/engine.toml:ro
+```
 
-- [Docker Overview](/guides/deployment/docker) — Quick start and Docker Compose services
-- [Production](/guides/deployment/docker/production) — Production Dockerfile and full production stack
-- [Troubleshooting](/guides/deployment/docker/troubleshooting) — Health checks, volumes, and common issues
-- [Configuration Reference](/guides/deployment/configuration) — Full configuration reference
+The engine runs as user 10001, so that user must be able to read the file. See the [TOML reference](/guides/deployment/configuration/toml-reference) for every setting.
+
+## Run other commands
+
+Flags after the image name go to the engine:
+
+```bash
+docker run --rm ghcr.io/orcher-io/orcher:0.7.16 --help
+```
+
+The image also has the migration tool. In a running Compose setup, this lists the migrations the database has:
+
+```bash
+docker compose exec orcher orcher-migrate status
+```
+
+## Next steps
+
+- [Production](/guides/deployment/docker/production): authentication, migrations and upgrades
+- [Database connections](/guides/operations/storage): what the engine stores and how it connects

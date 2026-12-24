@@ -169,11 +169,10 @@ The engine needs no other service. Postgres is the only thing it depends on.
 
 A local engine has authentication off. To see how your code behaves against an engine that requires an API key, start one with a config file that turns it on.
 
-The file has to be complete: the engine rejects a file that holds only a `[security]` section. Start from the example in the engine repository and add the section to it:
+The file holds only the settings you change:
 
 ```bash
-curl -fsSL -o engine.toml https://raw.githubusercontent.com/orcher-io/orcher/v0.7.16/services/orchestrator/config.example.toml
-printf '\n[security]\nauth_mode = "api-key"\n' >> engine.toml
+printf '[security]\nauth_mode = "api-key"\n' > engine.toml
 ```
 
 Stop the engine you have running, then start one with the file:

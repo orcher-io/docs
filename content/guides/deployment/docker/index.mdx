@@ -1,132 +1,82 @@
 ---
 id: 'docker'
-title: 'Docker Deployment'
-description: 'Run Orcher with Docker Compose for development and production, including PostgreSQL and PgBouncer'
-sidebar_label: 'Docker'
+title: 'Docker'
+description: 'Run the Orcher engine image with PostgreSQL using Docker Compose'
+sidebar_label: 'Overview'
 ---
 
-Orcher provides a Docker Compose setup for running the backing services — PostgreSQL and PgBouncer. The orchestrator runs on the host (or in its own container, image `ghcr.io/orcher-io/orcher`) and serves both the gRPC API and the REST API, so it is the only Orcher process to run.
+The engine is published as the image `ghcr.io/orcher-io/orcher`, for `linux/amd64` and `linux/arm64`. It holds the engine, its dashboard and the migration tool. PostgreSQL 14 or newer is the only other service you need.
 
-- **Backing services** — PostgreSQL 15 and the PgBouncer connection pooler
-- **Production Dockerfile** — Multi-stage build with non-root user, health checks, and minimal runtime image
-- **Environment-driven** — All configuration via environment variables, no config files required
+This page starts an engine for development. To let other machines reach it, follow [Production](/guides/deployment/docker/production).
 
----
+## Start the engine
 
-## Quick Start
+Save this as `docker-compose.yml`:
 
-Start the backing services:
+```yaml
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orcher
+      POSTGRES_PASSWORD: orcher
+      POSTGRES_DB: orcher
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orcher -d orcher"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  orcher:
+    image: ghcr.io/orcher-io/orcher:0.7.16
+    environment:
+      DATABASE_URL: postgresql://orcher:orcher@postgres:5432/orcher
+      # Authentication is off, so publish the ports on this machine only.
+      ORCHER_INSECURE: "true"
+    ports:
+      - "127.0.0.1:50051:50051"
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+```
+
+Then start it:
 
 ```bash
-cd docker
-docker compose up -d
+docker compose up -d --wait
 ```
 
-This starts PostgreSQL (port 5432) and PgBouncer (port 6432).
+The command returns when the engine is ready. On every start, the engine image first applies the migrations its database is missing.
 
-Then run the orchestrator from source, pointing it at PgBouncer:
+Open [http://localhost:8080](http://localhost:8080) for the dashboard, or connect a worker to `http://localhost:50051`. The [quickstart](/guides/getting-started/quickstart) has example workers to run.
+
+## Ports
+
+| Port | Serves |
+| --- | --- |
+| 50051 | gRPC, for workers, SDK clients and the CLI |
+| 8080 | The dashboard, the [REST API](/guides/api) and [health checks](/guides/api/health) |
+| 9464 | [Metrics](/guides/observability/metrics), only inside the container by default |
+
+## Stop it
 
 ```bash
-DATABASE_URL="postgresql://orcher:orcher@localhost:6432/orcher" \
-cargo run -p orcher-orchestrator --release
+docker compose down      # keep the data
+docker compose down -v   # delete the data too
 ```
 
-The orchestrator listens on:
+## Image tags
 
-| Port | Protocol | Purpose |
-|------|----------|---------|
-| 50051 | gRPC | SDKs, workers and the CLI (workflow/task polling, completions) |
-| 8080 | HTTP | REST API (`/api/v1`), health checks (`/health`, `/health/ready`, `/health/live`) |
-| 9464 | HTTP | Metrics (`/metrics`), on this machine only by default |
+Each release is published under its full version (`0.7.16`), its minor version (`0.7`) and `latest`. Use the full version, so that you decide when to upgrade.
 
----
+## Next steps
 
-## Docker Compose Services
-
-### PostgreSQL
-
-Primary data store for all workflow state, journal entries, task executions, and execution logs.
-
-```yaml
-postgres:
-  image: postgres:15-alpine
-  environment:
-    POSTGRES_USER: orcher
-    POSTGRES_PASSWORD: orcher
-    POSTGRES_DB: orcher
-  ports:
-    - "5432:5432"
-  volumes:
-    - postgres_data:/var/lib/postgresql/data
-```
-
-The compose file tunes PostgreSQL for workflow workloads:
-
-| Parameter | Value | Purpose |
-|-----------|-------|---------|
-| `max_connections` | 200 | Support PgBouncer pool + direct connections |
-| `shared_buffers` | 256MB | Shared memory for caching |
-| `effective_cache_size` | 768MB | Query planner hint for OS cache |
-| `work_mem` | 4MB | Per-operation sort/hash memory |
-| `wal_buffers` | 16MB | Write-ahead log buffer |
-| `max_worker_processes` | 4 | Parallel query workers |
-| `random_page_cost` | 1.1 | Tuned for SSD storage |
-| `effective_io_concurrency` | 200 | Concurrent I/O for SSD |
-
-### PgBouncer
-
-Connection pooler that multiplexes client connections to a smaller pool of PostgreSQL connections. Required for production workloads — PostgreSQL connections are expensive (~10MB each), and concurrent workflows can exhaust the connection limit quickly.
-
-```yaml
-pgbouncer:
-  image: edoburu/pgbouncer:latest
-  environment:
-    DATABASE_URL: postgres://orcher:orcher@postgres:5432/orcher
-    POOL_MODE: transaction
-    MAX_CLIENT_CONN: 1000
-    DEFAULT_POOL_SIZE: 50
-    MIN_POOL_SIZE: 10
-    RESERVE_POOL_SIZE: 10
-    AUTH_TYPE: scram-sha-256
-  ports:
-    - "6432:5432"
-```
-
-**Pool modes:**
-
-- **`transaction`** (recommended) — Connection returned to pool after each transaction. Best for high concurrency. Supports 1000s of clients with 50–100 actual database connections.
-- **`session`** — Connection held for entire client session. Equivalent to direct PostgreSQL but with connection queuing.
-- **`statement`** — Most aggressive pooling but breaks multi-statement transactions.
-
-Always connect via PgBouncer (port 6432) instead of direct PostgreSQL (port 5432) when running multiple workers or high-concurrency workloads.
-
-### Metrics
-
-The engine serves Prometheus metrics on port 9464, inside its container only. To let a Prometheus container on the same network scrape it as `orcher:9464`, add these to the engine's environment:
-
-```yaml
-environment:
-  METRICS_BIND_ADDR: 0.0.0.0:9464
-  ORCHER_ALLOWED_HOSTS: orcher
-```
-
-Don't publish the port, because metrics ask for no credential. [Prometheus setup](/guides/observability/metrics/prometheus) has the scrape configuration.
-
----
-
-## Connection Strings
-
-| Service | Connection String | When to Use |
-|---------|------------------|-------------|
-| PgBouncer | `postgresql://orcher:orcher@localhost:6432/orcher` | Production and high-concurrency (recommended) |
-| PostgreSQL (direct) | `postgresql://orcher:orcher@localhost:5432/orcher` | Debugging or migrations |
-
----
-
-## Next Steps
-
-- [Configuration](/guides/deployment/docker/configuration) — Environment variables, CLI flags, and TOML configuration
-- [Production](/guides/deployment/docker/production) — Production Dockerfile and full production stack
-- [Troubleshooting](/guides/deployment/docker/troubleshooting) — Health checks, volumes, and common issues
-- [Kubernetes](/guides/deployment/kubernetes) — Deploy to Kubernetes with Helm charts
-- [Metrics](/guides/observability/metrics) — Prometheus metrics reference
+- [Configuration](/guides/deployment/docker/configuration): the image's settings and how to add a config file
+- [Production](/guides/deployment/docker/production): authentication, migrations and upgrades
+- [Troubleshooting](/guides/deployment/docker/troubleshooting): what to check when the engine doesn't start

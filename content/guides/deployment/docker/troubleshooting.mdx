@@ -1,76 +1,54 @@
 ---
 id: 'docker-troubleshooting'
-title: 'Troubleshooting'
-description: 'Health checks, volume management, and troubleshooting common Docker deployment issues with PgBouncer and database connections'
+title: 'Troubleshooting Docker'
+description: 'What to check when the Orcher engine image does not start or cannot be reached'
 sidebar_label: 'Troubleshooting'
 ---
 
-## Health Checks
-
-All services include health checks:
-
-| Service | Check | Interval |
-|---------|-------|----------|
-| PostgreSQL | `pg_isready -U orcher -d orcher` | 5s |
-| PgBouncer | `pg_isready -h localhost -p 5432 -U orcher` | 5s |
-| Orchestrator | `curl -f http://localhost:8080/health/live` | 30s |
-
----
-
-## Volumes
-
-Docker Compose creates named volumes for data persistence:
-
-| Volume | Mount Point | Purpose |
-|--------|-------------|---------|
-| `orcher-postgres-data` | `/var/lib/postgresql/data` | Workflow state, journal, task executions |
-| `orcher-prometheus-data` | `/prometheus` | Metrics history (30-day retention) |
-| `orcher-grafana-data` | `/var/lib/grafana` | Dashboard state |
-
-To reset all data:
+Start with the state of the containers and the engine's log:
 
 ```bash
-cd docker
-docker compose down -v
-```
-
----
-
-## Troubleshooting
-
-### PgBouncer Connection Refused
-
-PgBouncer waits for PostgreSQL to be healthy before starting. If connections fail:
-
-```bash
-# Check service health
 docker compose ps
-
-# Check PgBouncer logs
-docker compose logs pgbouncer
-
-# Test direct PostgreSQL connection
-psql postgresql://orcher:orcher@localhost:5432/orcher -c "SELECT 1"
-
-# Test PgBouncer connection
-psql postgresql://orcher:orcher@localhost:6432/orcher -c "SELECT 1"
+docker compose logs orcher
 ```
 
-### Orchestrator Can't Connect to Database
+The image has a health check on `/health/ready`. The container is `healthy` once the migrations are applied and the engine takes requests.
 
-When running the orchestrator on the host, use `localhost` ports. When running in a container on `orcher-network`, use container names:
+## The engine doesn't start
 
-| Context | PostgreSQL | PgBouncer |
-|---------|-----------|-----------|
-| Host | `localhost:5432` | `localhost:6432` |
-| Container (orcher-network) | `orcher-postgres:5432` | `orcher-pgbouncer:5432` |
+| The log says | What to do |
+| --- | --- |
+| `DATABASE_URL is not set` | Set `DATABASE_URL` on the engine's container |
+| `The API would listen on 0.0.0.0:50051 (gRPC) and 0.0.0.0:8080 (HTTP) without authentication` | Turn [authentication](/guides/deployment/docker/production) on. For development on your own machine, set `ORCHER_INSECURE: "true"` and publish the ports on `127.0.0.1` |
+| `migrations not applied yet, retrying in 2s` | Read the rest of the line, and see the next section. The engine retries for 60 seconds and then exits |
+| `database schema is behind this build` | You set `ORCHER_AUTO_MIGRATE` to `false`. [Apply the migrations](/guides/deployment/docker/production#upgrade) first |
 
----
+## The migrations aren't applied
 
-## Next Steps
+| The line ends with | What to do |
+| --- | --- |
+| `Connection refused` | Inside a container, `localhost` is the container itself. Use the database service's name, such as `postgres:5432` |
+| `password authentication failed` | Check the user and password in `DATABASE_URL`. The `postgres` image sets the password only when it creates its volume, so changing `POSTGRES_PASSWORD` later has no effect |
+| `Database does not exist` | Create the database. The engine creates its tables, but not the database |
+| `permission denied to create extension "pg_stat_statements"` | Ask a database administrator to run `CREATE EXTENSION pg_stat_statements;` once in the engine's database |
 
-- [Docker Overview](/guides/deployment/docker) — Quick start and Docker Compose services
-- [Configuration](/guides/deployment/docker/configuration) — Environment variables, CLI flags, and TOML configuration
-- [Production](/guides/deployment/docker/production) — Production Dockerfile and full production stack
-- [Storage](/guides/operations/storage) — PostgreSQL schema and migration details
-- [Metrics](/guides/observability/metrics) — Prometheus metrics reference
+## A client can't connect
+
+- **From your machine:** use `localhost:50051` for workers and the CLI, and `localhost:8080` for the REST API and the dashboard.
+- **From another container:** put it on the same network and use the service's name, such as `http://orcher:50051`.
+- **403, "The Host of this request is not one this engine answers to":** while authentication is off, the REST API answers only to `localhost`, IP addresses and the names you list. Set `ORCHER_ALLOWED_HOSTS: orcher`.
+- **401:** authentication is on. [Send an API key](/guides/api/authentication#send-the-key).
+
+## Start again with an empty database
+
+This deletes every workflow and its history:
+
+```bash
+docker compose down -v
+docker compose up -d --wait
+```
+
+## Next steps
+
+- [Configuration](/guides/deployment/docker/configuration): the image's settings
+- [Debugging](/guides/observability/debugging): when the engine runs but a workflow doesn't
