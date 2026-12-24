@@ -82,26 +82,26 @@ WHERE failed_at > NOW() - INTERVAL '1 hour';
 
 ## Prometheus Metrics
 
-Export these metrics from your application for Grafana dashboards:
+The engine reports these at [`/metrics` on port 9464](/guides/observability/metrics). They cover most dashboards:
 
 ```text
-# Workflow throughput
-orcher_workflows_started_total{workflow_name, namespace}
-orcher_workflows_completed_total{workflow_name, namespace, status}
+# Workflows
+orcher_workflows_executing{namespace, workflow_type}
+orcher_workflows_completed_total{namespace, workflow_type}
+orcher_workflows_failed_total{namespace, workflow_type}
 
-# Workflow duration
-orcher_workflow_duration_seconds{workflow_name, namespace, quantile}
+# Tasks
+orcher_tasks_completed_total{namespace, task_type}
+orcher_tasks_failed_total{namespace, task_type}
+orcher_task_duration_seconds{namespace, task_type}
 
-# Queue depth
-orcher_queue_depth{status, namespace}
+# Work waiting for a worker
+orcher_workflows_oldest_ready_seconds{namespace}
+orcher_tasks_oldest_ready_seconds{namespace}
 
-# Worker utilization
-orcher_worker_active_workflows{worker_id}
-orcher_worker_capacity{worker_id}
-
-# Database health
-orcher_db_connections_active
-orcher_db_query_duration_seconds{query_type}
+# Database
+orcher_db_pool_utilization_ratio
+orcher_db_health_status
 ```
 
 ## Debugging Production Issues
@@ -351,7 +351,7 @@ Congratulations on completing the Platform Engineers learning path! Here's what 
 - **Database selection and sizing** — managed vs. self-managed PostgreSQL, capacity planning formulas, and realistic cost estimates
 - **Scaling model** — the two independent dimensions (throughput vs. concurrency), worker pool tuning, and when to scale what
 - **Database performance tuning** — PostgreSQL configuration for write-heavy workloads, autovacuum strategy, connection pooling with PgBouncer
-- **Monitoring and alerting** — the five essential metrics (queue depth, success rate, P95 duration, connections, DLQ growth) and when to alert
+- **Monitoring and alerting** — the essential metrics (waiting work, success rate, P95 duration, connections) and when to alert
 - **Debugging production issues** — SQL queries for stuck workflows, high failure rates, and latency investigations
 - **Backup and disaster recovery** — RTO targets, WAL archiving, and tested restore procedures
 - **Upgrade strategies** — zero-downtime rolling updates with rollback capability

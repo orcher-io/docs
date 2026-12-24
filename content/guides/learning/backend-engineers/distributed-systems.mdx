@@ -487,13 +487,13 @@ async def order_saga(ctx: WorkflowContext, order: dict) -> str:
 
     # Try each step, track what succeeded
     try:
-        reservation = await ctx.execute_task(reserve_inventory, order["items"])
+        reservation = await ctx.execute_task(reserve_inventory, items=order["items"])
         completed_steps.append(("release_inventory", reservation["id"]))
     except Exception:
         raise
 
     try:
-        payment = await ctx.execute_task(charge_payment, order["amount"])
+        payment = await ctx.execute_task(charge_payment, amount=order["amount"])
         completed_steps.append(("refund_payment", payment["id"]))
 
         # Success! No compensation needed
@@ -833,7 +833,7 @@ async fn update_with_version(key: String, new_value: String, expected_version: u
 
     if current.version != expected_version {
         // Conflict! Handle it
-        return Err(anyhow::anyhow!("Version conflict"));
+        return Err(anyhow::anyhow!("Version conflict").into());
     }
 
     db.set(key, VersionedData {
@@ -1004,7 +1004,7 @@ pub async fn expense_approval_workflow(
         }
         false => {
             ctx.execute_task(notify_employee, (report.employee_id, "rejected", approval_result.reason)).await?;
-            Err(anyhow::anyhow!("Report rejected: {}", approval_result.reason))
+            Err(anyhow::anyhow!("Report rejected: {}", approval_result.reason).into())
         }
     }
 }
@@ -1326,17 +1326,17 @@ class OnboardCustomer {
     const accountId = await ctx.executeTask(onboardTasks.createAccount, customer);
 
     // Step 2: Start child workflows (each returns a handle immediately)
-    const billingHandle = await ctx.startChildWorkflow(SetupBilling, {
+    const billingHandle = await ctx.startChildWorkflow('setup_billing', {
       accountId,
       plan: customer.plan,
       paymentMethod: customer.paymentMethod,
     });
-    const provisioningHandle = await ctx.startChildWorkflow(ProvisionResources, {
+    const provisioningHandle = await ctx.startChildWorkflow('provision_resources', {
       accountId,
       region: customer.region,
       tier: customer.tier,
     });
-    const notificationHandle = await ctx.startChildWorkflow(WelcomeSequence, {
+    const notificationHandle = await ctx.startChildWorkflow('welcome_sequence', {
       accountId,
       email: customer.email,
     });
@@ -1618,13 +1618,13 @@ pub async fn resilient_payment_workflow(
 ) -> Result<Receipt> {
     // Validate input (permanent failure if invalid)
     if payment.amount <= 0 {
-        return Err(WorkflowError::Permanent("Invalid amount".to_string()).into());
+        return Err(anyhow::Error::new(WorkflowError::Permanent("Invalid amount".to_string())).into());
     }
 
     // Check fraud (business rule)
     let fraud_score = ctx.execute_task(check_fraud, payment.user_id.clone()).await?;
     if fraud_score > 0.9 {
-        return Err(WorkflowError::BusinessRule("High fraud risk".to_string()).into());
+        return Err(anyhow::Error::new(WorkflowError::BusinessRule("High fraud risk".to_string())).into());
     }
 
     // Charge payment (may be transient failure)
@@ -1632,10 +1632,10 @@ pub async fn resilient_payment_workflow(
         Ok(charge) => charge,
         Err(e) if is_transient_error(&e) => {
             warn!("Transient payment error: {}", e);
-            return Err(WorkflowError::Transient(e.to_string()).into());
+            return Err(anyhow::Error::new(WorkflowError::Transient(e.to_string())).into());
         }
         Err(e) => {
-            return Err(WorkflowError::Permanent(format!("Payment failed: {}", e)).into());
+            return Err(anyhow::Error::new(WorkflowError::Permanent(format!("Payment failed: {}", e))).into());
         }
     };
 
@@ -1786,7 +1786,7 @@ impl CircuitBreaker {
                 if opened_at.elapsed() > self.timeout {
                     *state = CircuitState::HalfOpen { successes: 0 };
                 } else {
-                    return Err(anyhow::anyhow!("Circuit breaker is OPEN"));
+                    return Err(anyhow::anyhow!("Circuit breaker is OPEN").into());
                 }
             }
             _ => {}
