@@ -5,14 +5,15 @@ description: 'Complete TOML configuration file reference for the Orcher orchestr
 sidebar_label: 'TOML Reference'
 ---
 
-Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.15; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.15/services/orchestrator/config.example.toml) has the same settings with longer notes.
+Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.16; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.16/services/orchestrator/config.example.toml) has the same settings with longer notes.
 
 ## `[server]`
 
 ```toml
 [server]
 grpc_addr = "127.0.0.1:50051"     # gRPC bind address
-http_addr = "127.0.0.1:8080"      # HTTP bind address (REST API, health, metrics, dashboard)
+http_addr = "127.0.0.1:8080"      # HTTP bind address (REST API, health, dashboard)
+metrics_addr = "127.0.0.1:9464"   # Prometheus metrics; the same address as http_addr serves them beside the API
 max_concurrent_streams = 1000      # Maximum concurrent gRPC streams
 ```
 
@@ -95,12 +96,12 @@ journal_holder_hold_ms = 100
 # renewals are refused (seconds). The cap on a workflow handler that never returns.
 max_activation_secs = 86400
 
-# Cleanup interval for expired waiters (seconds)
-routing_cleanup_interval_secs = 30
 ```
 
 **Validation rules:**
 - `claim_timeout_secs` must be greater than `reclaim_interval_secs`
+
+`routing_cleanup_interval_secs` is ignored since engine 0.7.16, because a waiting poll now leaves its queue when its wait ends.
 
 `affinity_enabled`, `affinity_lease_secs` and `affinity_max_lease_secs` are ignored since engine 0.7.11: holding a resumed run for the worker that keeps its journal (`journal_holder_hold_ms`) replaced worker affinity. A file that sets them still loads, with a warning; remove them, as a later release will stop accepting them.
 

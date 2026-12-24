@@ -1,14 +1,13 @@
 ---
 id: 'docker'
 title: 'Docker Deployment'
-description: 'Run Orcher with Docker Compose for development and production, including PostgreSQL, PgBouncer, and observability stack'
+description: 'Run Orcher with Docker Compose for development and production, including PostgreSQL and PgBouncer'
 sidebar_label: 'Docker'
 ---
 
 Orcher provides a Docker Compose setup for running the backing services — PostgreSQL and PgBouncer. The orchestrator runs on the host (or in its own container, image `ghcr.io/orcher-io/orcher`) and serves both the gRPC API and the REST API, so it is the only Orcher process to run.
 
 - **Backing services** — PostgreSQL 15 and the PgBouncer connection pooler
-- **Observability stack** — Optional Prometheus and Grafana via `--profile observability`
 - **Production Dockerfile** — Multi-stage build with non-root user, health checks, and minimal runtime image
 - **Environment-driven** — All configuration via environment variables, no config files required
 
@@ -37,7 +36,8 @@ The orchestrator listens on:
 | Port | Protocol | Purpose |
 |------|----------|---------|
 | 50051 | gRPC | SDKs, workers and the CLI (workflow/task polling, completions) |
-| 8080 | HTTP | REST API (`/api/v1`), health checks (`/health`, `/health/ready`, `/health/live`) and metrics (`/metrics`) |
+| 8080 | HTTP | REST API (`/api/v1`), health checks (`/health`, `/health/ready`, `/health/live`) |
+| 9464 | HTTP | Metrics (`/metrics`), on this machine only by default |
 
 ---
 
@@ -100,23 +100,17 @@ pgbouncer:
 
 Always connect via PgBouncer (port 6432) instead of direct PostgreSQL (port 5432) when running multiple workers or high-concurrency workloads.
 
-### Observability Stack
+### Metrics
 
-Prometheus and Grafana are available as an optional profile:
+The engine serves Prometheus metrics on port 9464, inside its container only. To let a Prometheus container on the same network scrape it as `orcher:9464`, add these to the engine's environment:
 
-```bash
-cd docker
-docker compose --profile observability up -d
+```yaml
+environment:
+  METRICS_BIND_ADDR: 0.0.0.0:9464
+  ORCHER_ALLOWED_HOSTS: orcher
 ```
 
-This adds:
-
-| Service | Port | Purpose |
-|---------|------|---------|
-| Prometheus | 9090 | Metrics collection, scrapes orchestrator on port 8080 |
-| Grafana | 3001 | Dashboards and visualization (admin/admin) |
-
-Prometheus is pre-configured to scrape the orchestrator at `host.docker.internal:8080/metrics` with a 15-second interval. The Grafana instance includes provisioned datasources pointing to Prometheus and pre-built dashboards for task router monitoring.
+Don't publish the port, because metrics ask for no credential. [Prometheus setup](/guides/observability/metrics/prometheus) has the scrape configuration.
 
 ---
 

@@ -1,5 +1,5 @@
-# REST endpoints of engine v0.7.15, relative to /api/v1.
-# Written by: node scripts/check-endpoints.mjs --update v0.7.15
+# REST endpoints of engine v0.7.16, relative to /api/v1.
+# Written by: node scripts/check-endpoints.mjs --update v0.7.16
 GET /api-keys
 POST /api-keys
 DELETE /api-keys/:id
@@ -50,9 +50,12 @@ GET /system/version
 GET /task-queues/:task_queue
 GET /task-queues/:task_queue/current-release
 PUT /task-queues/:task_queue/current-release
+GET /task-queues/:task_queue/move-policy
+PUT /task-queues/:task_queue/move-policy
 GET /task-queues/:task_queue/releases
 GET /task-queues/:task_queue/releases/:version_id/check
 POST /task-queues/:task_queue/releases/:version_id/checks
+POST /task-queues/:task_queue/releases/:version_id/move
 GET /version
 GET /version/:version
 GET /version/compatibility/:client/:server

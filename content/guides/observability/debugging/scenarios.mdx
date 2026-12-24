@@ -90,7 +90,7 @@ orcher logs workflow/my-workflow --journal
 ```
 
 **Common causes:**
-- Task exceeded max retries — check the dead letter queue via `orcher_dlq_current_depth` metric
+- Task used up its retries: the journal shows each attempt and its error
 - Unhandled error in workflow code — check the error message in execution details
 - Timeout — workflow or task exceeded its configured timeout
 

@@ -1278,7 +1278,7 @@ Orcher uses a **client-server architecture**: an Orchestrator server handles wor
   <div className="border bg-surface-100 px-4 py-3 text-center">
     <div className="text-[11px] font-medium font-mono text-foreground">Orchestrator Server</div>
     <div className="text-[10px] text-foreground-muted mt-0.5">workflow engine · journaling · retries · queue dispatch</div>
-    <div className="text-[9px] text-foreground-muted mt-1">gRPC :50051 · HTTP :8001</div>
+    <div className="text-[9px] text-foreground-muted mt-1">gRPC :50051 · HTTP :8080</div>
   </div>
   <div className="flex justify-center">
     <div className="flex items-center gap-1.5">
@@ -1296,7 +1296,7 @@ Orcher uses a **client-server architecture**: an Orchestrator server handles wor
 **Layer 1 — Orchestrator Server**
 
 - **gRPC API** (port 50051): Accepts workflow start requests, polls from workers, and delivers task assignments
-- **HTTP API** (port 8001): Provides management endpoints, health checks, and observability
+- **HTTP API** (port 8080): Provides management endpoints, health checks, and observability
 - **Workflow Engine**: Manages workflow state, journaling, deterministic replay, retry policies, and queue dispatch
 
 The Orchestrator server is a standalone process that you deploy alongside your application infrastructure.

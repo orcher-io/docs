@@ -13,7 +13,7 @@
  *
  * Usage:
  *   node scripts/check-endpoints.mjs
- *   node scripts/check-endpoints.mjs --update v0.7.15   # list another engine's
+ *   node scripts/check-endpoints.mjs --update v0.7.16   # list another engine's
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -121,7 +121,7 @@ function clean(path) {
  * @param {string | undefined} tag
  */
 async function update(tag) {
-  if (!tag) throw new Error('--update needs an engine tag, such as v0.7.15')
+  if (!tag) throw new Error('--update needs an engine tag, such as v0.7.16')
   const url = `https://raw.githubusercontent.com/orcher-io/orcher/${tag}/${ROUTES}`
   const response = await fetch(url)
   if (!response.ok) throw new Error(`${url}: ${response.status}`)

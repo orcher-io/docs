@@ -115,8 +115,8 @@ The schema is managed by `orcher-migrate`, which ships in the engine image next 
 The image's entrypoint runs `orcher-migrate run` against `DATABASE_URL` before it starts the engine, retrying while the database comes up. The database itself must exist. To manage the schema yourself, for example as a separate step before a rolling deploy, set `ORCHER_AUTO_MIGRATE=false` and run the migrations from the same image:
 
 ```bash
-docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.15 orcher-migrate run
-docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.15 orcher-migrate status
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.16 orcher-migrate run
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.16 orcher-migrate status
 ```
 
 Releases that add migrations say so in [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md).

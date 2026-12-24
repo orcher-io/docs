@@ -144,7 +144,49 @@ curl http://localhost:8080/api/v1/task-queues/orders/releases/build-42/check
 
 When `complete` is `true`, `safe` tells you if every replay matched. `divergences` lists the runs that didn't.
 
-### Move a run to another release
+### Choose whether open runs move
+
+The move policy decides if open runs of older releases [move to the current one](/guides/core/journaling/versioning#moving-open-runs). It is `checked` (the default), `pinned` or `manual`.
+
+```bash
+curl http://localhost:8080/api/v1/task-queues/orders/move-policy
+curl -X PUT http://localhost:8080/api/v1/task-queues/orders/move-policy \
+  -H "Content-Type: application/json" \
+  -d '{"policy": "pinned", "workflowType": "order"}'
+```
+
+```json
+{
+  "taskQueue": "orders",
+  "namespace": "default",
+  "policy": "checked",
+  "workflowTypes": {
+    "order": "pinned"
+  }
+}
+```
+
+Leave out `workflowType` to set the queue's own policy. Send `null` as `policy` to clear it.
+
+### Move the runs a check found safe
+
+```bash
+curl -X POST http://localhost:8080/api/v1/task-queues/orders/releases/build-42/move
+```
+
+```json
+{
+  "taskQueue": "orders",
+  "namespace": "default",
+  "versionId": "build-42",
+  "moved": 1,
+  "changedSinceCheck": 0
+}
+```
+
+The release needs a finished check. `changedSinceCheck` counts runs that went on since then and so weren't moved.
+
+### Move one run by hand
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/rebind \
@@ -152,7 +194,7 @@ curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/rebind \
   -d '{"versionId": "build-42"}'
 ```
 
-Use this for a run whose release no longer has workers. The run must still be open.
+Use this for a run whose release no longer has workers. The run must still be open, and nothing checks that the new code replays it.
 
 ## Next steps
 

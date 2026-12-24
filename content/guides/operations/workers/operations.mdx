@@ -48,8 +48,8 @@ orcher queue stats orders
 
 | Metric | What It Tells You |
 |--------|------------------|
-| `orcher_queue_depth` | Pending work per queue — growing means workers can't keep up |
-| `orcher_tasks_running` | Currently executing tasks across all workers |
+| `orcher_tasks_oldest_ready_seconds` | How long the oldest ready task has waited. If it grows, workers can't keep up |
+| `orcher_schedule_to_start_seconds` | Time until a worker picks up a task, by queue |
 | `orcher_task_duration_seconds` | How long tasks take — watch for regressions |
 | `orcher_poll_success_total` | Polls that returned work — low ratio means workers are idle |
 | `orcher_poll_timeout_total` | Polls that timed out — high count is normal when idle |

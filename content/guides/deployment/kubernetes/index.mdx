@@ -39,7 +39,7 @@ kubectl create secret generic orcher-secrets \
 
 ```bash
 cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.15
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.16
 kubectl apply -k .
 ```
 
