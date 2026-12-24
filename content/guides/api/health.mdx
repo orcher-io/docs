@@ -1,89 +1,106 @@
 ---
-id: api-health
-title: Health & System
-sidebar_label: Health & System
+id: 'api-health'
+title: 'Health and System Endpoints'
+description: 'Health probes, version and status of the engine'
+sidebar_label: 'Health & System'
 ---
 
-## Health & System
+None of these endpoints need a credential.
 
-### Health Checks
+## Probes
 
-#### Liveness Probe
-
-No authentication required. Returns `200 OK` if the service is alive.
+Use these for load balancers and Kubernetes. They are on the HTTP port, outside `/api/v1`.
 
 ```bash
-GET /health/live
+curl http://localhost:8080/health/live
+curl http://localhost:8080/health/ready
 ```
 
-**Response:**
+They answer 200 with the plain text `live` and `ready`. `/api/v1/health/live` and `/api/v1/health/ready` answer in JSON:
 
 ```json
 {
   "status": "healthy",
-  "timestamp": "2024-01-07T12:00:00Z",
-  "version": "0.1.0"
+  "timestamp": "2026-12-23T22:09:51.223331949Z",
+  "version": "0.7.16"
 }
 ```
 
-#### Readiness Probe
-
-No authentication required. Returns `200 OK` if the service is ready to accept traffic
-(checks orchestrator gRPC connectivity).
-
-```bash
-GET /health/ready
-```
-
-**Response:**
+For more detail, call `/health`:
 
 ```json
 {
   "status": "healthy",
-  "timestamp": "2024-01-07T12:00:00Z",
-  "version": "0.1.0"
+  "ready": true,
+  "live": true,
+  "orchestration": {
+    "healthy": true,
+    "operational": true,
+    "coordinator_healthy": true,
+    "outbox_state": "Running",
+    "timer_state": "Running"
+  }
 }
 ```
 
-### System Information
-
-Public endpoint, no authentication required.
+## Version and status
 
 ```bash
-GET /system/info
+curl http://localhost:8080/api/v1/system/info
 ```
-
-**Response:**
 
 ```json
 {
-  "version": "0.1.0",
-  "uptime_seconds": 86400,
-  "environment": "production"
+  "name": "orcher-api",
+  "version": "0.7.16",
+  "uptime_seconds": 49
 }
 ```
 
-### System Status
-
-```bash
-GET /system/status
-```
-
-**Response:**
+`/api/v1/system/version` answers with only the version, as a JSON string. `/api/v1/system/status` lists the engine's parts:
 
 ```json
 {
   "status": "healthy",
-  "active_executions": 150,
-  "queued_tasks": 25
+  "components": [
+    {
+      "name": "api",
+      "status": "healthy"
+    },
+    {
+      "name": "database",
+      "status": "healthy"
+    },
+    {
+      "name": "orchestrator",
+      "status": "connected"
+    }
+  ]
 }
 ```
 
----
+`/api/v1/system/config` shows the default namespace and how the API reaches the engine.
 
-## Next Steps
+## API version
 
-- [API Overview](/guides/api) -- Authentication and getting started
-- [Workflow Endpoints](/guides/api/workflows) -- Execute, monitor, and manage workflow executions
-- [Errors & Limits](/guides/api/errors-and-limits) -- Error handling and rate limiting
-- [Best Practices & Examples](/guides/api/best-practices) -- Usage patterns and code examples
+```bash
+curl http://localhost:8080/api/v1/version/v1
+```
+
+```json
+{
+  "deprecated": false,
+  "deprecationInfo": null,
+  "documentation": "https://docs.orcher.io/api/v1",
+  "status": "stable",
+  "sunset": false,
+  "version": "v1"
+}
+```
+
+`v1` is the only version of the API.
+
+## Next steps
+
+- [Kubernetes deployment](/guides/deployment/kubernetes): where the probes go
+- [Metrics](/guides/observability/metrics): what to alert on
