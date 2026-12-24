@@ -4,7 +4,12 @@
 use orcher_sdk::prelude::*;
 
 #[task(
-    retry_policy(max_attempts = 5, initial_interval = 2, max_interval = 60, backoff_coefficient = 2.0),
+    retry_policy(
+        max_attempts = 5,
+        initial_interval = 2,
+        max_interval = 60,
+        backoff_coefficient = 2.0
+    ),
     timeout = 600
 )]
 pub async fn build_report(ctx: TaskContext, month: String) -> Result<String> {
