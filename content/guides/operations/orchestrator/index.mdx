@@ -4,7 +4,7 @@ title: Orchestrator Server
 description: Overview of the Orcher orchestrator server architecture, components, and task lifecycle
 ---
 
-The Orchestrator Server is the central coordination component of Orcher. It is one process that serves a gRPC API (port 50051) for SDKs, workers and the CLI, and a REST API under `/api/v1` plus health checks and metrics (port 8080). It does **not** execute workflow or task code — it only coordinates execution; workers pull work from it over gRPC.
+The Orchestrator Server is the central coordination component of Orcher. It is one process that serves a gRPC API (port 50051) for SDKs, workers and the CLI, a REST API under `/api/v1` plus health checks (port 8080), and metrics (port 9464). It does **not** execute workflow or task code — it only coordinates execution; workers pull work from it over gRPC.
 
 - **Manages Workflow State** — Tracks execution status, journaling, and checkpoints
 - **Coordinates Work Distribution** — Hands tasks and workflows to workers via queues and the outbox pattern
@@ -19,7 +19,8 @@ The Orchestrator Server is the central coordination component of Orcher. It is o
 The orchestrator (binary `orchestrator`, image `ghcr.io/orcher-io/orcher`) is a single process with two listeners:
 
 - **gRPC** on `GRPC_BIND_ADDR` / `--grpc-addr` (default `127.0.0.1:50051`) — used by SDK clients, workers (which long-poll for work) and the CLI.
-- **HTTP** on `HTTP_BIND_ADDR` / `--http-addr` (default `127.0.0.1:8080`) — serves the REST API under `/api/v1`, plus `/health`, `/health/ready`, `/health/live` and `/metrics`. The dashboard and any HTTP client talk to this listener directly.
+- **HTTP** on `HTTP_BIND_ADDR` / `--http-addr` (default `127.0.0.1:8080`) — serves the REST API under `/api/v1`, plus `/health`, `/health/ready` and `/health/live`. The dashboard and any HTTP client talk to this listener directly.
+- **Metrics** on `METRICS_BIND_ADDR` / `--metrics-addr` (default `127.0.0.1:9464`): serves Prometheus metrics at `/metrics`.
 
 Both listeners share one authentication layer, configured in the `[security]` section of the orchestrator's TOML config. **PostgreSQL** is the only data store the orchestrator needs.
 
@@ -56,11 +57,11 @@ Both listeners share one authentication layer, configured in the `[security]` se
       <div className="flex-1 flex flex-col items-center">
         <div className="border bg-surface-100 p-4 flex flex-col items-center text-center w-full">
           <div className="text-xs font-medium text-foreground">Orchestrator</div>
-          <div className="text-[10px] text-foreground-muted mt-0.5">:50051 gRPC · :8080 HTTP</div>
+          <div className="text-[10px] text-foreground-muted mt-0.5">:50051 gRPC · :8080 HTTP · :9464 metrics</div>
           <div className="text-[10px] text-foreground-muted mt-2 space-y-0.5">
             <div>Workflow state</div>
             <div>Task dispatch</div>
-            <div>REST API · health · metrics</div>
+            <div>REST API · health</div>
           </div>
         </div>
       </div>

@@ -12,9 +12,12 @@ The orchestrator is one process that serves both the gRPC API and the REST API, 
 |----------|---------|-------------|
 | `DATABASE_URL` | (required) | PostgreSQL connection string |
 | `GRPC_BIND_ADDR` | `127.0.0.1:50051` | gRPC listener (SDKs, workers, CLI); also `--grpc-addr`. The Docker image uses `0.0.0.0:50051` |
-| `HTTP_BIND_ADDR` | `127.0.0.1:8080` | HTTP listener: REST API under `/api/v1`, `/health`, `/health/ready`, `/health/live`, `/metrics`; also `--http-addr`. The Docker image uses `0.0.0.0:8080` |
+| `HTTP_BIND_ADDR` | `127.0.0.1:8080` | HTTP listener: REST API under `/api/v1`, `/health`, `/health/ready`, `/health/live`; also `--http-addr`. The Docker image uses `0.0.0.0:8080` |
+| `METRICS_BIND_ADDR` | `127.0.0.1:9464` | Prometheus metrics (`/metrics`); also `--metrics-addr` |
 | `ORCHER_ORCHESTRATOR_CONFIG` | — | Path to the TOML config file; also `--config` |
 | `ORCHER_INSECURE` | `false` | Allow listening on a non-loopback address without authentication; also `--insecure` |
+| `ORCHER_ALLOWED_HOSTS` | — | Host names, separated by commas, that requests may use to reach the engine. `localhost` and IP addresses always work. See [below](#host-names-and-web-origins) |
+| `CORS_ALLOWED_ORIGINS` | — | Origins, separated by commas, whose web pages may call the REST API |
 | `LOG_LEVEL` | `info` | Log level: trace, debug, info, warn, error |
 | `LOG_FORMAT` | `pretty` | Log format: json, pretty |
 
@@ -38,6 +41,15 @@ tenancy = "single"      # single | multi
 - Without authentication, the orchestrator refuses to listen on a non-loopback gRPC or HTTP address unless you pass `--insecure` or set `ORCHER_INSECURE=true`.
 - When `auth_mode` requires a client certificate (`mtls` or `api-key-and-mtls`), the orchestrator serves **no** REST API.
 - Create the first API key with `orchestrator api-key create --name admin --scope '*'`; it prints the key once on stdout. After that, manage keys with `orcher api-key create|list|get|revoke` or the `/api/v1/api-keys` endpoints (scope `api-keys:manage`).
+
+## Host names and web origins
+
+These two checks keep a web page on another site from using your engine through your browser.
+
+- **Host:** without authentication, the REST API answers only requests sent to `localhost`, an IP address, or a name in `ORCHER_ALLOWED_HOSTS`. If other containers reach the engine as `http://orcher:8080`, set `ORCHER_ALLOWED_HOSTS=orcher`. The metrics address checks the name too, with or without authentication.
+- **Origin:** a write from a web page is refused unless the page comes from the engine itself or from an origin in `CORS_ALLOWED_ORIGINS`. The CLI, the SDKs and scripts send no origin, so this doesn't affect them.
+
+A refused request gets 403, with a message that names the setting to change.
 
 ## Database Connection
 
