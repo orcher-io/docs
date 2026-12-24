@@ -143,27 +143,28 @@ import {
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class FraudTasks {
   @Task()
-  async flagSuspiciousActivity(input: SuspiciousActivity): Promise<void> {
+  async flagSuspiciousActivity(ctx: TaskContext, input: SuspiciousActivity): Promise<void> {
     await fraudService.flag(input);
   }
 
   @Task()
-  async lockAccount(userId: string): Promise<void> {
+  async lockAccount(ctx: TaskContext, userId: string): Promise<void> {
     await authService.lockAccount(userId);
   }
 
   @Task()
-  async notifySecurityTeam(alert: SecurityAlert): Promise<void> {
+  async notifySecurityTeam(ctx: TaskContext, alert: SecurityAlert): Promise<void> {
     await alerting.notifySecurity(alert);
   }
 
   @Task()
-  async sendAbandonedCartEmail(input: AbandonedCartEmail): Promise<void> {
+  async sendAbandonedCartEmail(ctx: TaskContext, input: AbandonedCartEmail): Promise<void> {
     await emailClient.sendAbandonedCart(input);
   }
 }
@@ -236,6 +237,7 @@ class AbandonedCartDetector {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 
 @task
@@ -262,17 +264,17 @@ async def fraud_pattern_detector(
     # Wait up to 10 minutes for a large transfer after password change
     try:
         event = await ctx.wait_for_event_with_timeout(
-            "large_transfer", timeout_ms=10 * 60 * 1000,
+            "large_transfer", timedelta(minutes=10),
         )
 
         if event["amount"] > 5000:
-            await ctx.execute_task(flag_suspicious_activity, SuspiciousActivity(
+            await ctx.execute_task(flag_suspicious_activity, input=SuspiciousActivity(
                 user_id=trigger.user_id,
                 pattern="password_change_then_large_transfer",
                 transfer_amount=event["amount"],
             ))
-            await ctx.execute_task(lock_account, trigger.user_id)
-            await ctx.execute_task(notify_security_team, SecurityAlert(
+            await ctx.execute_task(lock_account, user_id=trigger.user_id)
+            await ctx.execute_task(notify_security_team, alert=SecurityAlert(
                 user_id=trigger.user_id,
                 severity="high",
                 details=f"${event['amount']:.2f} transfer within 10min of password change",
@@ -291,11 +293,11 @@ async def abandoned_cart_detector(
 ) -> None:
     try:
         await ctx.wait_for_event_with_timeout(
-            "checkout_completed", timeout_ms=30 * 60 * 1000,
+            "checkout_completed", timedelta(minutes=30),
         )
     except TimeoutError:
         # No checkout within 30 minutes — send reminder
-        await ctx.execute_task(send_abandoned_cart_email, AbandonedCartEmail(
+        await ctx.execute_task(send_abandoned_cart_email, input=AbandonedCartEmail(
             user_id=cart_event.user_id, items=cart_event.items,
         ))
 ```
