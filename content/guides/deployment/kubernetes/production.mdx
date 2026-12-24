@@ -103,14 +103,14 @@ The quick start uses `kubectl create secret` for simplicity. In production, use 
 Push to a private registry and update the Kustomize image reference:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.16
-docker tag ghcr.io/orcher-io/orcher:0.7.16 your-registry/orcher:0.7.16
-docker push your-registry/orcher:0.7.16
+docker pull ghcr.io/orcher-io/orcher:0.7.17
+docker tag ghcr.io/orcher-io/orcher:0.7.17 your-registry/orcher:0.7.17
+docker push your-registry/orcher:0.7.17
 ```
 
 ```bash
 cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.16
+kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.17
 kubectl apply -k .
 ```
 
