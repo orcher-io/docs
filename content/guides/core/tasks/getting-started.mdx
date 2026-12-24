@@ -77,7 +77,7 @@ For a small step that only one workflow needs, you can use an [inline step](/gui
 | --- | --- |
 | The task returned or threw an error | Tries again after 1 second, then 2, then 4, up to a minute between attempts |
 | An attempt ran past its time limit | Fails the attempt and tries again. It checks every few seconds, so this can come a little late. |
-| The worker stopped | Notices the missing heartbeats, after 30 seconds by default, and tries again on any worker that serves the queue |
+| The worker stopped | Notices it, usually within seconds, and tries again on any worker that serves the queue |
 | The error is marked as not retryable, like the bad address above | Fails the task at once |
 
 When the attempts run out, or the error isn't retryable, the call in the workflow fails. The workflow can handle that error or fail with it: see [Rust](/guides/sdk/rust/workflows#handling-failures), [TypeScript](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow), [Python](/guides/sdk/python/workflows#when-a-task-fails) or [Go](/guides/sdk/go/workflows#handling-failures).

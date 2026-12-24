@@ -1,5 +1,7 @@
 //! The first task a reader writes, and the workflow that runs it.
 
+pub mod configure;
+
 // [start:define]
 use orcher_sdk::error::TaskError;
 use orcher_sdk::prelude::*;
