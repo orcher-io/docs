@@ -143,27 +143,28 @@ import {
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class DeployTasks {
   @Task()
-  async buildPackage(config: AppConfig): Promise<string> {
+  async buildPackage(ctx: TaskContext, config: AppConfig): Promise<string> {
     return await ciClient.build(config);
   }
 
   @Task()
-  async deployToRegion(input: DeployInput): Promise<string> {
+  async deployToRegion(ctx: TaskContext, input: DeployInput): Promise<string> {
     return await cloudClient.deploy(input.region, input.artifactId);
   }
 
   @Task()
-  async rollbackRegion(deploymentId: string): Promise<void> {
+  async rollbackRegion(ctx: TaskContext, deploymentId: string): Promise<void> {
     await cloudClient.rollback(deploymentId);
   }
 
   @Task()
-  async runHealthCheck(deploymentId: string): Promise<HealthStatus> {
+  async runHealthCheck(ctx: TaskContext, deploymentId: string): Promise<HealthStatus> {
     return await cloudClient.healthCheck(deploymentId);
   }
 }
@@ -252,12 +253,12 @@ async def multi_region_deploy(
     ctx: WorkflowContext, input: DeploymentInput
 ) -> DeploymentResult:
     # Build the artifact once
-    artifact = await ctx.execute_task(build_package, input.config)
+    artifact = await ctx.execute_task(build_package, config=input.config)
 
     # Deploy to all regions in parallel
     regions = ["us-east-1", "eu-west-1", "ap-southeast-1"]
     results = await asyncio.gather(*[
-        ctx.execute_task(deploy_to_region, DeployInput(
+        ctx.execute_task(deploy_to_region, input=DeployInput(
             region=region, artifact_id=artifact,
         ))
         for region in regions
@@ -275,15 +276,15 @@ async def multi_region_deploy(
     # Rollback all successful deployments if any failed
     if failed:
         for dep in deployments:
-            await ctx.execute_task(rollback_region, dep["id"])
+            await ctx.execute_task(rollback_region, deployment_id=dep["id"])
         raise RuntimeError("Multi-region deployment failed")
 
     # Health check all regions
     for dep in deployments:
-        health = await ctx.execute_task(run_health_check, dep["id"])
+        health = await ctx.execute_task(run_health_check, deployment_id=dep["id"])
         if not health.is_healthy:
             for d in deployments:
-                await ctx.execute_task(rollback_region, d["id"])
+                await ctx.execute_task(rollback_region, deployment_id=d["id"])
             raise RuntimeError(f"Health check failed in {dep['region']}")
 
     return DeploymentResult(regions=deployments)

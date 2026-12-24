@@ -317,7 +317,7 @@ const tasks = createTaskRefs(OrderSagaTasks);
 // Basic saga workflow with compensation
 @Workflow()
 class OrderSaga {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     console.log(`Starting order saga for ${order.orderId}`);
 
     const result: OrderResult = {
@@ -414,7 +414,7 @@ async def order_saga(ctx: WorkflowContext, order: dict) -> dict:
 
     # Step 1: Reserve inventory
     try:
-        inventory_id = await ctx.execute_task(reserve_inventory, order["items"])
+        inventory_id = await ctx.execute_task(reserve_inventory, items=order["items"])
         result["inventory_id"] = inventory_id
     except Exception as e:
         print(f"Inventory reservation failed: {e}")
@@ -422,21 +422,21 @@ async def order_saga(ctx: WorkflowContext, order: dict) -> dict:
 
     # Step 2: Charge payment
     try:
-        payment_id = await ctx.execute_task(charge_payment, order["amount"])
+        payment_id = await ctx.execute_task(charge_payment, amount=order["amount"])
         result["payment_id"] = payment_id
     except Exception as e:
         print("Payment failed, compensating inventory")
-        await ctx.execute_task(release_inventory, inventory_id)
+        await ctx.execute_task(release_inventory, inventory_id=inventory_id)
         return result
 
     # Step 3: Create shipment
     try:
-        shipment_id = await ctx.execute_task(create_shipment, order["order_id"])
+        shipment_id = await ctx.execute_task(create_shipment, order_id=order["order_id"])
         result["shipment_id"] = shipment_id
     except Exception as e:
         print("Shipment failed, compensating payment and inventory")
-        await ctx.execute_task(refund_payment, payment_id)
-        await ctx.execute_task(release_inventory, inventory_id)
+        await ctx.execute_task(refund_payment, payment_id=payment_id)
+        await ctx.execute_task(release_inventory, inventory_id=inventory_id)
         return result
 
     result["success"] = True
