@@ -1206,9 +1206,23 @@ checksum = "7c87def4c32ab89d880effc9e097653c8da5d6ef28e6b539d313baaacfbafcbe"
 
 [[package]]
 name = "orcher-proto"
-version = "0.26.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4777fa77e5782edc1039f2e40acbb125216b976acc7822354958d6f7acf71cfa"
+checksum = "0f3483a162fdc39e1592ff9166ebf5c7afdeb66b8a56043d8acb8f5eeae7bbfb"
+dependencies = [
+ "prost",
+ "prost-types",
+ "protox",
+ "serde",
+ "tonic",
+ "tonic-build",
+]
+
+[[package]]
+name = "orcher-proto"
+version = "0.37.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "682d6aac9cf138f8a87a7d150569a978d1e0252f9db0b9e62bbc3cdace92df70"
 dependencies = [
  "prost",
  "prost-types",
@@ -1220,9 +1234,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk"
-version = "0.18.5"
+version = "0.18.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87fe63d2934b46948e0ac3b7cff08350e697779cfa56e8823ef214e2e2032f2e"
+checksum = "55fa6f44038ac6378237669de3810cf86a3f539c1c556ec2fbbc5c5dc4a49555"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1234,7 +1248,7 @@ dependencies = [
  "metrics",
  "moka",
  "once_cell",
- "orcher-proto",
+ "orcher-proto 0.32.0",
  "orcher-sdk-core",
  "orcher-sdk-macros",
  "rand",
@@ -1251,9 +1265,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-core"
-version = "0.26.0"
+version = "0.27.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "503544391f2cd32b2b60a4b96f7b4f2c321c6bf752f527012fdb750815c25dfa"
+checksum = "9cc6e9ebecc7fb1520cacae925eb9389b2e0c31ded87d7f25e415e78faef6b9c"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1264,7 +1278,7 @@ dependencies = [
  "futures",
  "h2",
  "lru",
- "orcher-proto",
+ "orcher-proto 0.37.0",
  "parking_lot",
  "prost",
  "prost-types",
@@ -1283,9 +1297,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-macros"
-version = "0.18.5"
+version = "0.18.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb50798779bf789096de0191bdb8dbadc7fd75d39dc972694713bbe841902e43"
+checksum = "f6a49f6e94f45ec5fab9bdb906a48f1e264a4836b7bf17312250ac9531585c35"
 dependencies = [
  "ctor",
  "darling",
