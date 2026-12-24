@@ -146,22 +146,24 @@ async fn analytics_aggregator(
 
 ```typescript
 import {
+  Duration,
   Workflow,
   Tasks,
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class AggregationTasks {
   @Task()
-  async fetchEventsInWindow(input: WindowQuery): Promise<AnalyticsEvent[]> {
+  async fetchEventsInWindow(ctx: TaskContext, input: WindowQuery): Promise<AnalyticsEvent[]> {
     return await db.queryEvents(input.start, input.end, input.eventType);
   }
 
   @Task()
-  async computeAggregation(events: AnalyticsEvent[]): Promise<AggregationResult> {
+  async computeAggregation(ctx: TaskContext, events: AnalyticsEvent[]): Promise<AggregationResult> {
     const count = events.length;
     const uniqueUsers = new Set(events.map((e) => e.userId)).size;
     const totalValue = events.reduce((sum, e) => sum + e.value, 0);
@@ -174,12 +176,12 @@ class AggregationTasks {
   }
 
   @Task()
-  async storeAggregation(input: StoredAggregation): Promise<void> {
+  async storeAggregation(ctx: TaskContext, input: StoredAggregation): Promise<void> {
     await db.insertAggregation(input);
   }
 
   @Task()
-  async checkThresholdAlert(input: AlertCheck): Promise<Alert | null> {
+  async checkThresholdAlert(ctx: TaskContext, input: AlertCheck): Promise<Alert | null> {
     if (input.value > input.threshold) {
       return { metric: input.metric, value: input.value };
     }
@@ -187,7 +189,7 @@ class AggregationTasks {
   }
 
   @Task()
-  async sendAlert(alert: Alert): Promise<void> {
+  async sendAlert(ctx: TaskContext, alert: Alert): Promise<void> {
     await alerting.send(alert);
   }
 }
@@ -233,7 +235,7 @@ class AnalyticsAggregator {
       }
 
       // Sleep until next window
-      await ctx.sleep(windowMs);
+      await ctx.sleep(Duration.fromMilliseconds(windowMs));
     }
   }
 }
@@ -289,15 +291,15 @@ async def analytics_aggregator(
         window_start = window_end - timedelta(seconds=window_seconds)
 
         # Fetch events in this window
-        events = await ctx.execute_task(fetch_events_in_window, WindowQuery(
+        events = await ctx.execute_task(fetch_events_in_window, input=WindowQuery(
             start=window_start, end=window_end, event_type=config.event_type,
         ))
 
         # Compute aggregation
-        agg = await ctx.execute_task(compute_aggregation, events)
+        agg = await ctx.execute_task(compute_aggregation, events=events)
 
         # Store result
-        await ctx.execute_task(store_aggregation, StoredAggregation(
+        await ctx.execute_task(store_aggregation, input=StoredAggregation(
             window_start=window_start,
             window_end=window_end,
             event_type=config.event_type,
@@ -305,16 +307,16 @@ async def analytics_aggregator(
         ))
 
         # Check alert thresholds
-        alert = await ctx.execute_task(check_threshold_alert, AlertCheck(
+        alert = await ctx.execute_task(check_threshold_alert, input=AlertCheck(
             metric=config.event_type,
             value=agg.count,
             threshold=config.alert_threshold,
         ))
         if alert:
-            await ctx.execute_task(send_alert, alert)
+            await ctx.execute_task(send_alert, alert=alert)
 
         # Sleep until next window
-        await ctx.sleep(window_seconds * 1000)
+        await ctx.sleep(timedelta(seconds=window_seconds))
 ```
 
 </TabPanel>
