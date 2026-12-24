@@ -13,11 +13,9 @@ Unlike other guides that assume you're writing application code, this one focuse
 
 This learning path is structured around the platform engineering lifecycle:
 
-**Part 1: Understanding the System** (1-1.5 hours)
-- How Orcher's architecture fundamentally differs from traditional orchestration platforms
-- Why this difference matters for operations (spoiler: way simpler)
-- The mental model shift from managing distributed systems to managing stateless apps + database
-- Infrastructure requirements and realistic capacity planning
+**Part 1: Understanding the System** (10 minutes)
+- The engine, the database and the workers, and what each one needs
+- What happens when one of them stops
 
 **Part 2: Deploying to Production** (2-3 hours)
 - Kubernetes deployment (the recommended approach)
@@ -52,7 +50,7 @@ This learning path is structured around the platform engineering lifecycle:
 
 <div className="not-prose my-8 max-w-2xl mx-auto">
   {[
-    { n: '01', href: '/guides/learning/platform-engineers/understanding', title: 'Understanding the System', body: 'The two-component architecture and how work flows through it — the mental model for operating Orcher.', learn: 'architecture · work flow · capacity' },
+    { n: '01', href: '/guides/learning/platform-engineers/understanding', title: 'Understanding the System', body: 'The three parts you run, how work flows through them, and what happens when one stops.', learn: 'engine · database · workers' },
     { n: '02', href: '/guides/learning/platform-engineers/deploying', title: 'Deploying to Production', body: 'Kubernetes step by step, deployment models, database selection, and high availability.', learn: 'kubernetes · database · HA' },
     { n: '03', href: '/guides/learning/platform-engineers/scaling', title: 'Scaling and Performance', body: 'The scaling model, worker-pool math, database tuning, and cost optimization.', learn: 'worker pools · db tuning · cost' },
     { n: '04', href: '/guides/learning/platform-engineers/operating', title: 'Operating in Production', body: 'Monitoring and alerting, debugging, backup and disaster recovery, and upgrades.', learn: 'monitoring · debugging · DR' },
