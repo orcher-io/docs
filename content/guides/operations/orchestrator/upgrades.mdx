@@ -66,7 +66,7 @@ A dump holds the database as it was when the dump started. To lose less than the
 
 Open runs then continue from where they were in the backup:
 
-- **Steps that finished after the backup run again**, because the restored history doesn't have them. Their effects outside Orcher have already happened, so those steps must be [idempotent](/guides/patterns/idempotency).
+- **Steps that finished after the backup run again**, because the restored history doesn't have them. Their effects outside Orcher have already happened, so those steps must be [idempotent](/guides/core/tasks/idempotency).
 - **Runs started after the backup are gone.** Start them again from your own records.
 - **Runs that belong to a [release](/guides/core/journaling/versioning)** need a worker of that release, as they did before.
 
