@@ -139,7 +139,7 @@ pub async fn multi_source_etl(
     let mut handles = Vec::new();
     for source in &sources {
         let handle = ctx.start_child_workflow(
-            process_source, source.clone()
+            "process_source", source.clone()
         ).await?;
         handles.push((source.name.clone(), handle));
     }
@@ -149,7 +149,7 @@ pub async fn multi_source_etl(
     let mut sources_failed = Vec::new();
 
     for (name, handle) in handles {
-        match handle.result().await {
+        match handle.result::<SourceResult>().await {
             Ok(result) => total_records += result.records_loaded,
             Err(e) => {
                 println!("Source {} failed: {}", name, e);
@@ -171,7 +171,7 @@ pub async fn multi_source_etl(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface DataSource {
   name: string;
@@ -194,17 +194,17 @@ interface AggregatedResult {
 @Tasks()
 class ETLTasks {
   @Task()
-  async extractFromSource(source: DataSource): Promise<Record<string, unknown>[]> {
+  async extractFromSource(ctx: TaskContext, source: DataSource): Promise<Record<string, unknown>[]> {
     return await external.fetchData(source.connectionUrl, source.query);
   }
 
   @Task()
-  async transformRecords(records: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
+  async transformRecords(ctx: TaskContext, records: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
     return records.filter(validateRecord).map(normalizeRecord);
   }
 
   @Task()
-  async loadToWarehouse(table: string, records: Record<string, unknown>[]): Promise<number> {
+  async loadToWarehouse(ctx: TaskContext, { table, records }: { table: string; records: Record<string, unknown>[] }): Promise<number> {
     return await warehouse.bulkUpsert(table, records);
   }
 }
@@ -219,7 +219,7 @@ class ProcessSourceWorkflow {
 
     const raw = await ctx.executeTask(tasks.extractFromSource, source);
     const transformed = await ctx.executeTask(tasks.transformRecords, raw);
-    const count = await ctx.executeTask(tasks.loadToWarehouse, 'analytics', transformed);
+    const count = await ctx.executeTask(tasks.loadToWarehouse, { table: 'analytics', records: transformed });
 
     return {
       sourceName: source.name,
@@ -235,7 +235,7 @@ class MultiSourceETL {
   async run(ctx: WorkflowContext, sources: DataSource[]): Promise<AggregatedResult> {
     // Fan out: start a child workflow per source
     const handles = await Promise.all(
-      sources.map((source) => ctx.startChildWorkflow(ProcessSourceWorkflow, source))
+      sources.map((source) => ctx.startChildWorkflow<SourceResult>('process_source', source))
     );
 
     // Fan in: collect results
@@ -305,9 +305,9 @@ async def load_to_warehouse(table: str, records: list[dict]) -> int:
 async def process_source(ctx: WorkflowContext, source: DataSource) -> SourceResult:
     start = time.monotonic()
 
-    raw = await ctx.execute_task(extract_from_source, source)
-    transformed = await ctx.execute_task(transform_records, raw)
-    count = await ctx.execute_task(load_to_warehouse, "analytics", transformed)
+    raw = await ctx.execute_task(extract_from_source, source=source)
+    transformed = await ctx.execute_task(transform_records, records=raw)
+    count = await ctx.execute_task(load_to_warehouse, table="analytics", records=transformed)
 
     return SourceResult(
         source_name=source.name,
@@ -321,7 +321,7 @@ async def multi_source_etl(ctx: WorkflowContext, sources: list[DataSource]) -> A
     # Fan out: start a child workflow per source
     handles = []
     for source in sources:
-        handle = await ctx.start_child_workflow(process_source, source)
+        handle = await ctx.start_child_workflow("process_source", args=(source,))
         handles.append((source.name, handle))
 
     # Fan in: collect results

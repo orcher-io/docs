@@ -137,7 +137,7 @@ pub async fn incremental_sync(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Duration, Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface SyncConfig {
   sourceUrl: string;
@@ -155,12 +155,12 @@ interface SyncState {
 @Tasks()
 class SyncTasks {
   @Task()
-  async fetchChanges(sourceUrl: string, since: string): Promise<{ records: unknown[]; watermark: string }> {
+  async fetchChanges(ctx: TaskContext, { sourceUrl, since }: { sourceUrl: string; since: string }): Promise<{ records: unknown[]; watermark: string }> {
     return await source.getChanges(sourceUrl, since);
   }
 
   @Task()
-  async applyChanges(destTable: string, records: unknown[]): Promise<number> {
+  async applyChanges(ctx: TaskContext, { destTable, records }: { destTable: string; records: unknown[] }): Promise<number> {
     return await dest.upsert(destTable, records);
   }
 }
@@ -179,12 +179,12 @@ class IncrementalSync {
     while (true) {
       // Fetch changes since last watermark
       const { records: changes, watermark: newWatermark } = await ctx.executeTask(
-        tasks.fetchChanges, config.sourceUrl, state.watermark
+        tasks.fetchChanges, { sourceUrl: config.sourceUrl, since: state.watermark }
       );
 
       if (changes.length > 0) {
         const count = await ctx.executeTask(
-          tasks.applyChanges, config.destTable, changes
+          tasks.applyChanges, { destTable: config.destTable, records: changes }
         );
         state.totalSynced += count;
         console.log(`Synced ${count} records (total: ${state.totalSynced})`);
@@ -196,7 +196,7 @@ class IncrementalSync {
       if (state.iterations >= config.maxIterations) break;
 
       // Sleep until next sync — durable timer, zero resource consumption
-      await ctx.sleep(config.syncIntervalSecs * 1000);
+      await ctx.sleep(Duration.fromSeconds(config.syncIntervalSecs));
     }
 
     return state;
@@ -209,6 +209,7 @@ class IncrementalSync {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 from dataclasses import dataclass
 
@@ -246,12 +247,12 @@ async def incremental_sync(ctx: WorkflowContext, config: SyncConfig) -> SyncStat
     while True:
         # Fetch changes since last watermark
         changes, new_watermark = await ctx.execute_task(
-            fetch_changes, config.source_url, state.watermark
+            fetch_changes, source_url=config.source_url, since=state.watermark
         )
 
         if changes:
             count = await ctx.execute_task(
-                apply_changes, config.dest_table, changes
+                apply_changes, dest_table=config.dest_table, records=changes
             )
             state.total_synced += count
             print(f"Synced {count} records (total: {state.total_synced})")
@@ -263,7 +264,7 @@ async def incremental_sync(ctx: WorkflowContext, config: SyncConfig) -> SyncStat
             break
 
         # Sleep until next sync — durable timer, zero resource consumption
-        await ctx.sleep(config.sync_interval_secs)
+        await ctx.sleep(timedelta(seconds=config.sync_interval_secs))
 
     return state
 ```

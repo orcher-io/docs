@@ -114,27 +114,29 @@ async fn resilient_api_call(
 
 ```typescript
 import {
+  Duration,
   Workflow,
   Tasks,
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class ApiTasks {
   @Task()
-  async callExternalApi(request: ApiRequest): Promise<ApiResponse> {
+  async callExternalApi(ctx: TaskContext, request: ApiRequest): Promise<ApiResponse> {
     return await externalApi.post(request.url, request.body);
   }
 
   @Task()
-  async storeResult(result: ApiResponse): Promise<void> {
+  async storeResult(ctx: TaskContext, result: ApiResponse): Promise<void> {
     await db.insertApiResult(result);
   }
 
   @Task()
-  async sendFailureAlert(input: FailureAlert): Promise<void> {
+  async sendFailureAlert(ctx: TaskContext, input: FailureAlert): Promise<void> {
     await alerting.send(input);
   }
 }
@@ -159,8 +161,7 @@ class ResilientApiCall {
       } catch (error) {
         if (attempt < maxRetries) {
           // Exponential backoff: 1s, 2s, 4s, 8s, 16s
-          const delay = Math.pow(2, attempt) * 1000;
-          await ctx.sleep(delay);
+          await ctx.sleep(Duration.fromSeconds(2 ** attempt));
         } else {
           // All retries exhausted — alert and fail
           await ctx.executeTask(tasks.sendFailureAlert, {
@@ -183,6 +184,7 @@ class ResilientApiCall {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 
 @task
@@ -205,17 +207,16 @@ async def resilient_api_call(
 
     for attempt in range(max_retries + 1):
         try:
-            response = await ctx.execute_task(call_external_api, request)
-            await ctx.execute_task(store_result, response)
+            response = await ctx.execute_task(call_external_api, request=request)
+            await ctx.execute_task(store_result, result=response)
             return response
         except Exception as e:
             if attempt < max_retries:
                 # Exponential backoff: 1s, 2s, 4s, 8s, 16s
-                delay = (2 ** attempt) * 1000
-                await ctx.sleep(delay)
+                await ctx.sleep(timedelta(seconds=2 ** attempt))
             else:
                 # All retries exhausted — alert and fail
-                await ctx.execute_task(send_failure_alert, FailureAlert(
+                await ctx.execute_task(send_failure_alert, input=FailureAlert(
                     url=request.url,
                     attempts=max_retries + 1,
                     last_error=str(e),

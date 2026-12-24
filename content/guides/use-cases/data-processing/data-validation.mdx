@@ -147,7 +147,7 @@ pub async fn validated_etl(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface ValidationResult {
   validRecords: Record<string, unknown>[];
@@ -163,12 +163,12 @@ interface PipelineResult {
 @Tasks()
 class ValidationTasks {
   @Task()
-  async extractRecords(source: string, batchSize: number): Promise<Record<string, unknown>[]> {
+  async extractRecords(ctx: TaskContext, { source, batchSize }: { source: string; batchSize: number }): Promise<Record<string, unknown>[]> {
     return await db.fetchAll(source, batchSize);
   }
 
   @Task()
-  async validateRecords(records: Record<string, unknown>[]): Promise<ValidationResult> {
+  async validateRecords(ctx: TaskContext, records: Record<string, unknown>[]): Promise<ValidationResult> {
     const valid: Record<string, unknown>[] = [];
     const invalid: { record: Record<string, unknown>; reason: string }[] = [];
 
@@ -184,12 +184,12 @@ class ValidationTasks {
   }
 
   @Task()
-  async loadValidRecords(dest: string, records: Record<string, unknown>[]): Promise<number> {
+  async loadValidRecords(ctx: TaskContext, { dest, records }: { dest: string; records: Record<string, unknown>[] }): Promise<number> {
     return await db.upsertBatch(dest, records);
   }
 
   @Task()
-  async quarantineInvalid(records: { record: Record<string, unknown>; reason: string }[]): Promise<number> {
+  async quarantineInvalid(ctx: TaskContext, records: { record: Record<string, unknown>; reason: string }[]): Promise<number> {
     return await db.insertQuarantine(records);
   }
 }
@@ -199,13 +199,16 @@ const tasks = createTaskRefs(ValidationTasks);
 @Workflow({ name: 'validated_etl', version: '1.0.0' })
 class ValidatedETL {
   async run(ctx: WorkflowContext, source: string): Promise<PipelineResult> {
-    const records = await ctx.executeTask(tasks.extractRecords, source, 5000);
+    const records = await ctx.executeTask(tasks.extractRecords, { source, batchSize: 5000 });
     const total = records.length;
 
     const validation = await ctx.executeTask(tasks.validateRecords, records);
 
     const loaded = await ctx.executeTask(
-      tasks.loadValidRecords, 'warehouse.clean_data', validation.validRecords
+      tasks.loadValidRecords, {
+        dest: 'warehouse.clean_data',
+        records: validation.validRecords,
+      }
     );
 
     let quarantined = 0;
@@ -264,19 +267,19 @@ async def quarantine_invalid(records: list[tuple[dict, str]]) -> int:
 
 @workflow(name="validated_etl", version="1.0.0")
 async def validated_etl(ctx: WorkflowContext, source: str) -> PipelineResult:
-    records = await ctx.execute_task(extract_records, source, 5000)
+    records = await ctx.execute_task(extract_records, source=source, batch_size=5000)
     total = len(records)
 
-    validation = await ctx.execute_task(validate_records, records)
+    validation = await ctx.execute_task(validate_records, records=records)
 
     loaded = await ctx.execute_task(
-        load_valid_records, "warehouse.clean_data", validation.valid_records
+        load_valid_records, dest="warehouse.clean_data", records=validation.valid_records
     )
 
     quarantined = 0
     if validation.invalid_records:
         quarantined = await ctx.execute_task(
-            quarantine_invalid, validation.invalid_records
+            quarantine_invalid, records=validation.invalid_records
         )
 
     return PipelineResult(loaded=loaded, quarantined=quarantined, total=total)
