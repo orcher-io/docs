@@ -60,3 +60,5 @@ content/guides/core/tasks/getting-started.mdx
 content/guides/core/tasks/configuration.mdx
 content/guides/core/tasks/idempotency.mdx
 content/guides/core/tasks/testing.mdx
+content/guides/core/tasks/best-practices.mdx
+content/guides/core/tasks/index.mdx
