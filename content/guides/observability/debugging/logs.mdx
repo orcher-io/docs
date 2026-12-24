@@ -18,14 +18,11 @@ orcher logs workflow/my-workflow
 # Follow logs in real-time (SSE streaming)
 orcher logs workflow/my-workflow --follow
 
-# Filter by log level
-orcher logs workflow/my-workflow --level error
-
 # Filter by time range
 orcher logs workflow/my-workflow --since "2024-01-15T10:00:00Z"
 
-# Search logs
-orcher logs workflow/my-workflow --grep "payment failed"
+# Search logs: the CLI has no filter of its own, so use grep
+orcher logs workflow/my-workflow --tail 1000 | grep "payment failed"
 
 # Show last N entries
 orcher logs workflow/my-workflow --tail 50

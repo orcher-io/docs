@@ -7,22 +7,52 @@ sidebar_label: 'Monitoring'
 
 ## Queue Monitoring
 
-### CLI Commands
+### Who polls a queue, and what waits on it
 
-Use the CLI to inspect queue state:
+Ask the engine (0.7.12 or later) about a queue:
 
 ```bash
-# List all queues with connected workers
-orcher queue list
+curl "http://localhost:8080/api/v1/task-queues/payments?namespace=default"
+```
 
-# Check queue depth across all queues
-orcher queue depth --watch
+```json
+{
+  "taskQueue": "payments",
+  "namespace": "default",
+  "pollers": [
+    {
+      "kind": "workflow",
+      "workerInstanceId": "976f506a-41cb-4b00-b57a-af0ec78049cf",
+      "identity": "payment-worker-7d9f-wf-driver-poller-0",
+      "lastSeen": "2026-12-23T21:42:13.332756Z"
+    },
+    {
+      "kind": "task",
+      "workerInstanceId": "976f506a-41cb-4b00-b57a-af0ec78049cf",
+      "identity": "payment-worker-7d9f-task-driver-poller-0",
+      "lastSeen": "2026-12-23T21:42:13.332756Z"
+    }
+  ],
+  "backlog": {
+    "workflowActivations": { "waiting": 0, "capped": false, "oldestSubmittedAt": null },
+    "tasks": { "waiting": 12, "capped": false, "oldestCreatedAt": "2026-12-23T21:42:09.104512Z" }
+  }
+}
+```
 
-# Queue statistics for a specific queue
+- `pollers` lists the workers that asked for work in the last 60 seconds. An empty list means no worker serves the queue, so check the worker's `task_queue` and `namespace`.
+- `backlog.workflowActivations` counts runs waiting for a worker to continue them, and `backlog.tasks` counts tasks waiting to start. If `waiting` keeps growing while pollers are listed, the workers can't keep up.
+- `oldestSubmittedAt` and `oldestCreatedAt` tell you how long the oldest item has waited.
+- `capped` is `true` when there are more items than the engine counts, so `waiting` is then a minimum.
+
+### CLI commands
+
+```bash
+# Workflows on a queue
+orcher queue list --queue payments
+
+# How many of a queue's workflows are in each status
 orcher queue stats payments
-
-# Show connected pollers for a queue
-orcher queue pollers payments --verbose
 ```
 
 ### Scaling Based on Queue Depth
@@ -71,14 +101,11 @@ spec:
 1. **Wrong task queue** — Ensure the worker's `task_queue` matches what the workflow dispatches to
 2. **Wrong namespace** — Worker and orchestrator namespace must match
 3. **Handler not registered** — In Rust, ensure `#[workflow]` and `#[task]` macros are applied. In Python, ensure `auto_discover` paths include your handler files
-4. **No workers running** — Check `orcher queue pollers <queue-name>` for connected workers
+4. **No workers running** — `pollers` is empty in the [task queue's answer](#who-polls-a-queue-and-what-waits-on-it)
 
 ```bash
-# Verify workers are connected to the right queue
-orcher queue pollers payments --verbose
-
-# Check queue depth to see if work is queued
-orcher queue depth
+# See who polls the queue and what waits on it
+curl http://localhost:8080/api/v1/task-queues/payments
 
 # Test gRPC connectivity
 grpcurl -plaintext localhost:50051 list
