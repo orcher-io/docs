@@ -121,3 +121,23 @@ export const chargeOrAsk = workflow({
   },
 });
 // [end:failure]
+
+// [start:wait]
+import { Duration } from '@orcher/sdk';
+
+export const refundIfApproved = workflow({
+  name: 'refund_if_approved',
+  run: async (ctx: WorkflowContext, orderId: string): Promise<string> => {
+    const approved = await ctx.waitForEventWithTimeout<boolean>(
+      'refund_approved',
+      Duration.fromHours(72),
+    );
+    if (approved === null) {
+      // Nobody answered in three days.
+      await ctx.executeTask(tellCustomer, `your refund for ${orderId} is delayed`);
+      return 'no answer';
+    }
+    return approved ? 'refunded' : 'declined';
+  },
+});
+// [end:wait]

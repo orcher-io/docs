@@ -1,82 +1,81 @@
 ---
 id: 'workflows'
 title: 'Workflows'
-description: 'Learn the fundamentals of workflows in Orcher. Understand durable execution, automatic journaling, deterministic replay, and workflow patterns.'
+description: 'A workflow is a function that runs your steps in order and survives crashes, restarts and deployments.'
 sidebar_label: 'Workflows'
 ---
 
-Workflows are the core abstraction in Orcher. A **workflow** is a function that orchestrates a sequence of steps, where each step's result is automatically recorded in a persistent journal. If the workflow is interrupted for any reason — a server crash, a deployment, a network failure — it resumes from the last completed step rather than starting over. The journal ensures that no step is ever executed twice.
+A **workflow** is a function that decides what happens, and in what order. It runs [tasks](/guides/core/tasks), waits for time to pass or for something to happen, and returns a result.
 
-In a traditional application, if your server crashes halfway through processing an order — after charging the customer's card but before sending the confirmation email — you're left in an inconsistent state. You have to build retry logic, state tracking, and recovery mechanisms yourself. Workflows eliminate this entire class of problems.
+Say a server crashes after it has charged a customer's card, but before it has sent the receipt. In an ordinary program you have to work out how far it came. A workflow goes on from there by itself: once the charge is recorded, it isn't made again, and the receipt is sent.
 
-Think of it like a bookmark in a book. Every time you finish a page (a step), the system places a bookmark. If you're interrupted, you pick up exactly where the bookmark is — you don't re-read pages you've already finished.
-
-### Key Characteristics
-
-- **Durable** — A workflow survives process crashes, server restarts, and network failures. When the workflow resumes, it replays its journal to restore its position, then continues from the next unfinished step. Your code doesn't need to handle recovery — the framework does it for you.
-
-- **Deterministic** — Workflow code must produce the same sequence of steps every time it runs with the same inputs. This is because the replay mechanism re-executes your workflow function from the beginning, using journaled results for completed steps. If your code took a different path on replay (e.g., because of a random number), it would try to apply the wrong journaled result to the wrong step. See the [Determinism](/guides/core/workflows/determinism) section for the full set of rules.
-
-- **Automatically Journaled** — Every call to `execute_task`, `sleep`, `wait_for_event`, and other context methods is recorded in PostgreSQL. You don't write any journaling code yourself — it happens transparently whenever you use the workflow context.
-
-- **Composable** — Workflows can start and wait on other workflows, creating parent-child relationships. A parent workflow that starts a child workflow gets back the child's result, and the parent-child relationship is itself journaled. This lets you break complex processes into reusable pieces.
-
-- **Resumable** — When a workflow calls `sleep` or `wait_for_event`, it releases its worker. The workflow isn't holding a thread or a connection while waiting — it's fully suspended. When the timer fires or the event arrives, the server re-dispatches the workflow to any available worker, which replays the journal and continues.
+This works because the engine records each finished step in a **journal**. After a crash, another worker runs the workflow function again from the top. Steps that are in the journal return their recorded results at once, and the first step that isn't there is where the work goes on.
 
 <StepsDiagram
-  label="A workflow is pending, runs on a worker, suspends while it waits, runs again when it is resumed, and completes"
-  caption="A workflow holds no worker while it is suspended. If a task runs out of attempts, the workflow ends as Failed and the error is stored."
+  label="A worker charges the card and stops. Another worker runs the function again, reads the charge from the journal and sends the receipt"
+  caption="The second worker reads the charge from the journal, so the card is charged once."
   columns={[
     {
-      title: 'Workflow lifecycle',
+      title: 'One workflow, two workers',
       steps: [
-        { title: 'Pending', note: 'waiting for a worker' },
-        { title: 'Running', note: 'executing steps on a worker', accent: true },
-        { title: 'Suspended', note: 'waiting on a sleep or an event' },
-        { title: 'Running', note: 'timer fired or event arrived: resumed', accent: true },
+        { title: 'Charge the card', note: 'the result goes into the journal', accent: true },
+        { title: 'The worker stops', note: 'the engine gives the run to another one', failed: true },
+        { title: 'The function runs again', note: 'the charge comes from the journal' },
+        { title: 'Send the receipt', note: 'the first step not in the journal', accent: true },
       ],
       end: 'Completed',
     },
   ]}
 />
 
+## What you get
+
+- **Waits that cost nothing.** While a workflow waits for a timer or an event, no worker is busy with it. It can wait for months.
+- **A record of every step.** You can see what each run did, and where it is now.
+- **Workflows inside workflows.** A workflow can start others and use their results.
+
+## What it asks of you
+
+- **Workflow code must take the same steps each time it runs.** It can't read the system clock or call an API by itself, for example. [Determinism Rules](/guides/core/workflows/determinism) explains this.
+- **Tasks must be safe to repeat.** A finished task doesn't run again, but one whose worker stopped halfway does. See [Idempotency Patterns](/guides/core/tasks/idempotency).
+
 ---
 
-### Explore Workflows
+## Explore Workflows
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
   <Link href="/guides/core/workflows/getting-started" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Getting Started</h3>
-      <p className="text-sm text-foreground-light">Write your first workflow, understand the execution model, and learn the workflow context API.</p>
+      <p className="text-sm text-foreground-light">Write a workflow, run it and see it survive a restart</p>
     </div>
   </Link>
 
   <Link href="/guides/core/workflows/determinism" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Determinism Rules</h3>
-      <p className="text-sm text-foreground-light">Understand what is safe and unsafe in workflow code, and why determinism matters for replay.</p>
+      <p className="text-sm text-foreground-light">What workflow code may and may not do, and why</p>
     </div>
   </Link>
 
   <Link href="/guides/core/workflows/patterns" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Patterns</h3>
-      <p className="text-sm text-foreground-light">Sequential, parallel, conditional, loop, and error handling patterns for workflows.</p>
+      <p className="text-sm text-foreground-light">Run tasks in order, at the same time, by choice or in a loop</p>
     </div>
   </Link>
 
   <Link href="/guides/core/workflows/lifecycle" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Lifecycle</h3>
-      <p className="text-sm text-foreground-light">The statuses of a run, how it ends, and how to check on one.</p>
+      <p className="text-sm text-foreground-light">The statuses of a run, how it ends, and how to check on one</p>
     </div>
   </Link>
 
   <Link href="/guides/core/workflows/best-practices" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Best Practices</h3>
-      <p className="text-sm text-foreground-light">Guidelines for writing maintainable, reliable, and performant workflows.</p>
+      <p className="text-sm text-foreground-light">Guidelines for workflows in production</p>
     </div>
   </Link>
 </div>

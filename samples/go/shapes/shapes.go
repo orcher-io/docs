@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	orcher "github.com/orcher-io/sdk-go"
 )
@@ -123,3 +124,23 @@ var ChargeOrAsk = orcher.Workflow("charge_or_ask",
 	})
 
 // [end:failure]
+
+// [start:wait]
+var RefundIfApproved = orcher.Workflow("refund_if_approved",
+	func(ctx *orcher.WorkflowContext, orderID string) (string, error) {
+		approved, arrived, err := ctx.WaitForEventWithTimeout[bool]("refund_approved", 72*time.Hour)
+		if err != nil {
+			return "", err
+		}
+		if !arrived {
+			// Nobody answered in three days.
+			_, err := ctx.ExecuteTask(TellCustomer, "your refund for "+orderID+" is delayed").Get()
+			return "no answer", err
+		}
+		if approved {
+			return "refunded", nil
+		}
+		return "declined", nil
+	})
+
+// [end:wait]
