@@ -10,7 +10,7 @@ Orcher has three parts. The engine coordinates runs and keeps no state of its ow
 
 <SystemDiagram />
 
-- **Engine** — Serves the gRPC API on port `50051`, and the REST API, the dashboard, health checks and metrics on port `8080`. It dispatches runs and tasks to workers, records results in the journal, fires timers and starts scheduled runs.
+- **Engine** — Serves the gRPC API on port `50051`, and the REST API, the dashboard and health checks on port `8080`. [Metrics](/guides/observability/metrics) have an address of their own. It dispatches runs and tasks to workers, records results in the journal, fires timers and starts scheduled runs.
 - **Workers** — Your processes. They call in to the engine and wait for work on a long poll; the engine never calls them. A worker runs your workflow code and your task code.
 - **PostgreSQL** — Holds all state. Because nothing lives in the engine, it can be stopped, restarted or replaced at any time and every run carries on.
 
