@@ -624,6 +624,7 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Namespaces', url: '/guides/api/namespaces' },
             { name: 'Workflows', url: '/guides/api/workflows' },
             { name: 'Schedules', url: '/guides/api/schedules' },
+            { name: 'Queues & Workers', url: '/guides/api/task-queues' },
             { name: 'Tasks', url: '/guides/api/tasks' },
             { name: 'Users', url: '/guides/api/users' },
             { name: 'Organizations', url: '/guides/api/organizations' },
