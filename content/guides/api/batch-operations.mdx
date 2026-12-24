@@ -46,7 +46,7 @@ The example leaves out fields that are `null`.
 | `namespace` | The namespace whose runs it applies to |
 | `filterStatus` | Only runs with this status |
 | `filterWorkflowType` | Only runs of this workflow |
-| `rateLimitPerSecond` | Runs to handle per second, 1 to 1000. Always send it: engine 0.7.16 answers 500 without it |
+| `rateLimitPerSecond` | Runs to handle per second, 1 to 1000. The default is 50 |
 | `eventName` | The event to send. Required for `send_event` |
 | `eventPayload` | The event's data |
 

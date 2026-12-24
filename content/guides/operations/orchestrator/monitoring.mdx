@@ -107,7 +107,7 @@ ORCHER_PG_MIN_CONNECTIONS=20
 # Ensure PostgreSQL max_connections > total needed + buffer
 ```
 
-The engine image sets 20 and 2 instead. Connect to PostgreSQL directly: a [pooler in transaction mode](/guides/operations/storage#connection-poolers) breaks the engine's notifications.
+The engine image sets 20 and 2 instead. Connect to PostgreSQL directly: a [pooler in transaction mode](/guides/operations/storage#connection-poolers) doesn't deliver the engine's notifications, so the engine refuses to start.
 
 ### Memory
 

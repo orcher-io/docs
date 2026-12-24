@@ -21,6 +21,7 @@ The image has a health check on `/health/ready`. The container is `healthy` once
 | `DATABASE_URL is not set` | Set `DATABASE_URL` on the engine's container |
 | `The API would listen on 0.0.0.0:50051 (gRPC) and 0.0.0.0:8080 (HTTP) without authentication` | Turn [authentication](/guides/deployment/docker/production) on. For development on your own machine, set `ORCHER_INSECURE: "true"` and publish the ports on `127.0.0.1` |
 | `migrations not applied yet, retrying in 2s` | Read the rest of the line, and see the next section. The engine retries for 60 seconds and then exits |
+| `does not deliver notifications` or `checking that it delivers notifications failed` | `DATABASE_URL` points at a [connection pooler in transaction mode](/guides/operations/storage#connection-poolers). Connect to PostgreSQL directly, or use session mode |
 | `database schema is behind this build` | You set `ORCHER_AUTO_MIGRATE` to `false`. [Apply the migrations](/guides/deployment/docker/production#upgrade) first |
 
 ## The migrations aren't applied

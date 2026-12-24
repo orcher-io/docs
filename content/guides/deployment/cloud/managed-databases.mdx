@@ -36,7 +36,7 @@ Always enable SSL (`sslmode=require` or `sslmode=verify-full`) for managed datab
 
 ## Connection poolers
 
-Give the engine the database's own address, not a pooler's. The engine keeps its own pool, and a [pooler in transaction mode](/guides/operations/storage#connection-poolers) breaks its notifications.
+Give the engine the database's own address, not a pooler's. The engine keeps its own pool, and a [pooler in transaction mode](/guides/operations/storage#connection-poolers) doesn't deliver its notifications, so it refuses to start.
 
 - **AWS:** use the RDS instance's endpoint, not RDS Proxy.
 - **GCP:** the Cloud SQL Auth Proxy is fine. It secures the connection and doesn't pool.

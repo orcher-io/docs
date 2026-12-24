@@ -40,14 +40,12 @@ So check the status code before you parse the body as JSON.
 | 401 | `UNAUTHORIZED` | No credential, or not a valid one |
 | 403 | `FORBIDDEN` | The credential lacks the scope |
 | 404 | `NOT_FOUND` | No such run, schedule or namespace |
-| 409 | `CONFLICT` | It clashes with the current state, for example a workflow id that is already running |
+| 409 | `CONFLICT` | It clashes with the current state, for example a workflow id that is already running, or a schedule or namespace name that is taken |
 | 422 | plain text | A required field is missing or has the wrong type |
 | 429 | `TOO_MANY_REQUESTS` | A limit was reached. Wait for the seconds in `Retry-After`, if it is there |
 | 500 | `INTERNAL_ERROR` | The engine failed. See its log |
 | 501 | `NOT_IMPLEMENTED` | The engine doesn't offer this |
 | 503 | `SERVICE_UNAVAILABLE` | The engine can't take the request now |
-
-In engine 0.7.16, creating a schedule or namespace with a name that is taken also answers 500.
 
 ## Retry safely
 
