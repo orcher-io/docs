@@ -1,71 +1,71 @@
 ---
 id: 'metrics-alerting'
 title: 'Alerting'
-description: 'Recommended Prometheus alert rules for monitoring Orcher orchestrator health'
+description: 'Prometheus alert rules to start with for the Orcher engine'
 sidebar_label: 'Alerting'
 ---
 
-## Recommended Alert Rules
+Start with these rules, then adjust the limits to your own load.
 
 ```yaml
 groups:
   - name: orcher
-    interval: 30s
     rules:
-      # High workflow failure rate
-      - alert: HighWorkflowFailureRate
+      # Prometheus can't reach the engine
+      - alert: OrcherDown
+        expr: up{job="orcher"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Engine {{ $labels.instance }} is down"
+
+      # Work waits and no worker takes it
+      - alert: OrcherWorkWaiting
+        expr: |
+          max by (namespace) (orcher_workflows_oldest_ready_seconds) > 300
+          or max by (namespace) (orcher_tasks_oldest_ready_seconds) > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Work in {{ $labels.namespace }} has waited {{ $value | humanizeDuration }} for a worker"
+
+      # More than 5% of runs fail
+      - alert: OrcherWorkflowFailures
         expr: |
           sum(rate(orcher_workflows_failed_total[5m]))
           /
-          (sum(rate(orcher_workflows_completed_total[5m])) + sum(rate(orcher_workflows_failed_total[5m])))
+          (sum(rate(orcher_workflows_failed_total[5m])) + (sum(rate(orcher_workflows_completed_total[5m])) or vector(0)))
           > 0.05
         for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "Workflow failure rate above 5%"
+          summary: "{{ $value | humanizePercentage }} of workflow runs fail"
 
-      # Queue depth growing
-      - alert: QueueDepthHigh
-        expr: orcher_queue_depth > 1000
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Queue {{ $labels.queue }} has {{ $value }} pending items"
-
-      # Database pool near exhaustion
-      - alert: DBPoolExhausted
-        expr: orcher_db_pool_utilization_ratio > 0.90
-        for: 5m
+      # The database doesn't answer
+      - alert: OrcherDatabaseDown
+        expr: orcher_db_health_status == 0
+        for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "Database pool at {{ $value | humanizePercentage }} utilization"
+          summary: "Engine {{ $labels.instance }} can't reach its database"
 
-      # Journal cache hit ratio low
-      - alert: JournalCacheHitRateLow
-        expr: orcher_journal_cache_hit_ratio < 0.80
-        for: 15m
+      # Almost no database connections left
+      - alert: OrcherDatabaseConnections
+        expr: orcher_db_pool_utilization_ratio > 0.9
+        for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "Journal cache hit ratio is {{ $value | humanizePercentage }}"
-
-      # DLQ growing
-      - alert: DLQGrowing
-        expr: orcher_dlq_current_depth > 100
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Dead letter queue has {{ $value }} entries"
+          summary: "Engine {{ $labels.instance }} uses {{ $value | humanizePercentage }} of its database connections"
 ```
 
----
+`OrcherWorkWaiting` is the most useful one. It fires when workers are down, too few, or on the wrong queue. A run that waits for a [release](/guides/core/journaling/versioning) with no workers counts too.
 
-## Next Steps
+## Next steps
 
-- [Prometheus Setup](/guides/observability/metrics/prometheus) — Scrape configuration and useful PromQL queries
-- [Metric Reference](/guides/observability/metrics/reference) — Full list of all exposed metrics
-- [Metrics Overview](/guides/observability/metrics) — Endpoint configuration
+- [Prometheus setup](/guides/observability/metrics/prometheus): scrape configuration and useful queries
+- [Metric reference](/guides/observability/metrics/reference): every metric and its labels
