@@ -8,3 +8,4 @@ publish.workspace = true
 [dependencies]
 orcher-sdk.workspace = true
 serde.workspace = true
+tokio.workspace = true
