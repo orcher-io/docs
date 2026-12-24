@@ -97,3 +97,19 @@ async def charge_or_ask(ctx: WorkflowContext, order_id: str) -> str:
         await ctx.execute_task(tell_customer, message=f"please pay for {order_id}")
         return "asked for another card"
 # [end:failure]
+
+
+# [start:wait]
+from datetime import timedelta
+
+
+@workflow(name="refund_if_approved")
+async def refund_if_approved(ctx: WorkflowContext, order_id: str) -> str:
+    try:
+        approved = await ctx.wait_for_event_with_timeout("refund_approved", timedelta(days=3))
+    except TimeoutError:
+        # Nobody answered in three days.
+        await ctx.execute_task(tell_customer, message=f"your refund for {order_id} is delayed")
+        return "no answer"
+    return "refunded" if approved else "declined"
+# [end:wait]

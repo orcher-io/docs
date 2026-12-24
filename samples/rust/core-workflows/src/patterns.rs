@@ -105,3 +105,29 @@ async fn charge_or_ask(ctx: WorkflowContext, order_id: String) -> Result<String>
     }
 }
 // [end:failure]
+
+// [start:wait]
+use std::time::Duration;
+
+#[workflow]
+async fn refund_if_approved(ctx: WorkflowContext, order_id: String) -> Result<String> {
+    let approved: Option<bool> = ctx
+        .wait_for_event_with_timeout("refund_approved", Duration::from_secs(3 * 24 * 60 * 60))
+        .await?;
+
+    match approved {
+        Some(true) => Ok("refunded".to_string()),
+        Some(false) => Ok("declined".to_string()),
+        // Nobody answered in three days.
+        None => {
+            let _: bool = ctx
+                .execute_task(
+                    tell_customer,
+                    format!("your refund for {order_id} is delayed"),
+                )
+                .await?;
+            Ok("no answer".to_string())
+        }
+    }
+}
+// [end:wait]

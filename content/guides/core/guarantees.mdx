@@ -98,7 +98,7 @@ An event the engine accepts for a running workflow is stored in its journal. It 
 
 - A workflow that fails is not retried unless you give it a retry policy when you start it.
 - A workflow has no time limit unless you set one. It can wait on a timer or an event for as long as you need.
-- A task has no overall time limit unless you set one. The heartbeat timeout covers a worker that died, not a task that is slow.
+- Each attempt of a task has a time limit, 5 minutes unless you set another. If its worker dies, the heartbeat timeout notices sooner. See [Task Configuration](/guides/core/tasks/configuration#time-limits).
 
 ## What Orcher does not promise
 
