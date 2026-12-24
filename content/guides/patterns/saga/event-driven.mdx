@@ -199,7 +199,7 @@ const eventTasks = createTaskRefs(EventSagaTasks);
 // Event-driven saga
 @Workflow()
 class EventDrivenSaga {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     console.log('Starting event-driven saga');
 
     const state = createSagaState(`saga-${order.orderId}`);
@@ -271,6 +271,7 @@ class EventDrivenSaga {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext, TaskContext
 
 @task(name="request_inventory_reservation")
@@ -301,11 +302,14 @@ async def event_driven_saga(ctx: WorkflowContext, order: dict) -> dict:
     }
 
     # Step 1: Reserve inventory (wait for external confirmation)
-    await ctx.execute_task(request_inventory_reservation, order["items"])
+    await ctx.execute_task(request_inventory_reservation, items=order["items"])
 
-    inventory_event = await ctx.wait_for_event_with_timeout(
-        "inventory_result", timeout_ms=300000
-    )
+    try:
+        inventory_event = await ctx.wait_for_event_with_timeout(
+            "inventory_result", timedelta(minutes=5)
+        )
+    except TimeoutError:
+        inventory_event = None
 
     if not inventory_event or inventory_event.get("type") != "InventoryReserved":
         print("Inventory reservation failed or timed out")
@@ -315,11 +319,14 @@ async def event_driven_saga(ctx: WorkflowContext, order: dict) -> dict:
     state["inventory_id"] = inventory_event["inventory_id"]
 
     # Step 2: Authorize payment (wait for external confirmation)
-    await ctx.execute_task(request_payment_authorization, order["amount"])
+    await ctx.execute_task(request_payment_authorization, amount=order["amount"])
 
-    payment_event = await ctx.wait_for_event_with_timeout(
-        "payment_result", timeout_ms=300000
-    )
+    try:
+        payment_event = await ctx.wait_for_event_with_timeout(
+            "payment_result", timedelta(minutes=5)
+        )
+    except TimeoutError:
+        payment_event = None
 
     if not payment_event or payment_event.get("type") != "PaymentAuthorized":
         print("Payment failed, compensating")
@@ -330,11 +337,14 @@ async def event_driven_saga(ctx: WorkflowContext, order: dict) -> dict:
     state["payment_id"] = payment_event["payment_id"]
 
     # Step 3: Create shipment (wait for external confirmation)
-    await ctx.execute_task(request_shipment_creation, order["order_id"])
+    await ctx.execute_task(request_shipment_creation, order_id=order["order_id"])
 
-    shipment_event = await ctx.wait_for_event_with_timeout(
-        "shipment_result", timeout_ms=300000
-    )
+    try:
+        shipment_event = await ctx.wait_for_event_with_timeout(
+            "shipment_result", timedelta(minutes=5)
+        )
+    except TimeoutError:
+        shipment_event = None
 
     if not shipment_event or shipment_event.get("type") != "ShipmentCreated":
         print("Shipment failed, compensating")

@@ -48,14 +48,14 @@ orcher logs wf-abc123 --follow
 ### Monitor Queue Health
 
 ```bash
-# Check queue depths
-orcher queue depth --watch
+# List the workflows on a queue
+orcher queue list --queue payment-tasks
 
-# View queue statistics
+# Count them by status
 orcher queue stats payment-tasks
 
-# See active pollers
-orcher queue pollers payment-tasks --verbose
+# See who polls the queue and what waits on it
+curl http://localhost:8080/api/v1/task-queues/payment-tasks
 ```
 
 ### Server Management
@@ -137,8 +137,10 @@ orcher server start --help
 | `orcher namespace` | `ns` | Manage namespaces |
 | `orcher server` | — | Manage server processes |
 | `orcher queue` | `q` | View and manage task queues |
-| `orcher run` | — | Run workflows locally or remotely |
-| `orcher describe` | `desc` | Show detailed resource info |
+| `orcher release` | — | Check a release against open runs, and promote it |
+| `orcher batch` | — | Act on every workflow that matches a query |
+| `orcher api-key` | — | Issue, list and revoke API keys |
+| `orcher run` | — | Run a workflow on the engine |
 | `orcher logs` | — | View execution logs |
 | `orcher test` | — | Test workflows locally |
 | `orcher status` | — | Show resource status |

@@ -7,7 +7,7 @@ sidebar_label: 'Manifests'
 
 ## Manifests
 
-All manifests live in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/main/infra/k8s/deploy) in the engine repository and are referenced by `kustomization.yaml`. The manifests name the image `orcher/orchestrator`, a placeholder that Kustomize replaces; set it to the published image, `ghcr.io/orcher-io/orcher:0.7.11`, or your own copy of it.
+All manifests live in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/main/infra/k8s/deploy) in the engine repository and are referenced by `kustomization.yaml`. The manifests name the image `orcher/orchestrator`, a placeholder that Kustomize replaces; set it to the published image, `ghcr.io/orcher-io/orcher:0.7.16`, or your own copy of it.
 
 ### Deployment
 
@@ -31,7 +31,7 @@ spec:
         component: coordination
       annotations:
         prometheus.io/scrape: "true"
-        prometheus.io/port: "8080"
+        prometheus.io/port: "9464"
         prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: orchestrator
@@ -41,13 +41,17 @@ spec:
         fsGroup: 1000
       containers:
         - name: orchestrator
-          image: ghcr.io/orcher-io/orcher:0.7.11
+          image: ghcr.io/orcher-io/orcher:0.7.16
           ports:
             - name: grpc
               containerPort: 50051
             - name: http
               containerPort: 8080
+            - name: metrics
+              containerPort: 9464
           env:
+            - name: METRICS_BIND_ADDR
+              value: "0.0.0.0:9464"
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

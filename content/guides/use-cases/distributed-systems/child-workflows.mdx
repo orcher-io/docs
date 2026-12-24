@@ -133,14 +133,14 @@ async fn order_fulfillment(
     order: OrderInput,
 ) -> Result<OrderResult> {
     // Phase 1: Reserve inventory (child workflow)
-    let reservation = ctx.start_child_workflow(
-        reserve_inventory, order.items.clone(),
-    ).await?;
+    let reservation: InventoryReservation = ctx.start_child_workflow(
+        "reserve_inventory", order.items.clone(),
+    ).await?.result().await?;
 
     // Phase 2: Process payment (child workflow)
-    let payment = ctx.start_child_workflow(
-        process_payment, order.payment.clone(),
-    ).await?;
+    let payment: PaymentResult = ctx.start_child_workflow(
+        "process_payment", order.payment.clone(),
+    ).await?.result().await?;
 
     // Phase 3: Ship order (task)
     let tracking = ctx.execute_task(create_shipment, ShipmentInput {
@@ -166,19 +166,19 @@ import {
   Task,
   WorkflowContext,
   createTaskRefs,
-  WorkerBuilder,
+  TaskContext,
 } from '@orcher/sdk';
 
 // Child workflow tasks: Inventory
 @Tasks()
 class InventoryTasks {
   @Task()
-  async checkStock(items: OrderItem[]): Promise<StockResult> {
+  async checkStock(ctx: TaskContext, items: OrderItem[]): Promise<StockResult> {
     return await inventoryClient.checkAvailability(items);
   }
 
   @Task()
-  async reserveItems(req: ReservationRequest): Promise<string> {
+  async reserveItems(ctx: TaskContext, req: ReservationRequest): Promise<string> {
     return await inventoryClient.reserve(req);
   }
 }
@@ -205,12 +205,12 @@ class ReserveInventory {
 @Tasks()
 class PaymentTasks {
   @Task()
-  async chargeCard(input: ChargeInput): Promise<ChargeResult> {
+  async chargeCard(ctx: TaskContext, input: ChargeInput): Promise<ChargeResult> {
     return await paymentClient.charge(input);
   }
 
   @Task()
-  async sendReceipt(chargeId: string): Promise<void> {
+  async sendReceipt(ctx: TaskContext, chargeId: string): Promise<void> {
     await emailClient.sendReceipt(chargeId);
   }
 }
@@ -235,7 +235,7 @@ class ProcessPayment {
 @Tasks()
 class ShippingTasks {
   @Task()
-  async createShipment(input: ShipmentInput): Promise<string> {
+  async createShipment(ctx: TaskContext, input: ShipmentInput): Promise<string> {
     return await shippingClient.create(input);
   }
 }
@@ -247,14 +247,16 @@ const shippingTasks = createTaskRefs(ShippingTasks);
 class OrderFulfillment {
   async run(ctx: WorkflowContext, order: OrderInput): Promise<OrderResult> {
     // Phase 1: Reserve inventory (child workflow)
-    const reservation = await ctx.startChildWorkflow(
-      ReserveInventory, order.items,
+    const reservationHandle = await ctx.startChildWorkflow<InventoryReservation>(
+      'reserve_inventory', order.items,
     );
+    const reservation = await reservationHandle.result();
 
     // Phase 2: Process payment (child workflow)
-    const payment = await ctx.startChildWorkflow(
-      ProcessPayment, order.payment,
+    const paymentHandle = await ctx.startChildWorkflow<PaymentResult>(
+      'process_payment', order.payment,
     );
+    const payment = await paymentHandle.result();
 
     // Phase 3: Ship order (task)
     const tracking = await ctx.executeTask(shippingTasks.createShipment, {
@@ -288,10 +290,10 @@ async def reserve_items(req: ReservationRequest) -> str:
 async def reserve_inventory(
     ctx: WorkflowContext, items: list[OrderItem]
 ) -> InventoryReservation:
-    stock = await ctx.execute_task(check_stock, items)
+    stock = await ctx.execute_task(check_stock, items=items)
     if not stock.all_available:
         raise ValueError(f"Items out of stock: {stock.missing}")
-    reservation_id = await ctx.execute_task(reserve_items, ReservationRequest(
+    reservation_id = await ctx.execute_task(reserve_items, req=ReservationRequest(
         items=items, ttl_minutes=15,
     ))
     return InventoryReservation(reservation_id=reservation_id, items=stock.confirmed)
@@ -310,10 +312,10 @@ async def send_receipt(charge_id: str) -> None:
 async def process_payment(
     ctx: WorkflowContext, input: PaymentInput
 ) -> PaymentResult:
-    charge = await ctx.execute_task(charge_card, ChargeInput(
+    charge = await ctx.execute_task(charge_card, input=ChargeInput(
         amount=input.amount, currency=input.currency, method=input.method,
     ))
-    await ctx.execute_task(send_receipt, charge.id)
+    await ctx.execute_task(send_receipt, charge_id=charge.id)
     return PaymentResult(charge_id=charge.id, status="completed")
 
 # Parent workflow tasks
@@ -327,13 +329,15 @@ async def order_fulfillment(
     ctx: WorkflowContext, order: OrderInput
 ) -> OrderResult:
     # Phase 1: Reserve inventory (child workflow)
-    reservation = await ctx.start_child_workflow(reserve_inventory, order.items)
+    reservation_handle = await ctx.start_child_workflow("reserve_inventory", args=(order.items,))
+    reservation = await reservation_handle.result()
 
     # Phase 2: Process payment (child workflow)
-    payment = await ctx.start_child_workflow(process_payment, order.payment)
+    payment_handle = await ctx.start_child_workflow("process_payment", args=(order.payment,))
+    payment = await payment_handle.result()
 
     # Phase 3: Ship order (task)
-    tracking = await ctx.execute_task(create_shipment, ShipmentInput(
+    tracking = await ctx.execute_task(create_shipment, input=ShipmentInput(
         reservation_id=reservation.reservation_id,
         address=order.shipping_address,
     ))

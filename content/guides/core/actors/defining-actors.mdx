@@ -373,8 +373,8 @@ pub async fn manage_state(ctx: ActorContext) -> Result<()> {
     ctx.state().delete("name").await?;
 
     // List keys with optional prefix
-    let all_keys = ctx.state().list_keys(None).await?;
-    let cart_keys = ctx.state().list_keys(Some("cart:")).await?;
+    let all_keys = ctx.state().list(None).await?;
+    let cart_keys = ctx.state().list(Some("cart:")).await?;
 
     Ok(())
 }

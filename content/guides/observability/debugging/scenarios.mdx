@@ -28,7 +28,7 @@ orcher workflow terminate <execution-id>
 Send an event to a running workflow (for signal-based coordination):
 
 ```bash
-orcher workflow event <execution-id> --name "approval_received" --data '{"approved": true}'
+orcher workflow event <execution-id> --name "approval_received" --payload '{"approved": true}'
 ```
 
 ---
@@ -42,7 +42,7 @@ orcher workflow event <execution-id> --name "approval_received" --data '{"approv
 ```bash
 # View recent task failures
 orcher logs workflow/my-workflow --tasks
-orcher logs workflow/my-workflow --level error --grep "timeout"
+orcher logs workflow/my-workflow | grep -i "timeout"
 ```
 
 **Common causes:**
@@ -61,13 +61,15 @@ orcher logs workflow/my-workflow --journal
 # Check task execution status
 orcher logs workflow/my-workflow --tasks
 
-# Check queue depth (tasks might not be claimed)
-orcher queue depth
-orcher queue pollers <queue-name>
+# See what the run waits on: timers, tasks and their workers
+curl http://localhost:8080/api/v1/executions/<execution-id>/pending
+
+# See who polls the queue, and what waits on it
+curl http://localhost:8080/api/v1/task-queues/<queue-name>
 ```
 
 **Common causes:**
-- **No workers polling the queue** — Check `orcher queue pollers <queue>` for connected workers
+- **No workers polling the queue** — `pollers` is empty in the task queue's answer. See [Queue Monitoring](/guides/operations/queue/monitoring#who-polls-a-queue-and-what-waits-on-it)
 - **Task stuck in `started` state** — Worker may have crashed. The reclaimer will reset stuck tasks after the claim timeout expires.
 - **Waiting for an event** — The workflow called `wait_for_event()` and the event hasn't arrived yet. Use `orcher workflow event` to send it.
 - **Wrong namespace** — Worker and workflow are in different namespaces
@@ -80,15 +82,15 @@ orcher queue pollers <queue-name>
 # Get execution details
 orcher workflow get <execution-id>
 
-# View error logs
-orcher logs workflow/my-workflow --level error
+# View the logs
+orcher logs workflow/my-workflow
 
 # View the journal to see which step failed
 orcher logs workflow/my-workflow --journal
 ```
 
 **Common causes:**
-- Task exceeded max retries — check the dead letter queue via `orcher_dlq_current_depth` metric
+- Task used up its retries: the journal shows each attempt and its error
 - Unhandled error in workflow code — check the error message in execution details
 - Timeout — workflow or task exceeded its configured timeout
 
@@ -158,13 +160,13 @@ Use structured fields (not string interpolation) so logs are machine-parseable i
 
 ```bash
 # Inspect
-orcher describe <resource-type> <name>
-orcher workflow list [--status <status>] [--workflow <name>]
+orcher workflow list [--status <status>] [--type <name>]
 orcher workflow get <execution-id>
+orcher workflow tasks <execution-id>
 orcher workflow history <execution-id>
 
 # Logs
-orcher logs <resource> [--follow] [--level <level>] [--grep <pattern>]
+orcher logs <resource> [--follow]
 orcher logs <resource> --journal          # Event-sourced journal
 orcher logs <resource> --tasks            # Task execution details
 orcher logs <resource> --tail <n>         # Last N entries
@@ -173,12 +175,11 @@ orcher logs <resource> --since <time>     # Time filter
 # Manage
 orcher workflow cancel <execution-id>
 orcher workflow terminate <execution-id>
-orcher workflow event <execution-id> --name <event> --data <json>
+orcher workflow event <execution-id> --name <event> --payload <json>
 
 # Queue inspection
-orcher queue depth
+orcher queue list --queue <queue-name>
 orcher queue stats <queue-name>
-orcher queue pollers <queue-name>
 ```
 
 ---

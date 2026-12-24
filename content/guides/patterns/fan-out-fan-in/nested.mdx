@@ -272,7 +272,7 @@ async def get_store_sales(ctx: TaskContext, store_id: str) -> float:
 async def process_region(ctx: WorkflowContext, region: dict) -> dict:
     # Level 2 Fan-Out: Process each store in parallel
     store_tasks = [
-        ctx.execute_task(get_store_sales, store)
+        ctx.execute_task(get_store_sales, store_id=store)
         for store in region["stores"]
     ]
 
@@ -296,7 +296,7 @@ async def regional_report(ctx: WorkflowContext, regions: list[dict]) -> dict:
     # Level 1 Fan-Out: Process each region as a child workflow
     region_handles = []
     for region in regions:
-        handle = await ctx.start_child_workflow("process_region", region)
+        handle = await ctx.start_child_workflow("process_region", args=(region,))
         region_handles.append(handle)
 
     # Level 1 Fan-In: Collect regional results

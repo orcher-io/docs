@@ -44,7 +44,7 @@ pub async fn process_order_bad(
 // Good - Child receives all necessary data
 @Workflow()
 class ProcessOrder {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
     await ctx.executeTask(tasks.validateOrder, order);
     await ctx.executeTask(tasks.chargePayment, order.total);
     return { orderId: order.id, status: 'success' };
@@ -54,7 +54,7 @@ class ProcessOrder {
 // Bad - Child depends on external state
 @Workflow()
 class ProcessOrderBad {
-  async execute(ctx: WorkflowContext, orderId: string): Promise<OrderResult> {
+  async run(ctx: WorkflowContext, orderId: string): Promise<OrderResult> {
     const order = await fetchFromDatabase(orderId); // Brittle!
     // ...
   }

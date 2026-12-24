@@ -149,7 +149,7 @@ interface ProcessingResult {
 
 @Workflow()
 class ResilientOrderProcessing {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<ProcessingResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<ProcessingResult> {
     const results: ProcessingResult = {
       success: false,
       errors: [],
@@ -254,11 +254,7 @@ async def resilient_order_processing(ctx: WorkflowContext, order: dict) -> dict:
 
 When debugging production issues, you want to see the full execution tree — which children a parent spawned, their current status, and whether any grandchildren are stuck.
 
-<Admonition type="note">
-
-The snippets below show the *shape* of a recursive tree walk — they are conceptual pseudocode, not a copy-paste API. The client type is `Client` (not `OrcherClient`); per-workflow status is read through a workflow handle (`client.get_workflow(id)` / `getWorkflowHandle({ workflowId })` / `get_workflow_handle(id)`, then `handle.status()`); and the SDK does not currently expose a parent's child-workflow IDs for automatic recursion — track child IDs yourself (return them from the parent, or record them in your own store) to walk the tree.
-
-</Admonition>
+A handle reads one workflow's state. The SDKs don't list a parent's children, so choose the children's workflow ids when you start them, or return them from the parent, and look each one up:
 
 <Tabs
   scrollable
@@ -270,135 +266,19 @@ The snippets below show the *shape* of a recursive tree walk — they are concep
 
 <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::client::OrcherClient;
-use anyhow::Result;
-
-async fn monitor_workflow_tree(parent_id: &str) -> Result<()> {
-    let client = OrcherClient::new("localhost:50051").await?;
-
-    // Get parent workflow status
-    let parent_status = client
-        .get_workflow_status(parent_id)
-        .await?;
-
-    println!("Parent Workflow: {}", parent_id);
-    println!("  State: {}", parent_status.state);
-    println!("  Started: {}", parent_status.started_at);
-
-    // Query all child workflows
-    if let Some(child_ids) = parent_status.child_workflow_ids {
-        println!("\nChild Workflows: {}", child_ids.len());
-
-        for child_id in child_ids {
-            let child_status = client.get_workflow_status(&child_id).await?;
-
-            println!("  └─ Child: {}", child_id);
-            println!("     State: {}", child_status.state);
-            println!("     Started: {}", child_status.started_at);
-
-            // Check for grandchildren
-            if let Some(grandchild_ids) = child_status.child_workflow_ids {
-                println!("     Grandchildren: {}", grandchild_ids.len());
-
-                for grandchild_id in grandchild_ids {
-                    let grandchild_status = client
-                        .get_workflow_status(&grandchild_id)
-                        .await?;
-
-                    println!("       └─ Grandchild: {}", grandchild_id);
-                    println!("          State: {}", grandchild_status.state);
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
-```
+<$CodeSample path="rust/core-clients/src/lib.rs" region="tree" />
 
 </TabPanel>
 
 <TabPanel id="typescript" label="TypeScript">
 
-```typescript
-import { OrcherClient } from '@orcher/sdk';
-
-async function monitorWorkflowTree(parentId: string): Promise<void> {
-  const client = new OrcherClient('localhost:50051');
-
-  // Get parent workflow status
-  const parentStatus = await client.getWorkflowStatus(parentId);
-
-  console.log(`Parent Workflow: ${parentId}`);
-  console.log(`  State: ${parentStatus.state}`);
-  console.log(`  Started: ${parentStatus.startedAt}`);
-
-  // Query all child workflows
-  if (parentStatus.childWorkflowIds) {
-    console.log(`\nChild Workflows: ${parentStatus.childWorkflowIds.length}`);
-
-    for (const childId of parentStatus.childWorkflowIds) {
-      const childStatus = await client.getWorkflowStatus(childId);
-
-      console.log(`  └─ Child: ${childId}`);
-      console.log(`     State: ${childStatus.state}`);
-      console.log(`     Started: ${childStatus.startedAt}`);
-
-      // Check for grandchildren
-      if (childStatus.childWorkflowIds) {
-        console.log(`     Grandchildren: ${childStatus.childWorkflowIds.length}`);
-
-        for (const grandchildId of childStatus.childWorkflowIds) {
-          const grandchildStatus = await client.getWorkflowStatus(grandchildId);
-
-          console.log(`       └─ Grandchild: ${grandchildId}`);
-          console.log(`          State: ${grandchildStatus.state}`);
-        }
-      }
-    }
-  }
-}
-```
+<$CodeSample path="typescript/src/core-clients/clients.ts" region="tree" />
 
 </TabPanel>
 
 <TabPanel id="python" label="Python">
 
-```python
-from orcher import OrcherClient
-
-async def monitor_workflow_tree(parent_id: str) -> None:
-    client = OrcherClient("localhost:50051")
-
-    # Get parent workflow status
-    parent_status = await client.get_workflow_status(parent_id)
-
-    print(f"Parent Workflow: {parent_id}")
-    print(f"  State: {parent_status.state}")
-    print(f"  Started: {parent_status.started_at}")
-
-    # Query all child workflows
-    if parent_status.child_workflow_ids:
-        print(f"\nChild Workflows: {len(parent_status.child_workflow_ids)}")
-
-        for child_id in parent_status.child_workflow_ids:
-            child_status = await client.get_workflow_status(child_id)
-
-            print(f"  └─ Child: {child_id}")
-            print(f"     State: {child_status.state}")
-            print(f"     Started: {child_status.started_at}")
-
-            # Check for grandchildren
-            if child_status.child_workflow_ids:
-                print(f"     Grandchildren: {len(child_status.child_workflow_ids)}")
-
-                for grandchild_id in child_status.child_workflow_ids:
-                    grandchild_status = await client.get_workflow_status(grandchild_id)
-
-                    print(f"       └─ Grandchild: {grandchild_id}")
-                    print(f"          State: {grandchild_status.state}")
-```
+<$CodeSample path="python/core_clients/clients.py" region="tree" />
 
 </TabPanel>
 

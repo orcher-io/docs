@@ -126,7 +126,7 @@ A label identifying the version of a workflow's code, recorded with each executi
 
 ### Orchestrator
 
-The control-plane server. It stores journals, dispatches work, and coordinates executions. It exposes a gRPC API on port `50051` and an HTTP endpoint on port `8001` for health and metrics.
+The control-plane server. It stores journals, dispatches work, and coordinates executions. It exposes a gRPC API on port `50051` the REST API, dashboard and health checks on port `8080`, and metrics on port `9464`.
 
 ### Worker
 

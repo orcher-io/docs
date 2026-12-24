@@ -154,27 +154,28 @@ import {
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class ApprovalTasks {
   @Task()
-  async submitForReview(report: ExpenseReport): Promise<void> {
+  async submitForReview(ctx: TaskContext, report: ExpenseReport): Promise<void> {
     await emailClient.notifyManager(report.managerId, report.id);
   }
 
   @Task()
-  async reimburseEmployee(input: ReimbursementInput): Promise<string> {
+  async reimburseEmployee(ctx: TaskContext, input: ReimbursementInput): Promise<string> {
     return await payrollClient.reimburse(input);
   }
 
   @Task()
-  async notifyRejection(input: RejectionNotice): Promise<void> {
+  async notifyRejection(ctx: TaskContext, input: RejectionNotice): Promise<void> {
     await emailClient.sendRejection(input);
   }
 
   @Task()
-  async escalateToDirector(reportId: string): Promise<void> {
+  async escalateToDirector(ctx: TaskContext, reportId: string): Promise<void> {
     await emailClient.escalate(reportId);
   }
 }
@@ -246,6 +247,7 @@ orcher workflow event <execution-id> \
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 
 @task
@@ -269,21 +271,21 @@ async def expense_approval(
     ctx: WorkflowContext, report: ExpenseReport
 ) -> ApprovalResult:
     # Submit for manager review
-    await ctx.execute_task(submit_for_review, report)
+    await ctx.execute_task(submit_for_review, report=report)
 
     # Wait up to 3 days for manager approval
     try:
         event = await ctx.wait_for_event_with_timeout(
-            "manager_approval", timeout_ms=3 * 24 * 3600 * 1000,
+            "manager_approval", timedelta(days=3),
         )
 
         if event["approved"]:
-            txn_id = await ctx.execute_task(reimburse_employee, ReimbursementInput(
+            txn_id = await ctx.execute_task(reimburse_employee, input=ReimbursementInput(
                 employee_id=report.employee_id, amount=report.amount,
             ))
             return ApprovalResult.approved(txn_id)
         else:
-            await ctx.execute_task(notify_rejection, RejectionNotice(
+            await ctx.execute_task(notify_rejection, input=RejectionNotice(
                 employee_id=report.employee_id,
                 reason=event.get("comments", ""),
             ))
@@ -291,14 +293,14 @@ async def expense_approval(
 
     except TimeoutError:
         # Timeout — escalate to director
-        await ctx.execute_task(escalate_to_director, report.id)
+        await ctx.execute_task(escalate_to_director, report_id=report.id)
 
         escalated = await ctx.wait_for_event_with_timeout(
-            "director_approval", timeout_ms=7 * 24 * 3600 * 1000,
+            "director_approval", timedelta(days=7),
         )
 
         if escalated["approved"]:
-            txn_id = await ctx.execute_task(reimburse_employee, ReimbursementInput(
+            txn_id = await ctx.execute_task(reimburse_employee, input=ReimbursementInput(
                 employee_id=report.employee_id, amount=report.amount,
             ))
             return ApprovalResult.approved(txn_id)

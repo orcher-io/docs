@@ -1,13 +1,13 @@
 ---
 id: 'journaling-versioning'
 title: 'Workflow Versioning'
-description: 'Pin an in-flight workflow execution to the code release that started it, so replay never runs against code the journal was not written by.'
+description: 'Bind open workflow runs to a code release, check a new release against them, and move the ones it replays.'
 sidebar_label: 'Versioning'
 ---
 
 A running workflow replays its journal. If you deploy new workflow code while executions are still in flight, those executions resume against code that did not write their history. When the new code asks for different steps, the worker detects it and the execution stops making progress until code that matches its journal is running again (see [Guarantees](/guides/core/guarantees#changing-workflow-code-while-runs-are-open)).
 
-Versioning lets both releases run side by side so that never happens. A worker declares the **code release** it is running; the server records that release on an execution the first time the worker claims it, and from then on only workers declaring the same release are given that execution.
+Versioning lets both releases run side by side so that never happens. A worker declares the **code release** it is running; the server records that release on an execution the first time the worker claims it. From then on, only workers declaring the same release run it, until a newer release proves that its code [replays the run](#moving-open-runs).
 
 <Admonition type="note">
 
@@ -65,10 +65,10 @@ An empty or whitespace-only value counts as *not declared*. This matters more th
 
 <StepsDiagram
   label="An execution starts unbound, is bound to release v1 by the first worker that claims it, is refused to a v2 worker while it is suspended, and is claimed again by a v1 worker"
-  caption="The first claim is the only write that ever sets the binding. A bound execution never moves to another release."
+  caption="The first claim sets the binding. Here the queue has no current release, so the execution stays on v1."
   columns={[
     {
-      title: 'One execution: bound on first claim, never moved',
+      title: 'One execution, bound on its first claim',
       steps: [
         { title: 'The execution starts', note: 'not bound to a release yet' },
         { title: 'A worker on v1 claims it', note: 'the engine binds it to v1', accent: true },
@@ -81,18 +81,18 @@ An empty or whitespace-only value counts as *not declared*. This matters more th
 
 ## What the server does
 
-**Binds on first claim, and never rebinds.** The first worker to claim an execution stamps its release onto it. A later claim by a worker on a different release cannot move an in-flight execution onto new code — that rebinding is exactly the divergence this exists to prevent.
+**Binds on first claim.** The first worker to claim an execution stamps its release onto it. The binding changes in two cases only: the queue's current release [replays the run](#moving-open-runs), or you [rebind it](#unsticking-an-execution) yourself.
 
-**Routes claims by that binding.** An execution bound to a release is only handed to a worker declaring the same release. An execution with no binding stays claimable by anyone.
+**Routes claims by that binding.** An execution bound to a release is handed to a worker declaring the same release, or offered to one on the queue's current release that first has to replay it. An execution with no binding stays claimable by anyone.
 
 <RoutingDiagram
-  label="When a worker declaring release v2 polls, an execution bound to v2 is claimed, one bound to v1 is refused, and an unbound one is routed by the queue's current release"
-  caption="The binding protects replay, and nothing overrides it. The current release steers only work that is not bound yet."
+  label="When a worker declaring release v2 polls, an execution bound to v2 is claimed, one bound to v1 waits for v1 or for v2 to replay it, and an unbound one is routed by the queue's current release"
+  caption="The binding protects replay. Only a release that is current and replays the run can take it over."
   source={{ title: 'A worker polls, declaring v2' }}
   by="is the execution bound to a release?"
   paths={[
     { title: 'Bound to v2', note: 'claimed' },
-    { title: 'Bound to v1', note: 'refused: it waits for v1' },
+    { title: 'Bound to v1', note: 'offered to v2 only if v2 is current; otherwise it waits for v1' },
     { title: 'Not bound', note: 'by the current release' },
   ]}
   footer="Not bound: claimed and bound to v2 when v2 is the current release, or when the queue has none"
@@ -102,7 +102,7 @@ An empty or whitespace-only value counts as *not declared*. This matters more th
 
 ## The trade-off worth understanding
 
-A bound execution whose release has no running workers **waits**. It is not handed to a worker on a different release.
+A bound execution whose release has no running workers **waits**. It is not handed to a worker on a different release, unless that release is current and replays it.
 
 That is deliberate. The alternative — letting a mismatched worker take it once none match — trades a stall you can plan for with one you cannot:
 
@@ -137,7 +137,7 @@ Sending `null` (or a blank string) clears the policy and returns the queue to "a
 
 <Admonition type="note">
 
-This decides where **new** work goes, never where running work continues. An execution already bound to an older release keeps running on that release — that is the guarantee, and a queue policy does not override it.
+This decides where **new** work goes. Open runs of an older release can move there too, when the new code replays them. See [Moving open runs](#moving-open-runs).
 
 </Admonition>
 
@@ -191,17 +191,59 @@ orcher release check v1.5.0-0f1e2d -Q orders && orcher release promote v1.5.0-0f
 
 Without a check, with one still running, or with one that found a diverging run, promotion is refused and says why. `--force` promotes anyway. `orcher release current -Q orders` shows the current release, and `--clear` removes it so any release may take new work.
 
-Promoting changes where **new** runs go. Runs already bound to another release stay on it, as described above.
+Promoting changes where **new** runs go. It also lets open runs move to the release, as the next section describes.
+
+## Moving open runs
+
+Since engine 0.7.16, a fix can reach runs that are already open. When a run bound to an older release has something to do next, the engine offers it to a worker of the queue's current release:
+
+- If that code replays the run's whole history, the run moves to the current release and continues there.
+- If it doesn't, the run stays on its own release, whose workers take it back at once. The engine never offers it to that release again, and the run isn't shown as blocked.
+
+A release check that finds a diverging run keeps that run where it is in the same way.
+
+After you promote a release, it can take up to a minute before its workers take over open runs, because a worker that is already waiting for work asks again only when that wait ends.
+
+A run moves only when workers of the current release ask for such runs. Workers on Rust SDK 0.18.6 do, with `orcher-sdk-core` 0.27.2 or later. If your `Cargo.lock` still has 0.27.1, run `cargo update -p orcher-sdk-core`. TypeScript SDK 0.5.25 and Python SDK 0.5.4 include an older core and need a new SDK release first, so their runs stay on the release they started on.
+
+### Choose which runs move
+
+Each queue has a move policy:
+
+| Policy | What happens to open runs |
+| --- | --- |
+| `checked` | The default. A run moves at its next step if the current release's code replays it |
+| `pinned` | Every run stays on the release it started on |
+| `manual` | Runs move only when you ask for it |
+
+```bash
+curl -X PUT http://localhost:8080/api/v1/task-queues/orders/move-policy \
+  -H 'content-type: application/json' \
+  -d '{"policy": "manual"}'
+```
+
+Add `"workflowType": "checkout"` to set it for one workflow type, which then overrides the queue. Send `null` as the policy to go back to the default.
+
+To move runs by hand, check the release first, then move the runs that the check found safe:
+
+```bash
+orcher release check v1.5.0-0f1e2d -Q orders
+curl -X POST http://localhost:8080/api/v1/task-queues/orders/releases/v1.5.0-0f1e2d/move
+# {"taskQueue":"orders","namespace":"default","versionId":"v1.5.0-0f1e2d",
+#  "moved":48,"changedSinceCheck":2}
+```
+
+`changedSinceCheck` counts runs that went on since the check, so they weren't moved. Run a new check to include them.
 
 ## Rolling out a new release
 
 1. Deploy workers on the new release.
 2. **Check it** with `orcher release check`. If a run diverges, the report names the call: guard the change with [`patched`](#changing-code-that-open-runs-depend-on), redeploy, and check again.
-3. **Promote it** with `orcher release promote`, which sets the queue's current release. New executions now bind to it, and the old release starts draining.
+3. **Promote it** with `orcher release promote`, which sets the queue's current release. New executions now bind to it, [open runs move to it](#moving-open-runs) where its code replays them, and the old release drains.
 4. **Keep the old-release workers running** until the executions bound to them finish.
 5. Retire the old-release workers once nothing is waiting on that release.
 
-Long-running workflows are the case to watch — an execution that sleeps for a week keeps its original release for that week, and retiring those workers early is what causes a stall.
+Long-running workflows are the case to watch. An execution that sleeps for a week can move only when it wakes, so it keeps its original release until then. Retiring those workers early is what causes a stall.
 
 Without step 3 the rollout still works, but the old release keeps picking up new work until you stop it, so it never finishes draining.
 
