@@ -22,29 +22,23 @@ sidebar_label: 'Best Practices'
 
 ### Storage Growth
 
-Monitor journal size and implement retention policies:
+Find the runs with the longest history:
 
 ```sql
 -- Check journal size per workflow
 SELECT
   workflow_id,
+  execution_id,
   COUNT(*) AS entry_count,
   MIN(created_at) AS oldest_entry,
   MAX(created_at) AS newest_entry
 FROM workflow_execution_journal
-GROUP BY workflow_id
+GROUP BY workflow_id, execution_id
 ORDER BY entry_count DESC
 LIMIT 20;
-
--- Archive old completed workflows
-DELETE FROM workflow_execution_journal
-WHERE workflow_id IN (
-  SELECT workflow_id
-  FROM workflow_executions
-  WHERE status = 'COMPLETED'
-    AND completed_at < NOW() - INTERVAL '90 days'
-);
 ```
+
+The engine deletes the journal of a finished run by itself, after 90 days by default. See [Automatic clean-up](/guides/operations/storage/operations#automatic-clean-up). Don't delete entries yourself, because an open run needs all of them to continue.
 
 ---
 

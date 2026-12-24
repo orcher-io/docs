@@ -38,7 +38,7 @@ When running with Docker Compose, view service logs:
 
 ```bash
 # Orchestrator logs (gRPC and REST API)
-docker compose logs -f orchestrator
+docker compose logs -f orcher
 
 # All services
 docker compose logs -f
@@ -46,23 +46,27 @@ docker compose logs -f
 
 ## Database
 
-Execution logs are stored in the `workflow_execution_logs` table and can be queried directly:
+The engine writes a line to the `workflow_execution_logs` table for each step of a run. The levels are in lower case:
 
 ```sql
--- Recent errors
-SELECT timestamp, level, message
-FROM workflow_execution_logs
-WHERE level = 'ERROR'
-  AND timestamp > NOW() - INTERVAL '1 hour'
-ORDER BY timestamp DESC
+-- Errors of the last hour
+SELECT l.timestamp, w.workflow_id, l.message
+FROM workflow_execution_logs l
+JOIN workflow_executions w ON w.execution_id = l.execution_id
+WHERE l.level = 'error'
+  AND l.timestamp > NOW() - INTERVAL '1 hour'
+ORDER BY l.timestamp DESC
 LIMIT 50;
 
--- Timeline for a specific workflow
-SELECT timestamp, level, message
-FROM workflow_execution_logs
-WHERE workflow_id = 'my-workflow-id'
-ORDER BY timestamp ASC;
+-- Everything one workflow did
+SELECT l.timestamp, l.level, l.message
+FROM workflow_execution_logs l
+JOIN workflow_executions w ON w.execution_id = l.execution_id
+WHERE w.workflow_id = 'order-42'
+ORDER BY l.timestamp;
 ```
+
+Your workers' own log lines aren't in this table. The engine deletes these rows after [30 days](/guides/operations/storage/operations#automatic-clean-up).
 
 ---
 
