@@ -26,11 +26,11 @@ Recommended production topology:
 
 ### Prometheus on Managed Kubernetes
 
-All orchestrator pods expose metrics at `/metrics` on port 8080 with Prometheus scrape annotations. If you use the Prometheus Operator (common on EKS, GKE, AKS), add a ServiceMonitor:
+All orchestrator pods expose metrics at `/metrics` on port 9464 with Prometheus scrape annotations. If you use the Prometheus Operator (common on EKS, GKE, AKS), add a PodMonitor. It scrapes the pods directly, so the metrics port stays out of the service:
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
+kind: PodMonitor
 metadata:
   name: orchestrator
   namespace: orcher
@@ -38,8 +38,8 @@ spec:
   selector:
     matchLabels:
       app: orchestrator
-  endpoints:
-    - port: http
+  podMetricsEndpoints:
+    - port: metrics
       interval: 10s
       path: /metrics
 ```

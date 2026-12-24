@@ -18,7 +18,7 @@ Orcher runs on any cloud platform that supports containers and PostgreSQL. The o
 
 A cloud deployment consists of two components:
 
-1. **Orchestrator** — Stateless container(s) running the `orchestrator` binary. Exposes gRPC (50051) for SDK workers and HTTP (8080) for health/metrics.
+1. **Orchestrator** — Stateless container(s) running the `orchestrator` binary. Exposes gRPC (50051) for SDK workers, HTTP (8080) for the REST API and health checks, and metrics (9464).
 2. **PostgreSQL** — Primary data store for workflow state, journal, task executions. Use a managed service with automated backups and failover.
 
 SDK workers run wherever your application code runs (ECS tasks, Kubernetes pods, serverless functions, VMs) and connect to the orchestrator's gRPC endpoint.
@@ -55,28 +55,28 @@ Images are tagged by branch, PR number, commit SHA, and `latest`.
 For production, mirror to your cloud provider's registry:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.11
+docker pull ghcr.io/orcher-io/orcher:0.7.16
 
 # AWS ECR
 aws ecr get-login-password | docker login --username AWS --password-stdin 123456789.dkr.ecr.us-east-1.amazonaws.com
-docker tag ghcr.io/orcher-io/orcher:0.7.11 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.11
-docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.16 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.16
+docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.16
 
 # GCP Artifact Registry
-docker tag ghcr.io/orcher-io/orcher:0.7.11 us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.11
-docker push us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.16 us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.16
+docker push us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.16
 
 # Azure ACR
 az acr login --name yourregistry
-docker tag ghcr.io/orcher-io/orcher:0.7.11 yourregistry.azurecr.io/orcher:0.7.11
-docker push yourregistry.azurecr.io/orcher:0.7.11
+docker tag ghcr.io/orcher-io/orcher:0.7.16 yourregistry.azurecr.io/orcher:0.7.16
+docker push yourregistry.azurecr.io/orcher:0.7.16
 ```
 
 Update the Kustomize image reference to pull from your cloud registry:
 
 ```bash
 cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.11
+kustomize edit set image orcher/orchestrator=123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.16
 kubectl apply -k .
 ```
 

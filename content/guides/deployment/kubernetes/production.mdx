@@ -14,15 +14,15 @@ Pods are annotated for automatic Prometheus discovery:
 ```yaml
 annotations:
   prometheus.io/scrape: "true"
-  prometheus.io/port: "8080"
+  prometheus.io/port: "9464"
   prometheus.io/path: "/metrics"
 ```
 
-If you use the Prometheus Operator, add a ServiceMonitor:
+If you use the Prometheus Operator, add a PodMonitor. It scrapes the pods directly, so the metrics port stays out of the service:
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
+kind: PodMonitor
 metadata:
   name: orchestrator
   namespace: orcher
@@ -30,8 +30,8 @@ spec:
   selector:
     matchLabels:
       app: orchestrator
-  endpoints:
-    - port: http
+  podMetricsEndpoints:
+    - port: metrics
       interval: 10s
       path: /metrics
 ```
@@ -43,7 +43,7 @@ spec:
 | `/health/live` | Liveness — is the process alive? | `livenessProbe` |
 | `/health/ready` | Readiness — can it accept traffic? | `readinessProbe` |
 | `/health` | General health check | Manual verification |
-| `/metrics` | Prometheus metrics | Prometheus scraper |
+| `/metrics` on port 9464 | Prometheus metrics | Prometheus scraper |
 
 Test health from inside the cluster:
 
@@ -53,7 +53,15 @@ kubectl port-forward -n orcher service/orchestrator 8080:8080
 # In another terminal
 curl http://localhost:8080/health/live
 curl http://localhost:8080/health/ready
-curl http://localhost:8080/metrics
+```
+
+Metrics are on their own port, which the service doesn't expose:
+
+```bash
+kubectl port-forward -n orcher deployment/orchestrator 9464:9464
+
+# In another terminal
+curl http://localhost:9464/metrics
 ```
 
 ---
@@ -95,14 +103,14 @@ The quick start uses `kubectl create secret` for simplicity. In production, use 
 Push to a private registry and update the Kustomize image reference:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.11
-docker tag ghcr.io/orcher-io/orcher:0.7.11 your-registry/orcher:0.7.11
-docker push your-registry/orcher:0.7.11
+docker pull ghcr.io/orcher-io/orcher:0.7.16
+docker tag ghcr.io/orcher-io/orcher:0.7.16 your-registry/orcher:0.7.16
+docker push your-registry/orcher:0.7.16
 ```
 
 ```bash
 cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.11
+kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.16
 kubectl apply -k .
 ```
 
@@ -128,7 +136,13 @@ spec:
         - namespaceSelector: {}
       ports:
         - port: 50051  # gRPC from SDK workers
-        - port: 8080   # Metrics from Prometheus
+        - port: 8080   # REST API and dashboard
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 9464   # Metrics, only from Prometheus's namespace
   egress:
     - to:
         - namespaceSelector: {}
