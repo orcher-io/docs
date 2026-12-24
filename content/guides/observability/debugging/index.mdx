@@ -7,7 +7,7 @@ sidebar_label: 'Debugging Workflows'
 
 Orcher provides CLI tools and database-backed logs for debugging workflow executions. You can inspect execution state, view the event-sourced journal, stream real-time logs, query task execution details, and understand replay behavior — all without modifying your workflow code.
 
-- **Describe resources** — `orcher describe` shows detailed workflow, task, and execution information
+- **Inspect a run** — `orcher workflow get` shows a run's status, input, result and what it is waiting on
 - **View logs** — `orcher logs` streams text logs, journal entries, or task execution details
 - **Workflow history** — `orcher workflow history` shows the event-sourced journal for replay analysis
 - **Execution management** — Cancel, terminate, or send events to running workflows
@@ -16,15 +16,19 @@ Orcher provides CLI tools and database-backed logs for debugging workflow execut
 
 ## Inspecting Executions
 
-### Describe a Workflow Execution
+### Get One Execution
 
-Use `orcher describe` (alias: `desc`) to get detailed information about a workflow execution:
+`orcher workflow get` (aliases: `describe`, `info`) shows a run's status and timing. `--full` adds its input and pending work:
 
 ```bash
-orcher describe workflow my-workflow-id
+orcher workflow get my-workflow-id --full
 ```
 
-This shows execution status, input/output, timing, and step-level details fetched from the orchestrator.
+To see the tasks it ran, with their status, attempts and time taken:
+
+```bash
+orcher workflow tasks my-workflow-id
+```
 
 ### List Workflow Executions
 
@@ -38,17 +42,8 @@ orcher workflow list
 orcher workflow list --status running
 orcher workflow list --status failed
 
-# Filter by workflow name
-orcher workflow list --workflow order-processing
-```
-
-### Get Execution Details
-
-Get detailed info about a specific execution:
-
-```bash
-# Detailed execution info (aliases: describe, info)
-orcher workflow get <execution-id>
+# Filter by workflow type
+orcher workflow list --type order-processing
 ```
 
 ---

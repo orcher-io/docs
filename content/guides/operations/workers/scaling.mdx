@@ -70,12 +70,12 @@ spec:
 ### When to Scale
 
 **Scale up when:**
-- Queue depth is consistently growing (`orcher_queue_depth` metric)
-- Task latency exceeds your SLA (`orcher_task_duration_seconds`)
+- Ready work waits longer and longer (`orcher_tasks_oldest_ready_seconds`)
+- Task latency exceeds your SLA (`orcher_schedule_to_start_seconds`)
 - CPU usage is above 70% across workers
 
 **Scale down when:**
-- Queue depth is consistently zero
+- Ready work is always picked up at once
 - CPU usage is below 30% for several minutes
 - Most pollers return empty (no work available)
 
