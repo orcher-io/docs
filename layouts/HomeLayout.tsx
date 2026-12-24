@@ -9,7 +9,7 @@ import { SidebarSkeleton } from './MainSkeleton'
 /**
  * The hero shows the quickstart's workflow: the `hero` region of its sample
  * files, which CI compiles against the published SDKs. The quickstart page
- * includes the same files, except Go's until the quickstart repository has it.
+ * includes the same files.
  */
 const HERO_SAMPLES = [
   { id: 'rust', label: 'Rust', file: 'worker.rs', lang: 'rust', path: 'rust/quickstart/src/bin/worker.rs' },
