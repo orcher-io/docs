@@ -21,18 +21,13 @@ scrape_configs:
       - targets: ['orcher:9464']
 ```
 
-For infrastructure metrics, add exporters for your backing services:
+For infrastructure metrics, add an exporter for PostgreSQL:
 
 ```yaml
   # PostgreSQL (via postgres_exporter)
   - job_name: 'postgres'
     static_configs:
       - targets: ['postgres-exporter:9187']
-
-  # PgBouncer (via pgbouncer_exporter)
-  - job_name: 'pgbouncer'
-    static_configs:
-      - targets: ['pgbouncer-exporter:9127']
 ```
 
 ## Kubernetes

@@ -105,10 +105,9 @@ ORCHER_PG_MIN_CONNECTIONS=20
 
 # Total connections needed = orchestrator_instances * ORCHER_PG_MAX_CONNECTIONS
 # Ensure PostgreSQL max_connections > total needed + buffer
-# With PgBouncer, each orchestrator gets multiplexed connections
 ```
 
-Using PgBouncer in transaction mode is strongly recommended — it supports 1000+ concurrent clients via connection multiplexing.
+The engine image sets 20 and 2 instead. Connect to PostgreSQL directly: a [pooler in transaction mode](/guides/operations/storage#connection-poolers) breaks the engine's notifications.
 
 ### Memory
 
@@ -124,9 +123,9 @@ The `HighPerfCache` keeps hot workflow state in memory. Memory usage scales with
 
 ### Scaling Characteristics
 
-**Single node:** Up to ~100 concurrent workflows with direct PostgreSQL, more with PgBouncer.
+**Single node:** One engine owns every shard.
 
-**Multi-node cluster:** Horizontal scaling via sharding. Each node owns a subset of shards and processes them independently. PostgreSQL becomes the bottleneck at very high throughput — mitigate with PgBouncer and read replicas.
+**Multi-node cluster:** Horizontal scaling via sharding. Each node owns a subset of shards and processes them independently. PostgreSQL becomes the bottleneck at very high throughput — give it more CPU and faster storage, or [spread the shards over several databases](/guides/operations/orchestrator/high-availability#partitioned-persistence-optional).
 
 **Eager dispatch optimization:** When a task completes, the orchestrator can eagerly return the next task in the same gRPC response, saving a poll round trip for sequential workflows.
 
@@ -185,7 +184,7 @@ curl http://localhost:8080/api/v1/task-queues/default
 Common causes:
 - **High outbox depth** — OutboxProcessor can't keep up. Scale orchestrator instances.
 - **Timer backlog** — Many timers firing simultaneously. Increase timer processor throughput.
-- **Connection pool exhaustion** — Use PgBouncer or increase pool size.
+- **Connection pool exhaustion** — Raise `ORCHER_PG_MAX_CONNECTIONS`.
 
 ---
 

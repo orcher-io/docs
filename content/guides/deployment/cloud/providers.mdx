@@ -99,12 +99,12 @@ cd infra/k8s/deploy
 kubectl apply -k .
 ```
 
-Azure Database for PostgreSQL Flexible Server includes built-in PgBouncer — enable it in the server parameters to avoid deploying a separate connection pooler.
+Azure Database for PostgreSQL Flexible Server has a built-in PgBouncer on port 6432. Don't use it for the engine: connect to port 5432, as above. See [connection poolers](/guides/operations/storage#connection-poolers).
 
 ---
 
 ## Next Steps
 
-- [Managed Databases](/guides/deployment/cloud/managed-databases) — PostgreSQL and PgBouncer configuration
+- [Managed Databases](/guides/deployment/cloud/managed-databases) — PostgreSQL settings and connections
 - [Operations](/guides/deployment/cloud/operations) — High availability, monitoring, and secrets management
 - [Cloud Platforms Overview](/guides/deployment/cloud) — Architecture and container image setup

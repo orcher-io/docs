@@ -53,17 +53,13 @@ A refused request gets 403, with a message that names the setting to change.
 
 ## Database Connection
 
-PostgreSQL is the exclusive backend. For production, use PgBouncer for connection multiplexing:
+PostgreSQL is the only backend. Connect to it directly:
 
 ```bash
-# Direct connection
 DATABASE_URL=postgresql://orcher:orcher@localhost:5432/orcher
-
-# Via PgBouncer (recommended for production)
-DATABASE_URL=postgresql://orcher:orcher@localhost:6432/orcher
 ```
 
-The orchestrator uses a pool of up to 80 connections with a statement cache of 256 prepared statements.
+The orchestrator uses a pool of up to 80 connections (20 in the engine image). [Connections](/guides/operations/storage#connections) explains how to size it, and why not to put a pooler in transaction mode in between.
 
 ---
 

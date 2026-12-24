@@ -32,7 +32,7 @@ Orcher scales in two dimensions, and it's important to understand the difference
 **How to scale** (all of this is the *orchestrator* tier — workers are not involved):
 1. **Vertical scale the database**: More CPU = more IOPS
 2. **Scale the orchestrator horizontally**: run multiple orchestrator nodes against the same database (see [Scaling the Orchestrator and Database](#scaling-the-orchestrator-and-database))
-3. **Use connection pooling**: put PgBouncer in front of PostgreSQL for the orchestrator's connections
+3. **Size the connection pool**: give each orchestrator enough [connections](/guides/operations/storage#connections), within PostgreSQL's `max_connections`
 4. **Add read replicas**: offload analytics queries from the primary
 
 **Measure, don't guess.** Start throughput depends on your database, its storage and the workflow's shape, so size from a measurement: the [sdk-core benchmark suite](https://github.com/orcher-io/sdk-core/tree/main/bench) runs standard scenarios against any engine and reports runs per second.
@@ -467,35 +467,9 @@ WHERE workflow_id IN (
 
 ### Connection Pooling
 
-As you add orchestrator nodes (each with its own pool), the connections into PostgreSQL add up. PostgreSQL handles each connection as a separate process, and performance degrades above ~500 connections. A pooler in front of the database keeps this in check. (Workers are never part of this math — they hold no database connections.)
+Each orchestrator node keeps its own pool of connections to PostgreSQL, up to `ORCHER_PG_MAX_CONNECTIONS`. As you add nodes, those pools add up, and their total must stay below PostgreSQL's `max_connections`. Workers are never part of this math, because they hold no database connections.
 
-**Use PgBouncer** (connection pooler), between the orchestrator(s) and PostgreSQL:
-
-```ini
-# pgbouncer.ini
-[databases]
-orcher = host=postgres port=5432 dbname=orcher
-
-[pgbouncer]
-listen_port = 6432
-listen_addr = 0.0.0.0
-
-# Pool mode: transaction (recommended for Orcher)
-pool_mode = transaction
-
-# Pool sizing
-default_pool_size = 25      # Connections per database per user
-max_client_conn = 2000      # Max client connections to PgBouncer
-max_db_connections = 100     # Max connections to PostgreSQL
-
-# Timeouts
-server_idle_timeout = 600
-client_idle_timeout = 0
-```
-
-**Why `transaction` mode**: Orcher uses short transactions (claim workflow, write journal entry, release claim). Transaction mode returns the connection to the pool after each transaction, maximizing reuse.
-
-**Deployment**: Run PgBouncer as a sidecar to each orchestrator node, or as a standalone service between the orchestrator and the database. Workers never connect to it — they reach the orchestrator over gRPC.
+Lower the pool per node or raise `max_connections` when you add nodes. Don't put a pooler such as PgBouncer in transaction mode in between: the orchestrators would miss each other's notifications. [Connections](/guides/operations/storage#connections) has the defaults and the sizing rule.
 
 ---
 

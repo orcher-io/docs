@@ -8,7 +8,7 @@ Orcher uses **PostgreSQL** as its durable, ACID-compliant primary data store. Al
 
 - **PostgreSQL is the source of truth** — Every workflow step, task result, and timer is persisted durably
 - **In-memory caching** — A Moka-based LRU cache (`HighPerfCache`) reduces database roundtrips for hot workflow state
-- **PgBouncer recommended** — Connection multiplexing for production deployments with many concurrent workflows
+- **Direct connections** — Each engine keeps its own pool of connections to PostgreSQL, and needs no pooler in between
 
 ---
 
@@ -44,55 +44,28 @@ Key design patterns used across the schema:
 - **Idempotency keys** — Unique constraints prevent duplicate operations
 - **JSONB attributes** — Flexible metadata with GIN indexes for fast queries
 
-### Connection Configuration
+### Connections
 
-The orchestrator connects to PostgreSQL via the `DATABASE_URL` environment variable:
+Set `DATABASE_URL` to the address of PostgreSQL itself:
 
 ```bash
-# Direct connection
 DATABASE_URL=postgresql://orcher:orcher@localhost:5432/orcher
-
-# Via PgBouncer (recommended for production)
-DATABASE_URL=postgresql://orcher:orcher@localhost:6432/orcher
 ```
 
-Default connection pool settings:
+Each engine keeps a pool of connections open and shares them between all its work. Only engines connect to the database. Workers and clients talk to the engine, so adding workers adds no connections.
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `min_connections` | `10` | Minimum idle connections |
-| `max_connections` | `50` | Maximum connections in pool |
-| `connect_timeout` | `30s` | Timeout for establishing a connection |
-| `max_lifetime` | `1800s` (30 min) | Max time a connection is reused |
-| `idle_timeout` | `600s` (10 min) | Time before idle connections are closed |
-| `acquire_timeout` | `30s` | Timeout for acquiring a connection from the pool |
-| `statement_timeout` | `300s` (5 min) | Max query execution time |
+| Variable | Default | In the engine image | Description |
+|----------|---------|---------------------|-------------|
+| `ORCHER_PG_MAX_CONNECTIONS` | `80` | `20` | Most connections one engine opens |
+| `ORCHER_PG_MIN_CONNECTIONS` | `20` | `2` | Connections it keeps open when idle |
 
-### PgBouncer
+The number of engines times `ORCHER_PG_MAX_CONNECTIONS` must stay below PostgreSQL's `max_connections`, which is 100 by default. Leave some room for migrations and your own sessions. Three engines at 30 connections each fit a default PostgreSQL. If the engines need more, raise `max_connections`.
 
-For production deployments, PgBouncer is strongly recommended. PostgreSQL connections cost ~10 MB each and the default `max_connections` is ~100 — easily exhausted with many concurrent workflows. PgBouncer multiplexes thousands of clients over a smaller pool of actual database connections.
+### Connection poolers
 
-```yaml
-# docker-compose.yml
-services:
-  pgbouncer:
-    image: edoburu/pgbouncer:latest
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://orcher:orcher@postgres:5432/orcher
-      POOL_MODE: transaction
-      MAX_CLIENT_CONN: 1000
-      DEFAULT_POOL_SIZE: 50
-      MIN_POOL_SIZE: 10
-      RESERVE_POOL_SIZE: 10
-      RESERVE_POOL_TIMEOUT: 3
-    ports:
-      - "6432:6432"
-```
+Don't put a pooler in transaction mode, such as PgBouncer with `pool_mode = transaction`, between the engine and PostgreSQL. The engine uses PostgreSQL's `LISTEN` to hear about new work and changes made by other engines, and [transaction mode doesn't support it](https://www.pgbouncer.org/features.html). The engine starts and looks healthy, but it misses those notifications.
 
-Use **transaction mode** — it supports the highest concurrency. Point the orchestrator at PgBouncer's port (6432), not PostgreSQL's port (5432).
+If your platform requires PgBouncer, use `pool_mode = session` and add `extra_float_digits` to `ignore_startup_parameters`. Each connection of the engine then holds one PostgreSQL connection, so the sizing rule above still applies.
 
 ### PostgreSQL Tuning
 

@@ -38,7 +38,7 @@ DATABASE_URL=postgresql://orcher:orcher@postgres:5432/orcher
 
 Every node points at the **same** `DATABASE_URL`. Nodes discover each other through the `cluster_members` table — no service registry or gossip port to configure.
 
-Mind the connection budget: each node opens up to `ORCHER_PG_MAX_CONNECTIONS` (default 80), so `nodes × ORCHER_PG_MAX_CONNECTIONS` must fit under PostgreSQL's `max_connections`. Lower the per-node pool or put PgBouncer in front — see [Monitoring → Connection Pool Sizing](/guides/operations/orchestrator/monitoring).
+Mind the connection budget: each node opens up to `ORCHER_PG_MAX_CONNECTIONS` (default 80), so `nodes × ORCHER_PG_MAX_CONNECTIONS` must fit under PostgreSQL's `max_connections`. The engine image sets 20. Lower the per-node pool or raise `max_connections`; see [connections](/guides/operations/storage#connections).
 
 ### Partitioned persistence (optional)
 

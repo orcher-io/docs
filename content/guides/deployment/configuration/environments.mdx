@@ -38,7 +38,7 @@ Or use `OrchestratorConfig::for_development()` programmatically for shorter time
 The minimum required for production:
 
 ```bash
-DATABASE_URL="postgresql://orcher:PASSWORD@pgbouncer:6432/orcher?sslmode=require" \
+DATABASE_URL="postgresql://orcher:PASSWORD@postgres:5432/orcher?sslmode=require" \
 LOG_FORMAT=json \
 ./orchestrator
 ```
@@ -60,7 +60,7 @@ max_concurrent_tasks = 1000
 heartbeat_timeout_secs = 90
 
 [storage]
-database_url = "postgresql://orcher:PASSWORD@pgbouncer:6432/orcher?sslmode=require"
+database_url = "postgresql://orcher:PASSWORD@postgres:5432/orcher?sslmode=require"
 
 [logging]
 level = "info"
