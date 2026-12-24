@@ -61,11 +61,7 @@ Two rules follow from this:
 
 <SystemDiagram />
 
-1. Your application asks the **engine** to start a workflow. The engine saves the new run in PostgreSQL before it answers.
-2. A **worker** is your own program with an Orcher SDK in it. It asks the engine for work, and gets the run.
-3. The worker runs your workflow function until it needs a task, and tells the engine.
-4. The engine hands the task to a worker, which can be the same one or another. The worker runs it and sends back the result.
-5. The engine records the result, and the run goes on to its next step until the function returns.
+A **worker** is your own program with an Orcher SDK in it. It runs your workflow function until the function needs a task, and tells the engine. The engine hands the task to a worker, which can be the same one or another, and records the result. This goes on step by step until the function returns.
 
 The engine never runs your code, and it keeps everything in PostgreSQL. [Architecture](/guides/getting-started/architecture) has more about each part.
 
