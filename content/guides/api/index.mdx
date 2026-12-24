@@ -1,85 +1,79 @@
 ---
 id: api
 title: REST API
-description: Complete REST API reference for the Orcher orchestration platform
+description: 'Start, inspect and control workflows over HTTP with the Orcher REST API'
 sidebar_label: Overview
 ---
 
-The Orcher REST API provides an HTTP/JSON interface for managing workflows, tasks, schedules, and system operations. It is served by the orchestrator itself, on the same process that serves the gRPC API.
+The engine serves a JSON API over HTTP. Use it to start and control workflows, manage schedules and namespaces, and see what workers are doing, from any language or from a script. Workers and SDK clients use gRPC instead.
 
-## Overview
+The examples come from engine 0.7.16, running with its default settings and an `order` workflow served on the task queue `orders`.
 
-The REST API is the primary interface for interacting with the Orcher orchestration platform from external applications, CLIs, and integrations.
+## Make a request
 
-**Base URL**: `http://localhost:8080/api/v1`
-
-**API Version**: `v1` (current stable)
-
-### Key Features
-
-- **RESTful Design**: Standard HTTP methods (GET, POST, PUT, DELETE)
-- **JSON Format**: All requests and responses use JSON
-- **Authentication**: One authentication layer shared with the gRPC API (API keys, OIDC)
-- **Versioning**: Versioned under `/api/v1`
-
-### Architecture
-
-There is no separate API service: the orchestrator is one process with two listeners.
-
-**HTTP listener (`HTTP_BIND_ADDR` / `--http-addr`, default `127.0.0.1:8080`)**
-
-- REST API under `/api/v1`
-- Health checks: `/health`, `/health/ready`, `/health/live`
-- Prometheus metrics: `/metrics`
-
-**gRPC listener (`GRPC_BIND_ADDR` / `--grpc-addr`, default `127.0.0.1:50051`)**
-
-- Used by SDK clients, workers and the CLI
-- Workers long-poll this listener to pull workflow and task work
-
-Both listeners share one authentication layer, and both read and write the same PostgreSQL database. To scale the REST API, run several orchestrator replicas behind a load balancer — every orchestrator serves REST.
-
----
-
-## Authentication
-
-REST requests go through the same authentication layer as gRPC, configured in the orchestrator's `[security]` section (`auth_mode` = `none`, `api-key`, `oidc`, `mtls` or `api-key-and-mtls`). When `auth_mode` requires a client certificate (`mtls`, `api-key-and-mtls`), the orchestrator serves no REST API. Include your credential in the `Authorization` header:
+The base URL is `http://localhost:8080/api/v1`. Change the address with `HTTP_BIND_ADDR` or `--http-addr`.
 
 ```bash
-GET /api/v1/workflows
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+curl -X POST http://localhost:8080/api/v1/workflows/execute \
+  -H "Content-Type: application/json" \
+  -d '{"workflowName": "order", "taskQueue": "orders", "workflowId": "order-1001", "parameters": "order-1001"}'
 ```
 
-API keys are managed at `/api/v1/api-keys` (scope `api-keys:manage`) or with `orcher api-key create|list|get|revoke`; create the first one with `orchestrator api-key create --name admin --scope '*'`. Scopes: `workflows:read`, `workflows:write`, `workers:run`, `namespaces:manage`, `api-keys:manage`, `*`. See [Authentication & OAuth](/guides/api/authentication) for more.
-
----
-
-## Namespaces
-
-All workflows and tasks execute within a namespace, providing logical isolation for multi-tenancy and environment separation. The default namespace is `default`. See [Namespaces](/guides/api/namespaces) for details.
-
-```bash
-POST /api/v1/workflows/execute
+```json
 {
-  "workflowName": "order-processor",
-  "namespace": "production",
-  ...
+  "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+  "workflowId": "order-1001",
+  "workflowName": "order",
+  "workflowVersion": "latest",
+  "status": "RUNNING",
+  "submittedAt": "2026-12-23T22:09:45Z"
 }
 ```
 
----
+- Requests and responses are JSON, with field names in camelCase.
+- Times are in UTC, in RFC 3339 format.
+- A local engine needs no credential. Before you expose one, [turn on authentication](/guides/api/authentication).
 
-## Next Steps
+## Endpoints
 
-- [Authentication & OAuth](/guides/api/authentication) — JWT, OAuth 2.0, and Device Flow
-- [Namespaces](/guides/api/namespaces) — Multi-tenancy and environment isolation
-- [Workflow Endpoints](/guides/api/workflows) — Execute, monitor, and manage workflow executions
-- [Schedule Endpoints](/guides/api/schedules) — Cron-based recurring workflow executions
-- [Task Endpoints](/guides/api/tasks) — Submit and track tasks
-- [Users](/guides/api/users) — User account management
-- [Organizations](/guides/api/organizations) — Teams, members, and invitations
-- [Registry](/guides/api/registry) — Workflow registration and deployment
-- [Health & System](/guides/api/health) — Health checks and probes
-- [Version & System](/guides/api/system) — Version info and system status
-- [Errors & Limits](/guides/api/errors-and-limits) — Error handling, rate limiting, and pagination
-- [Best Practices & Examples](/guides/api/best-practices) — Usage patterns and code examples
+Paths are relative to `/api/v1`.
+
+### Workflows
+
+| Request | What it does |
+| --- | --- |
+| [`POST /workflows/execute`](/guides/api/workflows#start-a-workflow) | Start a workflow |
+| [`GET /executions`](/guides/api/workflows#list-runs) | List runs |
+| [`GET /executions/counts`](/guides/api/workflows#count-runs) | Count runs by status |
+| [`GET /executions/:id/status`](/guides/api/workflows#get-the-status) | Status of a run |
+| [`GET /executions/:id/result`](/guides/api/workflows#get-the-result) | Result or error of a run |
+| [`GET /executions/:id/pending`](/guides/api/workflows#see-what-a-run-is-waiting-for) | Timers and tasks a run waits for |
+| [`GET /executions/:id/journal`](/guides/api/workflows#read-the-journal) | Every recorded step |
+| [`GET /executions/:id/logs`](/guides/api/workflows#read-the-logs) | Log entries |
+| [`GET /executions/:id/logs/stream`](/guides/api/workflows#stream-the-logs) | Log entries as they happen |
+| [`POST /executions/:id/cancel`](/guides/api/workflows#cancel-a-run) | Ask a run to stop |
+| [`POST /executions/:id/reset`](/guides/api/workflows#reset-a-run) | Run again from an earlier step |
+| [`/batch-operations`](/guides/api/batch-operations) | Cancel, terminate or send an event to many runs |
+
+### Schedules, queues and workers
+
+| Request | What it does |
+| --- | --- |
+| [`/schedules`](/guides/api/schedules) | Start workflows on a cron schedule |
+| [`GET /task-queues/:queue`](/guides/api/task-queues#see-pollers-and-backlog) | Who polls a queue, and what waits on it |
+| [`/task-queues/:queue/current-release`](/guides/api/task-queues#releases) | Choose the release that takes new runs |
+| [`GET /workers`](/guides/api/task-queues#list-workers) | Workers that have registered |
+
+### Administration
+
+| Request | What it does |
+| --- | --- |
+| [`/namespaces`](/guides/api/namespaces) | Create and manage namespaces |
+| [`/api-keys`](/guides/api/authentication#manage-keys) | Create and revoke API keys |
+| [`/health` and `/system`](/guides/api/health) | Health and version |
+
+## Next steps
+
+- [Workflows](/guides/api/workflows): start a run and follow it
+- [Authentication](/guides/api/authentication): API keys, tokens and scopes
+- [Errors](/guides/api/errors-and-limits): status codes and error format

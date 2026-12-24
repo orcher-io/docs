@@ -27,6 +27,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:links
+      - run: pnpm check:endpoints
 
   samples:
     name: Code samples
