@@ -258,43 +258,13 @@ The database is the shared foundation for all of this, so optimizing it matters 
 
 ### Database Performance Tuning
 
-#### Essential Indexes (Orcher Creates These Automatically)
+#### Indexes
 
-These indexes are critical for performance:
+The engine's migrations create every index it needs, and you don't have to add any. If you suspect that one is missing, check that all migrations are applied:
 
-```sql
--- For worker polling (finding pending workflows)
-CREATE INDEX idx_workflow_queue_status
-  ON workflow_queue(status, created_at);
-
--- For retry logic (finding workflows ready to retry)
-CREATE INDEX idx_workflow_queue_retry
-  ON workflow_queue(next_retry_at)
-  WHERE status = 'pending';
-
--- For journal lookups (checking completed steps)
-CREATE INDEX idx_workflow_execution_journal_lookup
-  ON workflow_execution_journal(workflow_id, step_id);
-
--- For analytics (finding workflows by name)
-CREATE INDEX idx_workflow_queue_name
-  ON workflow_queue(workflow_name, created_at);
+```bash
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.17 orcher-migrate status
 ```
-
-**Verify they exist**:
-
-```sql
-SELECT
-  schemaname,
-  tablename,
-  indexname,
-  indexdef
-FROM pg_indexes
-WHERE tablename LIKE 'workflow%'
-ORDER BY tablename, indexname;
-```
-
-If any are missing, create them immediately. Performance degrades significantly without proper indexes.
 
 #### PostgreSQL Configuration for Orcher Workloads
 
@@ -393,24 +363,27 @@ WHERE pending_restart = true;
 
 #### Vacuum Strategy (Critical!)
 
-Orcher generates many inserts. PostgreSQL needs VACUUM to reclaim space and update statistics.
+The engine updates a run's row many times while the run is open. Each update leaves an old copy of the row behind, which PostgreSQL removes with VACUUM.
 
 **The Problem**: Without regular vacuuming, tables bloat (dead tuples accumulate), queries slow down, and disk fills up.
 
 **The Solution**: Aggressive autovacuum configuration.
 
 ```sql
--- Set per-table autovacuum parameters (more aggressive than global)
-ALTER TABLE workflow_queue SET (
-  autovacuum_vacuum_scale_factor = 0.02,  -- Vacuum when 2% of rows are dead
-  autovacuum_analyze_scale_factor = 0.01, -- Analyze when 1% of rows change
-  autovacuum_vacuum_cost_delay = 2        -- Faster vacuuming
+-- Rows that change often: vacuum when 2% of them are dead
+ALTER TABLE workflow_executions SET (
+  autovacuum_vacuum_scale_factor = 0.02,
+  autovacuum_analyze_scale_factor = 0.01
+);
+ALTER TABLE task_executions SET (
+  autovacuum_vacuum_scale_factor = 0.02,
+  autovacuum_analyze_scale_factor = 0.01
 );
 
+-- Rows are added and never changed
 ALTER TABLE workflow_execution_journal SET (
-  autovacuum_vacuum_scale_factor = 0.05,  -- Journal is append-only, vacuum less often
-  autovacuum_analyze_scale_factor = 0.02,
-  autovacuum_vacuum_cost_delay = 5
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_analyze_scale_factor = 0.02
 );
 ```
 
@@ -426,44 +399,15 @@ SELECT
   last_autovacuum,
   last_autoanalyze
 FROM pg_stat_user_tables
-WHERE relname LIKE 'workflow%'
+WHERE relname IN ('workflow_executions', 'task_executions', 'workflow_execution_journal', 'outbox_queue')
 ORDER BY dead_pct DESC;
 ```
 
 If `dead_pct` exceeds 10%, your autovacuum isn't keeping up. Consider increasing `autovacuum_max_workers` or reducing `autovacuum_vacuum_cost_delay`.
 
-#### Journal Retention and Cleanup
+#### Old data
 
-The workflow journal grows continuously. You need a retention strategy:
-
-```sql
--- Option 1: Delete completed workflow journals older than 30 days
-DELETE FROM workflow_execution_journal
-WHERE workflow_id IN (
-  SELECT id FROM workflow_executions
-  WHERE status = 'completed'
-    AND completed_at < NOW() - INTERVAL '30 days'
-);
-
--- Option 2: Archive to a separate table first (recommended)
-INSERT INTO workflow_execution_journal_archive
-SELECT * FROM workflow_execution_journal
-WHERE workflow_id IN (
-  SELECT id FROM workflow_executions
-  WHERE status = 'completed'
-    AND completed_at < NOW() - INTERVAL '30 days'
-);
-
--- Then delete the archived entries
-DELETE FROM workflow_execution_journal
-WHERE workflow_id IN (
-  SELECT id FROM workflow_executions
-  WHERE status = 'completed'
-    AND completed_at < NOW() - INTERVAL '30 days'
-);
-```
-
-**Recommended schedule**: Run cleanup weekly via `pg_cron` or an external scheduler. Choose a retention period based on your debugging and compliance needs.
+The engine deletes finished runs and their history by itself after 90 days, and their logs after 30. [Automatic clean-up](/guides/operations/storage/operations#automatic-clean-up) shows the limits and how to change them.
 
 ### Connection Pooling
 

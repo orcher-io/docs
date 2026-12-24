@@ -68,7 +68,7 @@ ORDER BY duration DESC;
 ### Slow Queries
 
 ```sql
--- Enable pg_stat_statements extension
+-- Needs shared_preload_libraries = 'pg_stat_statements' in postgresql.conf
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
 -- Find slowest queries
@@ -97,7 +97,28 @@ ORDER BY pg_total_relation_size(relid) DESC
 LIMIT 10;
 ```
 
-The `workflow_execution_journal` and `events` tables typically grow the fastest. For long-running deployments, consider archiving completed workflow data.
+The `workflow_execution_journal` and `events` tables usually grow the fastest.
+
+### Automatic clean-up
+
+The engine deletes old data itself, when it starts and then once a day. These are the defaults, which you can change in its [TOML file](/guides/deployment/configuration/toml-reference#backgroundjobs):
+
+```toml
+[background_jobs]
+retention_enabled = true
+retention_interval_secs = 86400
+
+[background_jobs.retention_days]
+workflow_executions = 90
+execution_logs = 30
+journal_entries = 90
+task_executions = 90
+outbox_queue = 7
+```
+
+A run's age counts from the moment it ended, and an open run keeps its whole history however old it is. Runs that were completed, failed or cancelled are deleted. In engine 0.7.17, the rows of runs that ended another way, such as terminated ones, stay.
+
+Don't delete journal rows yourself. An open run needs its whole journal to continue after a restart. If you must keep finished runs for longer, for an audit for example, raise the limits or copy the rows to another database before they expire.
 
 ---
 
