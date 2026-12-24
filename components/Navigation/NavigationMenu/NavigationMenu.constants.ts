@@ -623,6 +623,7 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Authentication', url: '/guides/api/authentication' },
             { name: 'Namespaces', url: '/guides/api/namespaces' },
             { name: 'Workflows', url: '/guides/api/workflows' },
+            { name: 'Batch Operations', url: '/guides/api/batch-operations' },
             { name: 'Schedules', url: '/guides/api/schedules' },
             { name: 'Tasks', url: '/guides/api/tasks' },
             { name: 'Users', url: '/guides/api/users' },

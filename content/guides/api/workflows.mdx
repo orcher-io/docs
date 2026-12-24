@@ -1,267 +1,303 @@
 ---
-id: api-workflows
-title: Workflow Endpoints
-sidebar_label: Workflows
+id: 'api-workflows'
+title: 'Workflow Endpoints'
+description: 'Start, follow and control workflow runs over HTTP'
+sidebar_label: 'Workflows'
 ---
 
-## Workflow Execution
+Start a workflow, then follow the run by its `executionId`.
 
-### Execute Workflow
-
-Start a new workflow execution.
+## Start a workflow
 
 ```bash
-POST /api/v1/workflows/execute
-Authorization: Bearer <token>
-Content-Type: application/json
+curl -X POST http://localhost:8080/api/v1/workflows/execute \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workflowName": "order",
+    "taskQueue": "orders",
+    "workflowId": "order-1001",
+    "parameters": "order-1001"
+  }'
+```
 
+```json
 {
-  "workflow_type": "order_processing",
-  "workflow_id": "order-12345",
-  "task_queue": "orders",
-  "input": {
-    "order_id": "12345",
-    "customer_id": "cust_789",
-    "amount": 99.99
-  },
-  "execution_timeout": 3600,
-  "retry_policy": {
-    "max_attempts": 3,
-    "initial_interval": 1,
-    "backoff_coefficient": 2.0,
-    "maximum_interval": 60
+  "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+  "workflowId": "order-1001",
+  "workflowName": "order",
+  "workflowVersion": "latest",
+  "status": "RUNNING",
+  "submittedAt": "2026-12-23T22:09:45Z"
+}
+```
+
+The status code is 201.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `workflowName` | required | The workflow's registered name |
+| `taskQueue` | `default` | The queue its workers poll |
+| `workflowId` | chosen by the engine | Your own id for the workflow |
+| `parameters` | `null` | The workflow's input, any JSON value |
+| `namespace` | `default` | The [namespace](/guides/api/namespaces) to run in |
+| `workflowVersion` | `latest` | A version label |
+| `timeoutSecs` | none | End the run as `TIMED_OUT` after this many seconds |
+| `idempotencyKey` | none | A repeat with the same key returns the first run |
+| `priority` | 0 | 0 to 100. Higher starts first when workers are busy |
+| `fairnessKey` | the organization | Share workers between the values of this key |
+| `fairnessWeight` | 1 | The key's share, above 0 and up to 1000 |
+
+`parameters` is passed as the workflow's one input. An array arrives as an array, not as separate arguments.
+
+### Start safely more than once
+
+Only one run can be open for a `workflowId`. A second start while it runs gets 409:
+
+```json
+{
+  "error": {
+    "code": "CONFLICT",
+    "status": 409,
+    "message": "Conflict: Workflow order-1001 is already running as execution 01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+    "timestamp": "2026-12-23T22:09:47.358609447Z"
   }
 }
 ```
 
-**Response:**
+To make a retried request harmless, send an `idempotencyKey`. The repeat then answers with the run that the first request started.
+
+## Get the status
+
+```bash
+curl http://localhost:8080/api/v1/executions/$EXECUTION_ID/status
+```
 
 ```json
 {
-  "execution_id": "exec_abc123",
-  "workflow_id": "order-12345",
-  "run_id": "run_xyz789",
-  "status": "running",
-  "created_at": "2024-01-07T12:00:00Z"
+  "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+  "workflowId": "order-1001",
+  "workflowName": "order",
+  "workflowVersion": "1.0",
+  "namespace": "default",
+  "taskQueue": "orders",
+  "boundVersionId": null,
+  "status": "COMPLETED",
+  "submittedAt": "2026-12-23T22:09:45.10677Z",
+  "startedAt": "2026-12-23T22:09:45.112427Z",
+  "completedAt": "2026-12-23T22:09:55.226383Z"
 }
 ```
 
-### Get Execution Status
+`status` is one of `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`, `TERMINATED`, `TIMED_OUT`, `RESTARTED_FRESH` or `RESET`. `boundVersionId` is the [release](/guides/core/journaling/versioning) the run belongs to. If workers refuse to continue the run because their code no longer matches its journal, a `refusal` field says where the two differ.
+
+## Get the result
 
 ```bash
-GET /api/v1/executions/:execution_id/status
-Authorization: Bearer <token>
+curl http://localhost:8080/api/v1/executions/$EXECUTION_ID/result
 ```
-
-**Response:**
 
 ```json
 {
-  "execution_id": "exec_abc123",
-  "workflow_id": "order-12345",
-  "run_id": "run_xyz789",
-  "status": "completed",
-  "started_at": "2024-01-07T12:00:00Z",
-  "completed_at": "2024-01-07T12:05:30Z",
-  "duration_ms": 330000,
-  "progress": {
-    "current_step": 5,
-    "total_steps": 5,
-    "percentage": 100
-  }
+  "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+  "workflowName": "order",
+  "workflowVersion": "1.0",
+  "status": "COMPLETED",
+  "result": "charged order-1001, then shipped order-1001",
+  "submittedAt": "2026-12-23T22:09:45.10677Z",
+  "startedAt": "2026-12-23T22:09:45.112427Z",
+  "completedAt": "2026-12-23T22:09:55.226383Z",
+  "durationMs": 10114
 }
 ```
 
-**Status Values:**
-- `pending` - Execution queued
-- `running` - Currently executing
-- `completed` - Finished successfully
-- `failed` - Execution failed
-- `canceled` - Canceled by user
-- `timed_out` - Exceeded timeout
+The call doesn't wait. For a run that is still going, `result` is missing and `status` is `RUNNING`. A failed run has `error` in place of `result`.
 
-### Get Execution Result
+## See what a run is waiting for
 
 ```bash
-GET /api/v1/executions/:execution_id/result
-Authorization: Bearer <token>
+curl http://localhost:8080/api/v1/executions/$EXECUTION_ID/pending
 ```
-
-**Response:**
 
 ```json
 {
-  "execution_id": "exec_abc123",
-  "status": "completed",
-  "result": {
-    "order_id": "12345",
-    "payment_status": "succeeded",
-    "shipment_tracking": "TRK123456"
-  },
-  "completed_at": "2024-01-07T12:05:30Z"
+  "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+  "status": "RUNNING",
+  "timers": [
+    {
+      "kind": "fire_timer",
+      "name": "timer-1",
+      "firesAt": "2026-12-23T22:09:55.161041Z"
+    }
+  ],
+  "tasks": []
 }
 ```
 
-### Cancel Execution
+`timers` lists sleeps and timeouts with the time they fire. `tasks` lists tasks that haven't finished, with `taskType`, `taskQueue`, `status`, `attempt` and the times they were scheduled and started. If both are empty, the run waits for an event or for a worker.
+
+## List runs
 
 ```bash
-POST /api/v1/executions/:execution_id/cancel
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "reason": "Customer requested cancellation"
-}
+curl "http://localhost:8080/api/v1/executions?workflowName=order&status=completed&limit=1"
 ```
-
-**Response:**
-
-```json
-{
-  "execution_id": "exec_abc123",
-  "status": "canceled",
-  "canceled_at": "2024-01-07T12:03:00Z"
-}
-```
-
-### Reset Execution
-
-Rewind a workflow to a specific journal point and re-execute from there. The original execution is marked as "reset" (terminal) and a new execution is created with the journal history preserved up to the target event.
-
-This is useful for recovering from bad deployments, debugging production failures, or retrying from a known-good checkpoint without re-running from scratch.
-
-```bash
-POST /api/v1/executions/:execution_id/reset
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "target_event_id": 5,
-  "reason": "Bad deployment caused task failures after step 5"
-}
-```
-
-**Request Body:**
-
-- `target_event_id` (required) - Journal event ID to reset to. All events up to and including this ID are preserved; events after it are discarded.
-- `reason` (optional) - Human-readable reason recorded in the journal.
-
-**Response:**
-
-```json
-{
-  "new_execution_id": "exec_def789",
-  "old_execution_id": "exec_abc123"
-}
-```
-
-The new execution replays the preserved journal (completed steps are skipped via cache), then continues executing from the reset point making fresh decisions.
-
-### List Executions
-
-```bash
-GET /api/v1/executions?workflow_type=order_processing&status=running&limit=50&offset=0
-Authorization: Bearer <token>
-```
-
-**Query Parameters:**
-- `workflow_type` - Filter by workflow type
-- `status` - Filter by status
-- `workflow_id` - Filter by workflow ID
-- `from` - Start date (ISO 8601)
-- `to` - End date (ISO 8601)
-- `limit` - Results per page (default: 50, max: 100)
-- `offset` - Pagination offset
-
-**Response:**
 
 ```json
 {
   "executions": [
     {
-      "execution_id": "exec_abc123",
-      "workflow_id": "order-12345",
-      "workflow_type": "order_processing",
-      "status": "running",
-      "started_at": "2024-01-07T12:00:00Z"
+      "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+      "workflowId": "order-1001",
+      "workflowName": "order",
+      "workflowVersion": "1.0",
+      "status": "COMPLETED",
+      "submittedAt": "2026-12-23T22:09:45.10677Z",
+      "completedAt": "2026-12-23T22:09:55.226383Z",
+      "durationMs": 10114,
+      "namespace": "default",
+      "taskQueue": "orders"
     }
   ],
-  "total": 150,
-  "limit": 50,
-  "offset": 0,
-  "has_more": true
+  "total": 8,
+  "count": 1,
+  "offset": 0
 }
 ```
 
-### Get Execution Logs
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `workflowName` | all | Only this workflow |
+| `status` | all | One status, in any case |
+| `namespace` | all | Only this namespace |
+| `taskQueue` | all | Only this queue |
+| `search` | none | Text in the workflow name, workflow id or execution id |
+| `since` | none | Submitted at or after this time |
+| `limit` | 1000 | Runs per page, up to 1000 |
+| `offset` | 0 | Runs to skip |
+
+## Count runs
 
 ```bash
-GET /api/v1/executions/:execution_id/logs?level=info&limit=100
-Authorization: Bearer <token>
+curl "http://localhost:8080/api/v1/executions/counts?groupBy=workflow"
 ```
-
-**Query Parameters:**
-- `level` - Filter by log level (debug, info, warn, error)
-- `limit` - Number of logs to return
-- `from` - Start timestamp
-- `to` - End timestamp
-
-**Response:**
 
 ```json
 {
-  "execution_id": "exec_abc123",
-  "logs": [
-    {
-      "timestamp": "2024-01-07T12:00:01Z",
-      "level": "info",
-      "message": "Workflow started",
-      "context": {
-        "step": "initialization"
-      }
-    },
-    {
-      "timestamp": "2024-01-07T12:00:05Z",
-      "level": "info",
-      "message": "Task completed: charge_payment",
-      "context": {
-        "task_id": "task_123",
-        "duration_ms": 1500
-      }
+  "total": 15,
+  "byStatus": { "CANCELLED": 2, "COMPLETED": 11, "RESET": 1, "RUNNING": 1 },
+  "byWorkflow": {
+    "agent": { "total": 3, "byStatus": { "COMPLETED": 3 } },
+    "order": {
+      "total": 12,
+      "byStatus": { "CANCELLED": 2, "COMPLETED": 8, "RESET": 1, "RUNNING": 1 }
     }
-  ],
-  "total": 45
+  }
 }
 ```
 
-### Stream Execution Logs (SSE)
+Without `groupBy=workflow`, `byWorkflow` is left out. It takes the same `workflowName`, `namespace`, `taskQueue`, `search` and `since` filters as the list.
 
-Stream real-time logs using Server-Sent Events.
+## Read the journal
+
+The journal is the run's recorded history, which the engine replays to resume it. Each entry has an `eventId`, which you need to [reset a run](#reset-a-run).
 
 ```bash
-GET /api/v1/executions/:execution_id/logs/stream
-Authorization: Bearer <token>
-Accept: text/event-stream
+curl http://localhost:8080/api/v1/executions/$EXECUTION_ID/journal
 ```
 
-**Response (SSE Stream):**
+```json
+{
+  "entries": [
+    {
+      "eventId": 1,
+      "eventType": "WorkflowExecutionStarted",
+      "timestamp": "2026-12-23T22:09:45.107016Z",
+      "payload": "order-1001",
+      "taskId": 0
+    },
+    {
+      "eventId": 5,
+      "eventType": "TimerStarted",
+      "timestamp": "2026-12-23T22:09:45.165039Z",
+      "payload": { "duration_ms": 10000, "timer_id": "timer-1" },
+      "taskId": 0
+    }
+  ]
+}
+```
+
+The example shows two of the entries.
+
+## Read the logs
+
+```bash
+curl http://localhost:8080/api/v1/executions/$EXECUTION_ID/logs
+```
+
+```json
+[
+  {
+    "timestamp": "2026-12-23T22:09:45.138309Z",
+    "level": "INFO",
+    "message": "Task 'charge' scheduled (eager)",
+    "step": "task-0"
+  }
+]
+```
+
+These are the engine's entries about the run. Your worker's own output stays with the worker.
+
+## Stream the logs
+
+The stream sends server-sent events: first the entries so far, then new ones as they happen. A final `complete` event ends it.
+
+```bash
+curl -N "http://localhost:8080/api/v1/executions/$EXECUTION_ID/logs/stream?level=INFO"
+```
 
 ```text
-event: log
-data: {"timestamp":"2024-01-07T12:00:01Z","level":"info","message":"Workflow started"}
-
-event: log
-data: {"timestamp":"2024-01-07T12:00:05Z","level":"info","message":"Task completed"}
-
-event: complete
-data: {"execution_id":"exec_abc123","status":"completed"}
+data: {"timestamp":"2026-12-23T22:09:45.138309Z","level":"INFO","message":"Task 'charge' scheduled (eager)","step":"task-0"}
 ```
 
----
+Filter with `level` and `step`. `limit` caps the earlier entries and defaults to 1000.
 
-## Next Steps
+## Cancel a run
 
-- [Task Endpoints](/guides/api/tasks) -- Submit and track tasks
-- [Management Endpoints](/guides/api) -- Users, organizations, and registry
-- [Errors & Limits](/guides/api/errors-and-limits) -- Error handling and rate limiting
-- [Best Practices & Examples](/guides/api/best-practices) -- Usage patterns and code examples
+```bash
+curl -X POST "http://localhost:8080/api/v1/executions/$EXECUTION_ID/cancel?reason=customer+request"
+```
+
+```json
+{
+  "executionId": "01a2a4f4-0a82-7f72-afc2-c471916c6b51",
+  "status": "RUNNING",
+  "message": "Cancellation requested; the workflow is cleaning up: customer request",
+  "cancelledAt": "2026-12-23T22:09:47.353914898Z"
+}
+```
+
+`reason` is a query parameter. Cancelling is a request: the workflow gets to clean up first, so `status` can still be `RUNNING` here. Read the status again to see `CANCELLED`. A run that has already ended can't be cancelled and gets 400.
+
+## Reset a run
+
+A reset starts a new run that keeps the journal up to one event and continues from there. Use it after you fix a bug, to redo only the later steps.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/reset \
+  -H "Content-Type: application/json" \
+  -d '{"targetEventId": 3, "reason": "retry after a fix"}'
+```
+
+```json
+{
+  "executionId": "01a2a4f4-0492-7482-94ff-a3a5bc41bbeb",
+  "newExecutionId": "01a2a4f4-348c-7bb3-855a-6225d5882d0e"
+}
+```
+
+Take `targetEventId` from the [journal](#read-the-journal). Everything after that event runs again, including calls to other systems.
+
+## Next steps
+
+- [Batch operations](/guides/api/batch-operations): act on many runs at once
+- [Schedules](/guides/api/schedules): start workflows on a timetable
+- [Errors](/guides/api/errors-and-limits): what each status code means

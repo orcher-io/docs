@@ -1,0 +1,74 @@
+---
+id: 'api-batch-operations'
+title: 'Batch Operations'
+description: 'Cancel, terminate or send an event to many workflow runs at once'
+sidebar_label: 'Batch Operations'
+---
+
+A batch operation applies one action to every run that matches a filter. The engine works through the runs in the background.
+
+## Start a batch operation
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-operations \
+  -H "Content-Type: application/json" \
+  -d '{
+    "operationType": "cancel",
+    "namespace": "default",
+    "filterStatus": "RUNNING",
+    "filterWorkflowType": "order",
+    "rateLimitPerSecond": 50
+  }'
+```
+
+```json
+{
+  "id": "903c478f-a963-450a-94de-f18465380cc4",
+  "operationType": "cancel",
+  "namespace": "default",
+  "filterStatus": "RUNNING",
+  "filterWorkflowType": "order",
+  "status": "pending",
+  "totalCount": 0,
+  "processedCount": 0,
+  "successCount": 0,
+  "failureCount": 0,
+  "rateLimitPerSecond": 50,
+  "createdAt": "2026-12-23T22:10:43.40144Z"
+}
+```
+
+The example leaves out fields that are `null`.
+
+| Field | Meaning |
+| --- | --- |
+| `operationType` | `cancel`, `terminate` or `send_event` |
+| `namespace` | The namespace whose runs it applies to |
+| `filterStatus` | Only runs with this status |
+| `filterWorkflowType` | Only runs of this workflow |
+| `rateLimitPerSecond` | Runs to handle per second, 1 to 1000. Always send it: engine 0.7.16 answers 500 without it |
+| `eventName` | The event to send. Required for `send_event` |
+| `eventPayload` | The event's data |
+
+`cancel` lets each workflow clean up. `terminate` ends it at once. There is no preview, so [count the matching runs](/guides/api/workflows#count-runs) first.
+
+## Follow it
+
+```bash
+curl http://localhost:8080/api/v1/batch-operations/$BATCH_ID
+curl "http://localhost:8080/api/v1/batch-operations?status=completed&limit=20"
+```
+
+`status` goes from `pending` to `processing`, then to `completed`, `failed` or `terminated`. The counts show how many runs were handled.
+
+## Stop it
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-operations/$BATCH_ID/terminate
+```
+
+This stops the batch operation. Runs it has already handled stay as they are. A batch operation that has finished can't be stopped and gets 409.
+
+## Next steps
+
+- [Workflows](/guides/api/workflows): act on one run
