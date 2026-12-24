@@ -1,0 +1,64 @@
+---
+id: go-sessions
+title: Sessions
+description: Run a series of tasks on one worker with the Go SDK — files on local disk, models loaded in memory, held connections
+sidebar_label: 'Sessions'
+---
+
+A session runs a series of tasks on the **same worker**. Use one when later tasks need something that an earlier task left there: a file on local disk, a model loaded into memory or onto a GPU, a connection held open.
+
+---
+
+## Creating a Session
+
+<$CodeSample path="go/sessions/sessions.go" region="session" />
+
+- `ctx.CreateSession(options)` waits for a worker of the workflow's queue that has room, and returns a `SessionContext`. If none has room in time, it returns a `*orcher.TaskFailedError`.
+- `session.ExecuteTask(task, input)` is `ctx.ExecuteTask`, on the session's worker. The same options are chained on it.
+- `session.Complete()` makes room on the worker for another session. Defer it, so that a workflow that fails completes its session too. Tasks called on the session after that fail.
+
+---
+
+## SessionOptions
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `CreationTimeout` | 30 seconds | How long to wait for a worker with room |
+| `ExecutionTimeout` | 10 minutes | How long the session may last. Its worker closes it then, even if its tasks still run. |
+| `MaxConcurrentTasks` | 1 | How many of the session's tasks may run at once |
+| `HeartbeatInterval` | 5 seconds | How often the session's worker says it is alive |
+
+Set `ExecutionTimeout` above the time that all the session's tasks can take together, retries included.
+
+---
+
+## Session Information
+
+| Method | Description |
+|--------|-------------|
+| `SessionID()` | The session's id |
+| `WorkerIdentity()` | The worker the session is on |
+| `SessionQueue()` | The queue that only this worker serves |
+| `IsOpen()` | Whether the session can still run tasks |
+
+---
+
+## Worker Capacity
+
+Each worker holds at most `MaxSessions` sessions at once, 10 by default ([Worker](/guides/sdk/go/worker)). When all workers are full, `CreateSession` waits for up to `CreationTimeout`. Run more workers on the queue, or raise `MaxSessions`, if sessions wait too long.
+
+---
+
+## When the Session's Worker Dies
+
+A session isn't moved to another worker, because what it was for, a file or a loaded model, is gone with the first. Its tasks wait for a worker that no longer exists. Give them a `QueueTimeout`, and start over on a new session, a limited number of times:
+
+<$CodeSample path="go/sessions/sessions.go" region="recover" />
+
+---
+
+## Next Steps
+
+- [Tasks](/guides/sdk/go/tasks): timeouts and retries for session tasks
+- [Worker](/guides/sdk/go/worker): `MaxSessions` and scaling
+- [Workflows](/guides/sdk/go/workflows): handling task failures

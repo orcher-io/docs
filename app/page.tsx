@@ -301,14 +301,15 @@ const HomePage = () => (
           <SectionIntro
             kicker="SDKs"
             title="Your language, first-class"
-            description="Native, idiomatic APIs for Rust, Python, and TypeScript."
+            description="Native, idiomatic APIs for Rust, Python, TypeScript, and Go."
             id="sdks"
           />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
               { title: 'Rust', ext: '.rs', href: '/guides/sdk/rust', install: 'cargo add orcher-sdk', description: '#[workflow] and #[task] macros, typed task references, and registration at startup with no manual wiring.' },
               { title: 'Python', ext: '.py', href: '/guides/sdk/python', install: 'pip install orcher-sdk', description: '@workflow and @task decorators on plain async functions, a worker builder and a typed client.' },
               { title: 'TypeScript', ext: '.ts', href: '/guides/sdk/typescript', install: 'npm install @orcher/sdk', description: 'Functional or decorator-based definitions, typed task references, and dependency injection for tasks.' },
+              { title: 'Go', ext: '.go', href: '/guides/sdk/go', install: 'go get github.com/orcher-io/sdk-go', description: 'Tasks and workflows as package variables that register themselves, with every input and result checked by the compiler.' },
             ].map((sdk) => (
               <SdkCard key={sdk.title} {...sdk} />
             ))}

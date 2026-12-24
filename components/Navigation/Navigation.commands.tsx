@@ -67,6 +67,13 @@ const navCommands = [
     icon: () => <ArrowRight />,
   },
   {
+    id: 'nav-go-sdk',
+    name: 'Go to Go SDK',
+    value: 'Reference, API, SDK: Go to Go SDK',
+    route: '/guides/sdk/go',
+    icon: () => <ArrowRight />,
+  },
+  {
     id: 'nav-operations',
     name: 'Go to Operations',
     route: '/guides/operations',
