@@ -164,7 +164,7 @@ const tasks = createTaskRefs(NotificationTasks);
 // Level 3 - Leaf operation
 @Workflow()
 class SendNotification {
-  async execute(ctx: WorkflowContext, notification: NotificationData): Promise<NotificationResult> {
+  async run(ctx: WorkflowContext, notification: NotificationData): Promise<NotificationResult> {
     await ctx.executeTask(tasks.sendEmail, notification.email);
     await ctx.executeTask(tasks.sendSms, notification.phone);
 
@@ -175,7 +175,7 @@ class SendNotification {
 // Level 2 - Notify customer via multiple channels
 @Workflow()
 class NotifyCustomer {
-  async execute(
+  async run(
     ctx: WorkflowContext,
     customerId: string,
     message: string,
@@ -205,7 +205,7 @@ class NotifyCustomer {
 // Level 1 - Top-level orchestrator
 @Workflow()
 class OrderConfirmation {
-  async execute(ctx: WorkflowContext, order: OrderData): Promise<ConfirmationResult> {
+  async run(ctx: WorkflowContext, order: OrderData): Promise<ConfirmationResult> {
     await ctx.executeTask(tasks.finalizeOrder, order.id);
 
     const message = `Your order ${order.id} has been confirmed`;

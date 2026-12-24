@@ -171,7 +171,7 @@ const tasks = createTaskRefs(RecordTasks);
 // Child workflow - processes a batch of records
 @Workflow()
 class ProcessBatch {
-  async execute(ctx: WorkflowContext, batch: DataRecord[]): Promise<BatchResult> {
+  async run(ctx: WorkflowContext, batch: DataRecord[]): Promise<BatchResult> {
     let processed = 0;
     let failed = 0;
 
@@ -191,7 +191,7 @@ class ProcessBatch {
 // Parent workflow - map-reduce coordinator
 @Workflow()
 class ProcessDataset {
-  async execute(ctx: WorkflowContext, records: DataRecord[]): Promise<DatasetResult> {
+  async run(ctx: WorkflowContext, records: DataRecord[]): Promise<DatasetResult> {
     const BATCH_SIZE = 100;
 
     // Map: Split into batches and spawn child workflows
@@ -255,7 +255,7 @@ async def process_batch(ctx: WorkflowContext, batch: list[dict]) -> dict:
 
     for record in batch:
         try:
-            await ctx.execute_task(process_record, record)
+            await ctx.execute_task(process_record, record=record)
             processed += 1
         except Exception:
             failed += 1
@@ -274,7 +274,7 @@ async def process_dataset(ctx: WorkflowContext, records: list[dict]) -> dict:
 
     handles = []
     for i, batch in enumerate(batches):
-        handle = await ctx.start_child_workflow("process_batch", batch)
+        handle = await ctx.start_child_workflow("process_batch", args=(batch,))
         handles.append((i, handle))
 
     # Reduce: Collect results from all batches
