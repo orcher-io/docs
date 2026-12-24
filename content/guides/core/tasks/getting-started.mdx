@@ -579,7 +579,6 @@ interface EmailResult {
 class EmailTasks {
   @Task({
     name: 'sendEmail',
-    description: 'Send email notification',
     retryPolicy: {
       maxAttempts: 3,
     },

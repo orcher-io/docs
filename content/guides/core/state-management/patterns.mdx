@@ -711,71 +711,19 @@ Use the Orcher client SDK to query a running workflow's state from outside the w
 
 <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-
-#[tokio::main]
-async fn main() -> Result<()> {
-    let client = OrcherClient::connect("http://localhost:50051").await?;
-
-    let workflow_id = "order-abc123";
-
-    // Query registered handlers by name
-    let status: String = client
-        .query_workflow(workflow_id, None, "get_status", ())
-        .await?;
-
-    let progress: serde_json::Value = client
-        .query_workflow(workflow_id, None, "get_progress", ())
-        .await?;
-
-    println!("Workflow status: {}", status);
-    println!("Progress: {}", progress);
-
-    Ok(())
-}
-```
+<$CodeSample path="rust/core-clients/src/lib.rs" region="query" />
 
 </TabPanel>
 
 <TabPanel id="typescript" label="TypeScript">
 
-```typescript
-import { OrcherClient } from '@orcher/sdk';
-
-async function checkOrderStatus(workflowId: string) {
-  const client = new OrcherClient({ address: 'localhost:50051' });
-  const handle = client.getHandle(workflowId);
-
-  // Query registered handlers by name
-  const status = await handle.query<string>('getStatus');
-  const progress = await handle.query<ProgressInfo>('getProgress');
-
-  console.log('Workflow status:', status);
-  console.log('Progress:', `${progress.percentage}%`);
-}
-```
+<$CodeSample path="typescript/src/core-clients/clients.ts" region="query" />
 
 </TabPanel>
 
 <TabPanel id="python" label="Python">
 
-```python
-from orcher import OrcherClient
-
-
-async def check_order_status(workflow_id: str):
-    client = OrcherClient("localhost:50051")
-    handle = client.get_handle(workflow_id)
-
-    # Query registered handlers by name
-    status = await handle.query("get_status")
-    progress = await handle.query("get_progress")
-
-    print(f"Workflow status: {status}")
-    print(f"Progress: {progress['percentage']}%")
-```
+<$CodeSample path="python/core_clients/clients.py" region="query" />
 
 </TabPanel>
 
