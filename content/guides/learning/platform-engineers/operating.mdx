@@ -254,7 +254,7 @@ Orcher manages its own schema migrations automatically on startup. When upgradin
 
 | Failure Mode | Symptoms | Prevention | Resolution |
 |-------------|----------|------------|------------|
-| Database connection exhaustion | Timeouts, "too many connections" errors | Use PgBouncer, set appropriate `max_connections` | Restart PgBouncer, reduce worker concurrency |
+| Database connection exhaustion | Timeouts, "too many connections" errors | Keep the engines' [pools](/guides/operations/storage#connections) below `max_connections` | Lower `ORCHER_PG_MAX_CONNECTIONS` or raise `max_connections` |
 | Table bloat | Increasing query latency, disk usage growth | Aggressive autovacuum settings (see above) | Run `VACUUM FULL` during maintenance window |
 | Worker memory leak | OOMKilled pods, increasing memory usage | Set resource limits, monitor memory per workflow | Restart workers, investigate task code |
 | Long-running transactions | Lock contention, vacuum blocked | Set `statement_timeout`, `idle_in_transaction_session_timeout` | Terminate long transactions, investigate cause |
@@ -290,7 +290,7 @@ Before going live, verify each item:
 **Infrastructure:**
 - [ ] PostgreSQL deployed with HA (Multi-AZ or replication)
 - [ ] Automated backups enabled with tested restore procedure
-- [ ] PgBouncer or connection pooling configured
+- [ ] The engines' connection pools fit PostgreSQL's `max_connections`, with no transaction-mode pooler in between
 - [ ] Resource limits set on all pods/processes
 - [ ] Health checks configured for API and worker deployments
 
@@ -350,7 +350,7 @@ Congratulations on completing the Platform Engineers learning path! Here's what 
 - **Deployment strategies** — Kubernetes manifests, Dockerfiles, and configuration for API and worker deployments across Rust, TypeScript, and Python
 - **Database selection and sizing** — managed vs. self-managed PostgreSQL, capacity planning formulas, and realistic cost estimates
 - **Scaling model** — the two independent dimensions (throughput vs. concurrency), worker pool tuning, and when to scale what
-- **Database performance tuning** — PostgreSQL configuration for write-heavy workloads, autovacuum strategy, connection pooling with PgBouncer
+- **Database performance tuning** — PostgreSQL configuration for write-heavy workloads, autovacuum strategy, sizing connection pools
 - **Monitoring and alerting** — the essential metrics (waiting work, success rate, P95 duration, connections) and when to alert
 - **Debugging production issues** — SQL queries for stuck workflows, high failure rates, and latency investigations
 - **Backup and disaster recovery** — RTO targets, WAL archiving, and tested restore procedures

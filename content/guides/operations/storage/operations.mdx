@@ -34,27 +34,14 @@ services:
       timeout: 5s
       retries: 5
 
-  pgbouncer:
-    image: edoburu/pgbouncer:latest
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://orcher:orcher@postgres:5432/orcher
-      POOL_MODE: transaction
-      MAX_CLIENT_CONN: 1000
-      DEFAULT_POOL_SIZE: 50
-    ports:
-      - "6432:6432"
-
 volumes:
   pgdata:
 ```
 
-Point the orchestrator at PgBouncer:
+Point the orchestrator at it:
 
 ```bash
-DATABASE_URL=postgresql://orcher:orcher@localhost:6432/orcher
+DATABASE_URL=postgresql://orcher:orcher@localhost:5432/orcher
 ```
 
 ---
@@ -76,7 +63,7 @@ WHERE datname = 'orcher' AND state != 'idle'
 ORDER BY duration DESC;
 ```
 
-**Fix:** Use PgBouncer in transaction mode. If already using PgBouncer, increase `DEFAULT_POOL_SIZE` and PostgreSQL's `max_connections`.
+**Fix:** Raise `ORCHER_PG_MAX_CONNECTIONS` on the engine, and PostgreSQL's `max_connections` if the engines together need more. See [connections](/guides/operations/storage#connections).
 
 ### Slow Queries
 

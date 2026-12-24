@@ -1,7 +1,7 @@
 ---
 id: 'managed-databases'
 title: 'Managed Databases'
-description: 'Configure managed PostgreSQL and PgBouncer connection pooling for Orcher cloud deployments'
+description: 'Configure managed PostgreSQL for Orcher cloud deployments'
 sidebar_label: 'Managed Databases'
 ---
 
@@ -21,7 +21,7 @@ Configuration recommendations:
 |-----------|---------------|-----------|
 | Instance size | 2 vCPU / 8 GB RAM minimum | Workflow state queries are CPU-bound |
 | Storage | 100 GB SSD (gp3 or equivalent) | Journal and execution logs grow over time |
-| `max_connections` | 200+ | Support PgBouncer pool + direct admin connections |
+| `max_connections` | 200+ | Room for every engine's [connections](/guides/operations/storage#connections) and your own sessions |
 | `shared_buffers` | 25% of RAM | Standard PostgreSQL tuning |
 | High availability | Multi-AZ / regional | Automated failover for production |
 | Backups | Daily automated, 7–30 day retention | Point-in-time recovery |
@@ -34,15 +34,13 @@ DATABASE_URL="postgresql://orcher:PASSWORD@your-instance.region.rds.amazonaws.co
 
 Always enable SSL (`sslmode=require` or `sslmode=verify-full`) for managed database connections.
 
-## PgBouncer
+## Connection poolers
 
-For high-concurrency workloads (100+ concurrent workflows), deploy PgBouncer between the orchestrator and managed PostgreSQL. Some managed services include built-in connection pooling:
+Give the engine the database's own address, not a pooler's. The engine keeps its own pool, and a [pooler in transaction mode](/guides/operations/storage#connection-poolers) breaks its notifications.
 
-- **AWS RDS Proxy** — Managed connection pooler for RDS
-- **GCP Cloud SQL** — Built-in connection pooling via Cloud SQL Auth Proxy
-- **Azure** — Built-in PgBouncer in Flexible Server (enable via server parameters)
-
-If your provider doesn't include pooling, deploy PgBouncer as a sidecar container or separate service. See [Docker deployment](/guides/deployment/docker) for PgBouncer configuration.
+- **AWS:** use the RDS instance's endpoint, not RDS Proxy.
+- **GCP:** the Cloud SQL Auth Proxy is fine. It secures the connection and doesn't pool.
+- **Azure:** use port 5432. Port 6432 is Flexible Server's built-in PgBouncer.
 
 ---
 

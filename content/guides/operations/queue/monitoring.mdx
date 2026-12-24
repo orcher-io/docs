@@ -124,7 +124,7 @@ Common causes and fixes:
 - **Input rate exceeds capacity** — Scale workers horizontally (more instances) or vertically (higher `max_concurrent_tasks`)
 - **Slow tasks blocking workers** — Move slow tasks to a dedicated queue with its own workers
 - **Worker crashes** — Check worker logs; unclaimed tasks are automatically re-queued after claim timeout expires
-- **Database contention** — Use PgBouncer for connection multiplexing
+- **Database contention** — Look for [slow queries](/guides/operations/storage/operations#slow-queries), and give PostgreSQL more CPU or faster storage
 
 ---
 
