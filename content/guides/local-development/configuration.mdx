@@ -122,7 +122,7 @@ orcher config test-connection       # checks that the engine answers
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--engine-version` | `0.7.9` in CLI 0.1.7 | The engine release to run. Use `0.7.11`. |
+| `--engine-version` | `0.7.10` in CLI 0.1.8 | The engine release to run. Use `0.7.16`. |
 | `--port` | `50051` | Host port for gRPC |
 | `--http-port` | `8080` | Host port for HTTP |
 | `--no-ui` | off | Start the engine without its dashboard |
@@ -139,7 +139,8 @@ The engine reads environment variables. These are the ones that matter locally:
 | `DATABASE_URL` | none; required | The PostgreSQL 14+ database. It must exist; the engine creates its tables in it on start. |
 | `ORCHER_INSECURE` | unset | `true` lets the engine serve without authentication from inside a container. Without it, and without authentication configured, the engine exits at start with an error that says so. |
 | `GRPC_BIND_ADDR` | `0.0.0.0:50051` | Where the gRPC API listens inside the container |
-| `HTTP_BIND_ADDR` | `0.0.0.0:8080` | Where the dashboard, the REST API, `/health/ready` and `/metrics` listen |
+| `HTTP_BIND_ADDR` | `0.0.0.0:8080` | Where the dashboard, the REST API and `/health/ready` listen |
+| `METRICS_BIND_ADDR` | `127.0.0.1:9464` | Where [metrics](/guides/observability/metrics) listen. Only inside the container unless you change it |
 | `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn` or `error` |
 | `LOG_FORMAT` | `compact` | `compact`, `pretty` or `json` |
 | `ORCHER_UI_ENABLED` | `true` | `false` serves the API without the dashboard |
@@ -151,7 +152,7 @@ The Compose file in the [quickstart repository](https://github.com/orcher-io/qui
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORCHER_IMAGE` | `ghcr.io/orcher-io/orcher:0.7.11` | The engine image |
+| `ORCHER_IMAGE` | `ghcr.io/orcher-io/orcher:0.7.16` | The engine image |
 | `ORCHER_GRPC_PORT` | `50051` | Host port for gRPC |
 | `ORCHER_HTTP_PORT` | `8080` | Host port for HTTP |
 | `ORCHER_LOG_LEVEL` | `info` | The engine's `LOG_LEVEL` |
@@ -171,7 +172,7 @@ A local engine has authentication off. To see how your code behaves against an e
 The file has to be complete: the engine rejects a file that holds only a `[security]` section. Start from the example in the engine repository and add the section to it:
 
 ```bash
-curl -fsSL -o engine.toml https://raw.githubusercontent.com/orcher-io/orcher/v0.7.11/services/orchestrator/config.example.toml
+curl -fsSL -o engine.toml https://raw.githubusercontent.com/orcher-io/orcher/v0.7.16/services/orchestrator/config.example.toml
 printf '\n[security]\nauth_mode = "api-key"\n' >> engine.toml
 ```
 
@@ -179,7 +180,7 @@ Stop the engine you have running, then start one with the file:
 
 ```bash
 orcher dev stop
-orcher server start --engine-version 0.7.11 --engine-config engine.toml
+orcher server start --engine-version 0.7.16 --engine-config engine.toml
 ```
 
 Every call now needs a key. `orcher workflow list` fails with `Missing authorization header`. Issue the first key from inside the engine's container. It is printed once:
@@ -195,7 +196,7 @@ export ORCHER_API_KEY=<the key>
 orcher workflow list
 ```
 
-To go back, run `orcher server stop`, then `orcher dev start --engine-version 0.7.11`, and `unset ORCHER_API_KEY`.
+To go back, run `orcher server stop`, then `orcher dev start --engine-version 0.7.16`, and `unset ORCHER_API_KEY`.
 
 ## Next steps
 

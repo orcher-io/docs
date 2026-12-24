@@ -26,7 +26,8 @@ orchestrator [OPTIONS]
 Options:
   -c, --config <FILE>             TOML configuration file path [env: ORCHER_ORCHESTRATOR_CONFIG]
       --grpc-addr <ADDR>          gRPC server bind address [env: GRPC_BIND_ADDR]
-      --http-addr <ADDR>          HTTP server bind address (REST API, health, metrics) [env: HTTP_BIND_ADDR]
+      --http-addr <ADDR>          HTTP server bind address (REST API, health) [env: HTTP_BIND_ADDR]
+      --metrics-addr <ADDR>       Address Prometheus metrics are served on [env: METRICS_BIND_ADDR]
       --insecure                  Allow a non-loopback listener without authentication [env: ORCHER_INSECURE]
       --database-url <URL>        Database URL [env: DATABASE_URL]
       --coordination-mode <MODE>  Workflow coordination mode [env: COORDINATION_MODE]
@@ -49,7 +50,10 @@ Options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `GRPC_BIND_ADDR` | `127.0.0.1:50051` | gRPC server bind address for SDKs, workers and the CLI (the Docker image uses `0.0.0.0:50051`) |
-| `HTTP_BIND_ADDR` | `127.0.0.1:8080` | HTTP server: REST API (`/api/v1`), health (`/health`, `/health/ready`, `/health/live`) and metrics (`/metrics`). The Docker image uses `0.0.0.0:8080` |
+| `HTTP_BIND_ADDR` | `127.0.0.1:8080` | HTTP server: REST API (`/api/v1`), health (`/health`, `/health/ready`, `/health/live`). The Docker image uses `0.0.0.0:8080` |
+| `METRICS_BIND_ADDR` | `127.0.0.1:9464` | Prometheus metrics (`/metrics`); also `--metrics-addr` |
+| `ORCHER_ALLOWED_HOSTS` | — | Host names, separated by commas, that requests may use to reach the engine. `localhost` and IP addresses always work. See [host names and web origins](/guides/operations/orchestrator/configuration#host-names-and-web-origins) |
+| `CORS_ALLOWED_ORIGINS` | — | Origins, separated by commas, whose web pages may call the REST API |
 | `ORCHER_ORCHESTRATOR_CONFIG` | — | Path to the TOML config file (also `--config`) |
 | `ORCHER_INSECURE` | `false` | Allow listening on a non-loopback address without authentication (also `--insecure`) |
 
