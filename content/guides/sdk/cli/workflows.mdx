@@ -74,26 +74,25 @@ orcher workflow terminate wf-abc123 --reason "Stuck in bad state" --force
 | `-r, --reason` | `"Terminated via CLI"` | Termination reason |
 | `-f, --force` | `false` | Skip confirmation |
 
-### `workflow reset`
+### `workflow tasks`
 
-Rewind a workflow to a specific journal point and re-execute from there.
+Show the tasks a workflow ran, with their status, attempts and time taken.
 
 ```bash
-orcher workflow reset <workflow_id> --event-id <target_event_id> [OPTIONS]
+orcher workflow tasks <workflow_id> [OPTIONS]
 
-# Examples
-orcher workflow reset wf-abc123 --event-id 5 --reason "Bad deployment"
-orcher workflow reset wf-abc123 --event-id 3 -e exec_def456
+# Example
+orcher workflow tasks wf-abc123
 ```
 
-| Option                 | Default              | Description                                       |
-| ---------------------- | -------------------- | ------------------------------------------------- |
-| `--event-id` (required) | —                   | Journal event ID to reset to                      |
-| `-e, --execution-id`  | latest               | Specific execution ID to reset                    |
-| `-r, --reason`         | `"Reset via CLI"`   | Reason for the reset (recorded in journal)        |
-| `-f, --force`          | `false`             | Skip confirmation                                 |
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-e, --execution-id` | latest | Specific execution ID |
+| `-l, --limit` | `100` | Max tasks |
 
-The command creates a new execution that replays journal events up to the target event ID, then continues from that point. Use `workflow history` to find the event ID you want to reset to.
+### Resetting a workflow
+
+The CLI has no reset command. Reset a workflow to an entry of its history from a client: [Rust](/guides/sdk/rust/client#resetting-a-workflow), or `handle.reset(...)` in [TypeScript](/guides/sdk/typescript/client). `workflow history` shows the entry numbers.
 
 ### `workflow history` (aliases: `journal`, `events`)
 
@@ -128,23 +127,6 @@ orcher workflow event wf-abc123 --name approval --payload '{"approved": true}'
 |--------|-------------|
 | `-n, --name` | Event name (required) |
 | `-p, --payload` | Event payload as JSON string |
-
----
-
-## `orcher describe` (alias: `desc`)
-
-Show detailed information about a resource.
-
-```bash
-orcher describe <resource_type> <name>
-
-# Examples
-orcher describe workflow process-order
-orcher describe task send-email
-orcher describe execution exec-abc123
-```
-
-Supported resource types: `workflow`/`workflows`/`wf`, `task`/`tasks`, `execution`/`executions`/`exec`
 
 ---
 
