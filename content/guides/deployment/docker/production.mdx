@@ -48,7 +48,7 @@ docker run -d \
   --name orchestrator \
   --network orcher-network \
   -p 50051:50051 \
-  -p 8001:8001 \
+  -p 8080:8080 \
   -e DATABASE_URL="postgresql://orcher:orcher@orcher-pgbouncer:5432/orcher" \
   -e LOG_FORMAT=json \
   orcher-orchestrator
@@ -78,7 +78,7 @@ docker run -d \
   --name orchestrator \
   --network orcher-network \
   -p 50051:50051 \
-  -p 8001:8001 \
+  -p 8080:8080 \
   -e DATABASE_URL="postgresql://orcher:orcher@orcher-pgbouncer:5432/orcher" \
   -e LOG_FORMAT=json \
   orcher-orchestrator
