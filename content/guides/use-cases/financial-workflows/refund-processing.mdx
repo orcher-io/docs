@@ -155,7 +155,7 @@ pub async fn process_refund(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface RefundRequest {
   orderId: string;
@@ -174,23 +174,23 @@ interface RefundResult {
 @Tasks()
 class RefundTasks {
   @Task()
-  async processGatewayRefund(chargeId: string, amount: number): Promise<string> {
+  async processGatewayRefund(ctx: TaskContext, { chargeId, amount }: { chargeId: string; amount: number }): Promise<string> {
     const refund = await gateway.createRefund(chargeId, amount);
     return refund.id;
   }
 
   @Task()
-  async returnInventory(orderId: string): Promise<void> {
+  async returnInventory(ctx: TaskContext, orderId: string): Promise<void> {
     await warehouse.releaseReservation(orderId);
   }
 
   @Task()
-  async updateLedger(orderId: string, refundId: string, amount: number): Promise<void> {
+  async updateLedger(ctx: TaskContext, { orderId, refundId, amount }: { orderId: string; refundId: string; amount: number }): Promise<void> {
     await accounting.recordRefund(orderId, refundId, amount);
   }
 
   @Task()
-  async sendRefundNotification(customerId: string, amount: number): Promise<void> {
+  async sendRefundNotification(ctx: TaskContext, { customerId, amount }: { customerId: string; amount: number }): Promise<void> {
     await email.sendRefundConfirmation(customerId, amount);
   }
 }
@@ -200,10 +200,14 @@ const tasks = createTaskRefs(RefundTasks);
 @Workflow({ name: 'process_refund', version: '1.0.0' })
 class ProcessRefundWorkflow {
   async run(ctx: WorkflowContext, request: RefundRequest): Promise<RefundResult> {
-    const refundId = await ctx.executeTask(tasks.processGatewayRefund, request.chargeId, request.amount);
+    const refundId = await ctx.executeTask(tasks.processGatewayRefund, { chargeId: request.chargeId, amount: request.amount });
     await ctx.executeTask(tasks.returnInventory, request.orderId);
-    await ctx.executeTask(tasks.updateLedger, request.orderId, refundId, request.amount);
-    await ctx.executeTask(tasks.sendRefundNotification, request.customerId, request.amount);
+    await ctx.executeTask(tasks.updateLedger, {
+      orderId: request.orderId,
+      refundId,
+      amount: request.amount,
+    });
+    await ctx.executeTask(tasks.sendRefundNotification, { customerId: request.customerId, amount: request.amount });
 
     return { refundId, status: 'completed', amountRefunded: request.amount };
   }
@@ -251,10 +255,10 @@ async def send_refund_notification(customer_id: str, amount: float) -> None:
 
 @workflow(name="process_refund", version="1.0.0")
 async def process_refund(ctx: WorkflowContext, request: RefundRequest) -> RefundResult:
-    refund_id = await ctx.execute_task(process_gateway_refund, request.charge_id, request.amount)
-    await ctx.execute_task(return_inventory, request.order_id)
-    await ctx.execute_task(update_ledger, request.order_id, refund_id, request.amount)
-    await ctx.execute_task(send_refund_notification, request.customer_id, request.amount)
+    refund_id = await ctx.execute_task(process_gateway_refund, charge_id=request.charge_id, amount=request.amount)
+    await ctx.execute_task(return_inventory, order_id=request.order_id)
+    await ctx.execute_task(update_ledger, order_id=request.order_id, refund_id=refund_id, amount=request.amount)
+    await ctx.execute_task(send_refund_notification, customer_id=request.customer_id, amount=request.amount)
 
     return RefundResult(
         refund_id=refund_id,

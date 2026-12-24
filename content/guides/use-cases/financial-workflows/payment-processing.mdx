@@ -159,7 +159,7 @@ pub async fn process_payment(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, TaskContext } from '@orcher/sdk';
 
 interface PaymentInput {
   orderId: string;
@@ -183,31 +183,31 @@ interface ChargeResult {
 @Tasks()
 class PaymentTasks {
   @Task()
-  async validatePayment(input: PaymentInput): Promise<PaymentInput> {
+  async validatePayment(ctx: TaskContext, input: PaymentInput): Promise<PaymentInput> {
     if (input.amount <= 0) throw new Error('Invalid payment amount');
     return input;
   }
 
   @Task()
   async chargePaymentGateway(
-    amount: number, currency: string, idempotencyKey: string
+    ctx: TaskContext, { amount, currency, idempotencyKey }: { amount: number; currency: string; idempotencyKey: string }
   ): Promise<ChargeResult> {
     const charge = await gateway.createCharge(amount, currency, idempotencyKey);
     return { chargeId: charge.id, status: 'succeeded' };
   }
 
   @Task()
-  async reserveInventory(orderId: string): Promise<void> {
+  async reserveInventory(ctx: TaskContext, orderId: string): Promise<void> {
     await warehouse.reserve(orderId);
   }
 
   @Task()
-  async refundCharge(chargeId: string): Promise<void> {
+  async refundCharge(ctx: TaskContext, chargeId: string): Promise<void> {
     await gateway.refund(chargeId);
   }
 
   @Task()
-  async sendConfirmation(customerId: string, orderId: string): Promise<void> {
+  async sendConfirmation(ctx: TaskContext, { customerId, orderId }: { customerId: string; orderId: string }): Promise<void> {
     await email.sendReceipt(customerId, orderId);
   }
 }
@@ -222,7 +222,11 @@ class ProcessPaymentWorkflow {
 
     // Step 2: Charge payment gateway (with idempotency key)
     const charge = await ctx.executeTask(
-      tasks.chargePaymentGateway, validated.amount, validated.currency, validated.idempotencyKey
+      tasks.chargePaymentGateway, {
+        amount: validated.amount,
+        currency: validated.currency,
+        idempotencyKey: validated.idempotencyKey,
+      }
     );
 
     // Step 3: Reserve inventory — compensate on failure
@@ -236,7 +240,10 @@ class ProcessPaymentWorkflow {
 
     // Step 4: Send confirmation (best-effort, don't fail the payment)
     try {
-      await ctx.executeTask(tasks.sendConfirmation, validated.customerId, validated.orderId);
+      await ctx.executeTask(tasks.sendConfirmation, {
+        customerId: validated.customerId,
+        orderId: validated.orderId,
+      });
     } catch { /* non-critical */ }
 
     return {
@@ -303,24 +310,24 @@ async def send_confirmation(customer_id: str, order_id: str) -> None:
 @workflow(name="process_payment", version="1.0.0")
 async def process_payment(ctx: WorkflowContext, input: PaymentInput) -> PaymentResult:
     # Step 1: Validate
-    validated = await ctx.execute_task(validate_payment, input)
+    validated = await ctx.execute_task(validate_payment, input=input)
 
     # Step 2: Charge payment gateway (with idempotency key)
     charge = await ctx.execute_task(
-        charge_payment_gateway, validated.amount, validated.currency, validated.idempotency_key
+        charge_payment_gateway, amount=validated.amount, currency=validated.currency, idempotency_key=validated.idempotency_key
     )
 
     # Step 3: Reserve inventory — compensate on failure
     try:
-        await ctx.execute_task(reserve_inventory, validated.order_id)
+        await ctx.execute_task(reserve_inventory, order_id=validated.order_id)
     except Exception as e:
         # Saga compensation: refund the charge
-        await ctx.execute_task(refund_charge, charge.charge_id)
+        await ctx.execute_task(refund_charge, charge_id=charge.charge_id)
         raise e
 
     # Step 4: Send confirmation (best-effort, don't fail the payment)
     try:
-        await ctx.execute_task(send_confirmation, validated.customer_id, validated.order_id)
+        await ctx.execute_task(send_confirmation, customer_id=validated.customer_id, order_id=validated.order_id)
     except Exception:
         pass  # non-critical
 
