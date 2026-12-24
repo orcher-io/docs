@@ -273,7 +273,7 @@ errors = []
 
 for item in items:
     try:
-        result = await ctx.execute_task(process_item, item)
+        result = await ctx.execute_task(process_item, item=item)
         results.append(result)
     except Exception as e:
         errors.append(e)

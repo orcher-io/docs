@@ -131,7 +131,7 @@ export class GreetUserWorkflow {
 ```typescript
 import { Client } from '@orcher/sdk';
 
-const client = new Client({ serverUrl: 'http://localhost:50051' });
+const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
 await client.connect();
 
 const handle = await client.startWorkflow({
@@ -433,16 +433,16 @@ pub async fn order_workflow(
     let user: User = ctx
         .execute("fetch_user", move || async move {
             // This runs in the workflow's process, not a task worker
-            let response = reqwest::get(format!("https://api.example.com/users/{}", user_id)).await?;
-            Ok(response.json().await?)
+            let response = reqwest::get(format!("https://api.example.com/users/{}", user_id)).await.map_err(anyhow::Error::from)?;
+            Ok(response.json().await.map_err(anyhow::Error::from)?)
         })
         .await?;
 
     // Another inline operation
     let orders: Vec<Order> = ctx
         .execute("fetch_orders", move || async move {
-            let response = reqwest::get(format!("https://api.example.com/users/{}/orders", user_id)).await?;
-            Ok(response.json().await?)
+            let response = reqwest::get(format!("https://api.example.com/users/{}/orders", user_id)).await.map_err(anyhow::Error::from)?;
+            Ok(response.json().await.map_err(anyhow::Error::from)?)
         })
         .await?;
 
@@ -465,7 +465,7 @@ pub async fn order_workflow(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, WorkflowContext } from '@orcher/sdk';
+import { Client, Workflow, WorkflowContext } from '@orcher/sdk';
 
 @Workflow({ name: 'order_workflow', version: '1.0' })
 class OrderWorkflow {
@@ -957,7 +957,7 @@ pub async fn order_workflow(
   <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, WorkflowContext } from '@orcher/sdk';
+import { Client, Workflow, WorkflowContext } from '@orcher/sdk';
 
 @Workflow({ name: 'order_workflow', version: '1.0' })
 export class OrderWorkflow {
@@ -967,13 +967,15 @@ export class OrderWorkflow {
       await processOrder(input.orderId);
     });
 
-    // Send event to another workflow when complete
-    // The target workflow can receive this via waitForEvent("order_completed")
-    await ctx.sendEvent(
-      input.notifyWorkflowId,
-      'order_completed',
-      { orderId: input.orderId }
-    );
+    // Send an event to another workflow from a task, with a client.
+    // The target workflow receives it with waitForEvent("order_completed")
+    await ctx.execute('notify_workflow', async () => {
+      const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
+      await client.connect();
+      const handle = client.getWorkflowHandle({ workflowId: input.notifyWorkflowId });
+      await handle.sendEvent('order_completed', { orderId: input.orderId });
+      client.close();
+    });
   }
 }
 ```

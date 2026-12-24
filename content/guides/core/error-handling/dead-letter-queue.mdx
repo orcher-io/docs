@@ -122,7 +122,7 @@ const tasks = createTaskRefs(JobTasks);
 
 @Workflow()
 class DlqWorkflow {
-  async execute(ctx: WorkflowContext, job: Job): Promise<JobResult> {
+  async run(ctx: WorkflowContext, job: Job): Promise<JobResult> {
     // Try to process with retry
     try {
       const output = await ctx.executeTask(tasks.processJob, job);
