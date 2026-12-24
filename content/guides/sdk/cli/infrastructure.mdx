@@ -183,27 +183,4 @@ orcher queue stats payment-tasks --type payment-workflow
 |--------|-------------|
 | `-t, --type` | Filter by workflow type |
 
-### `queue depth`
-
-```bash
-orcher queue depth [queue_name] [OPTIONS]
-
-# Examples
-orcher queue depth payment-tasks
-orcher queue depth --watch --interval 5
-```
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `-w, --watch` | `false` | Continuous monitoring mode |
-| `--interval` | `2` | Watch update interval (seconds) |
-
-### `queue pollers`
-
-```bash
-orcher queue pollers <queue_name> [OPTIONS]
-```
-
-| Option | Description |
-|--------|-------------|
-| `-v, --verbose` | Show detailed poller information |
+To see who polls a queue and how much work waits on it, use the [REST API](/guides/operations/queue/monitoring#who-polls-a-queue-and-what-waits-on-it); the CLI has no command for it.
