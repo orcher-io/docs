@@ -19,7 +19,7 @@ Orcher includes production-ready Kubernetes manifests in the engine repository's
 
 - Kubernetes cluster v1.24+
 - `kubectl` configured to access your cluster
-- Container image built from the [Dockerfile](/guides/deployment/docker/production) and pushed to a registry
+- The [engine image](/guides/deployment/docker), `ghcr.io/orcher-io/orcher`, or a copy of it in a registry your cluster can reach
 
 ---
 
@@ -60,5 +60,5 @@ kubectl get hpa -n orcher
 - [Manifests](/guides/deployment/kubernetes/manifests) — Deployment, Service, ConfigMap, and RBAC manifests
 - [Autoscaling](/guides/deployment/kubernetes/autoscaling) — HPA, PDB, and Kustomize configuration
 - [Production](/guides/deployment/kubernetes/production) — Monitoring, scaling, security, and troubleshooting
-- [Docker](/guides/deployment/docker) — Docker Compose setup for backing services
+- [Docker](/guides/deployment/docker) — Run the engine image with Docker Compose
 - [Configuration](/guides/deployment/configuration) — Full configuration reference

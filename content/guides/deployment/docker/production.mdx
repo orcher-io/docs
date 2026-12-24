@@ -1,96 +1,88 @@
 ---
 id: 'docker-production'
-title: 'Production Dockerfile'
-description: 'Multi-stage Dockerfile for containerized Orcher deployments with non-root user, health checks, and full production stack setup'
+title: 'Run the Docker Image in Production'
+description: 'Authentication, secrets, migrations, upgrades and metrics for the Orcher engine image'
 sidebar_label: 'Production'
 ---
 
-The orchestrator includes a multi-stage Dockerfile for containerized deployments.
+Before other machines can reach the engine, turn authentication on, give it a database with backups, and decide who applies migrations. This page sets up one engine. To run several, see [High Availability](/guides/operations/orchestrator/high-availability).
 
-## Dockerfile
+## Set it up
 
-```dockerfile
-# Build stage
-FROM rust:1.75-slim as builder
-WORKDIR /app
-RUN apt-get update && apt-get install -y \
-    pkg-config libssl-dev protobuf-compiler \
-    && rm -rf /var/lib/apt/lists/*
-COPY Cargo.toml Cargo.lock ./
-COPY crates ./crates
-COPY services/orchestrator ./services/orchestrator
-WORKDIR /app/services/orchestrator
-RUN cargo build --release
+Create `engine.toml`, which turns authentication on:
 
-# Runtime stage
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y \
-    ca-certificates libssl3 curl \
-    && rm -rf /var/lib/apt/lists/*
-RUN useradd -m -u 1000 orchestrator
-COPY --from=builder /app/target/release/orchestrator /usr/local/bin/orchestrator
-USER orchestrator
-EXPOSE 50051 8080
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8080/health/live || exit 1
-ENV LOG_LEVEL=info LOG_FORMAT=json \
-    GRPC_BIND_ADDR=0.0.0.0:50051 HTTP_BIND_ADDR=0.0.0.0:8080
-ENTRYPOINT ["orchestrator"]
+```toml
+[security]
+auth_mode = "api-key"
 ```
 
-## Build and Run
+Create `.env` with the address of your database, and keep the file out of version control:
 
 ```bash
-# From the repository root
-docker build -f services/orchestrator/Dockerfile -t orcher-orchestrator .
-
-docker run -d \
-  --name orchestrator \
-  --network orcher-network \
-  -p 50051:50051 \
-  -p 8080:8080 \
-  -e DATABASE_URL="postgresql://orcher:orcher@orcher-pgbouncer:5432/orcher" \
-  -e LOG_FORMAT=json \
-  orcher-orchestrator
+DATABASE_URL=postgresql://orcher:PASSWORD@db.example.com:5432/orcher?sslmode=require
 ```
 
-## Key Properties
+Use the database's own address, not a connection pooler's. Then save this as `docker-compose.yml`:
 
-- **Non-root user** — Runs as `orchestrator` (uid 1000)
-- **Health check** — Checks `http://localhost:8080/health/live` every 30 seconds
-- **Minimal runtime** — `debian:bookworm-slim` with only `ca-certificates`, `libssl3`, and `curl`
-- **JSON logging** — Default format set to `json` for production log aggregation
-
----
-
-## Full Production Stack
-
-Combine the backing services with containerized orchestrator:
+```yaml
+services:
+  orcher:
+    image: ghcr.io/orcher-io/orcher:0.7.16
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set it in .env}
+      ORCHER_ORCHESTRATOR_CONFIG: /etc/orcher/engine.toml
+      LOG_FORMAT: json
+    volumes:
+      - ./engine.toml:/etc/orcher/engine.toml:ro
+    ports:
+      - "127.0.0.1:50051:50051"
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    stop_grace_period: 40s
+```
 
 ```bash
-# Start backing services
-cd docker
-docker compose up -d
-
-# Build and run orchestrator on the same network
-docker build -f services/orchestrator/Dockerfile -t orcher-orchestrator ..
-docker run -d \
-  --name orchestrator \
-  --network orcher-network \
-  -p 50051:50051 \
-  -p 8080:8080 \
-  -e DATABASE_URL="postgresql://orcher:orcher@orcher-pgbouncer:5432/orcher" \
-  -e LOG_FORMAT=json \
-  orcher-orchestrator
+docker compose up -d --wait
 ```
 
-Database migrations run automatically on orchestrator startup — no separate migration step is needed.
+The ports are published on this machine only, because API keys must not travel unencrypted. Put a proxy that handles TLS on the same machine and let it forward both ports. The [nginx example](/guides/operations/orchestrator/high-availability#load-balancer-configuration-nginx) shows how to forward gRPC and HTTP; add your certificate to it.
 
----
+`stop_grace_period` is the longest Docker waits for the engine to finish its open requests. An idle engine stops in under a second.
 
-## Next Steps
+## Create the first API key
 
-- [Docker Overview](/guides/deployment/docker) — Quick start and Docker Compose services
-- [Configuration](/guides/deployment/docker/configuration) — Environment variables, CLI flags, and TOML configuration
-- [Troubleshooting](/guides/deployment/docker/troubleshooting) — Health checks, volumes, and common issues
-- [Kubernetes](/guides/deployment/kubernetes) — Deploy to Kubernetes with Helm charts
+```bash
+docker compose exec orcher orchestrator api-key create --name admin --scope '*'
+```
+
+The key is printed once. Store it in a secret manager, and use it to [create keys with fewer scopes](/guides/api/authentication) for your workers and clients.
+
+## Upgrade
+
+Read [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md) and back up the database first. Then change the version in the image tag and run `docker compose up -d --wait` again. The new version applies its migrations before it starts.
+
+To apply them as a step of your own, set `ORCHER_AUTO_MIGRATE: "false"` on the engine, and run this with the new version before you start it:
+
+```bash
+docker compose run --rm orcher orcher-migrate run
+```
+
+The engine refuses to start on a database that is missing migrations.
+
+## Collect metrics
+
+Metrics ask for no credential, so the engine serves them only inside its container. To let a Prometheus container on the same network scrape `orcher:9464`, add:
+
+```yaml
+environment:
+  METRICS_BIND_ADDR: 0.0.0.0:9464
+  ORCHER_ALLOWED_HOSTS: orcher
+```
+
+Don't publish port 9464. [Prometheus Setup](/guides/observability/metrics/prometheus) has the scrape configuration.
+
+## Next steps
+
+- [Authentication](/guides/api/authentication): keys, scopes and identity provider tokens
+- [Managed Databases](/guides/deployment/cloud/managed-databases): settings for RDS, Cloud SQL and Azure
+- [Kubernetes](/guides/deployment/kubernetes): the engine's manifests
