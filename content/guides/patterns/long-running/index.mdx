@@ -157,7 +157,7 @@ pub async fn multi_reminder(
 <TabPanel id="typescript" label="TypeScript">
 
 ```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration } from '@orcher/sdk';
+import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration, TaskContext } from '@orcher/sdk';
 
 interface ReminderInput {
   userId: string;
@@ -174,12 +174,12 @@ interface ReminderResult {
 @Tasks()
 class ReminderTasks {
   @Task()
-  async sendEmailReminder(input: ReminderInput): Promise<void> {
+  async sendEmailReminder(ctx: TaskContext, input: ReminderInput): Promise<void> {
     // Send the email reminder
   }
 
   @Task()
-  async sendReminder(message: string): Promise<void> {
+  async sendReminder(ctx: TaskContext, message: string): Promise<void> {
     // Send a reminder message
   }
 }
@@ -195,7 +195,7 @@ class DelayedReminderWorkflow {
     );
 
     // Sleep for the specified duration (durable - survives restarts)
-    await ctx.sleep(input.delayHours * 3600 * 1000);
+    await ctx.sleep(Duration.fromHours(input.delayHours));
 
     console.log(`Timer fired - sending reminder to ${input.userId}`);
 
@@ -268,12 +268,12 @@ async def delayed_reminder(ctx: WorkflowContext, input: ReminderInput) -> Remind
     print(f"Reminder scheduled for {input.user_id} in {input.delay_hours} hours")
 
     # Sleep for the specified duration (durable - survives restarts)
-    await ctx.sleep(input.delay_hours * 3600)
+    await ctx.sleep(timedelta(hours=input.delay_hours))
 
     print(f"Timer fired - sending reminder to {input.user_id}")
 
     # Send the reminder
-    await ctx.execute_task(send_email_reminder, input)
+    await ctx.execute_task(send_email_reminder, input=input)
 
     return ReminderResult(
         user_id=input.user_id,
@@ -286,15 +286,15 @@ async def delayed_reminder(ctx: WorkflowContext, input: ReminderInput) -> Remind
 async def multi_reminder(ctx: WorkflowContext, user_id: str) -> None:
     # Send reminder after 1 day
     await ctx.sleep(timedelta(days=1))
-    await ctx.execute_task(send_reminder, "Day 1 reminder")
+    await ctx.execute_task(send_reminder, message="Day 1 reminder")
 
     # Send reminder after 3 days (additional 2 days)
     await ctx.sleep(timedelta(days=2))
-    await ctx.execute_task(send_reminder, "Day 3 reminder")
+    await ctx.execute_task(send_reminder, message="Day 3 reminder")
 
     # Send reminder after 7 days (additional 4 days)
     await ctx.sleep(timedelta(days=4))
-    await ctx.execute_task(send_reminder, "Day 7 reminder")
+    await ctx.execute_task(send_reminder, message="Day 7 reminder")
 
     print(f"All reminders sent for user {user_id}")
 ```

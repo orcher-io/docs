@@ -161,7 +161,7 @@ async def rate_limited_processor(ctx: WorkflowContext, input: dict) -> dict:
         batch = items[i:i + MAX_CONCURRENT]
 
         # Fan-Out: Process batch in parallel
-        batch_futures = [ctx.execute_task(process_item, item) for item in batch]
+        batch_futures = [ctx.execute_task(process_item, item=item) for item in batch]
 
         # Fan-In: Wait for batch to complete before starting next
         for future in batch_futures:
