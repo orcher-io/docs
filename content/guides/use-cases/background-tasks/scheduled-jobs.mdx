@@ -96,11 +96,13 @@ async fn daily_report(ctx: WorkflowContext, config: ReportConfig) -> Result<()> 
 
 ```typescript
 import {
+  Duration,
   Workflow,
   Tasks,
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
@@ -113,13 +115,13 @@ class ReportTasks {
   }
 
   @Task()
-  async generateReport(data: MetricsData): Promise<string> {
+  async generateReport(ctx: TaskContext, data: MetricsData): Promise<string> {
     const pdf = reportBuilder.buildDailyReport(data);
     return await storage.upload('reports', pdf);
   }
 
   @Task()
-  async sendReportEmail(input: ReportEmailInput): Promise<void> {
+  async sendReportEmail(ctx: TaskContext, input: ReportEmailInput): Promise<void> {
     await emailClient.send(
       input.recipients,
       'Daily Report',
@@ -146,7 +148,7 @@ class DailyReport {
       });
 
       // Sleep until tomorrow 9 AM (durable timer)
-      await ctx.sleep(24 * 60 * 60 * 1000);
+      await ctx.sleep(Duration.fromHours(24));
     }
   }
 }
@@ -157,6 +159,7 @@ class DailyReport {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 
 @task
@@ -183,24 +186,24 @@ async def send_report_email(input: ReportEmailInput) -> None:
 async def daily_report(ctx: WorkflowContext, config: ReportConfig) -> None:
     while True:
         # Collect and generate
-        data = await ctx.execute_task(collect_metrics, None)
-        report_url = await ctx.execute_task(generate_report, data)
+        data = await ctx.execute_task(collect_metrics)
+        report_url = await ctx.execute_task(generate_report, data=data)
 
         # Distribute
-        await ctx.execute_task(send_report_email, ReportEmailInput(
+        await ctx.execute_task(send_report_email, input=ReportEmailInput(
             recipients=config.recipients,
             report_url=report_url,
         ))
 
         # Sleep until tomorrow 9 AM (durable timer)
-        await ctx.sleep(24 * 60 * 60 * 1000)
+        await ctx.sleep(timedelta(hours=24))
 ```
 
 </TabPanel>
 
 </Tabs>
 
-Start this workflow once and it runs forever. The `ctx.sleep()` at the end of each iteration is a durable timer — if the worker restarts during the 24-hour wait, the timer picks up where it left off. You can also trigger an immediate run by starting a new workflow execution via the CLI: `orcher workflow run daily_report --input '{}'`.
+Start this workflow once and it runs forever. The `ctx.sleep()` at the end of each iteration is a durable timer — if the worker restarts during the 24-hour wait, the timer picks up where it left off. You can also trigger an immediate run by starting a new workflow execution via the CLI: `orcher workflow start`.
 
 ---
 

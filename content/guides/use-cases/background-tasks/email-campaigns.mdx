@@ -117,22 +117,24 @@ async fn send_email_campaign(
 
 ```typescript
 import {
+  Duration,
   Workflow,
   Tasks,
   Task,
   WorkflowContext,
   createTaskRefs,
+  TaskContext,
 } from '@orcher/sdk';
 
 @Tasks()
 class EmailTasks {
   @Task()
-  async fetchRecipients(segmentId: string): Promise<Recipient[]> {
+  async fetchRecipients(ctx: TaskContext, segmentId: string): Promise<Recipient[]> {
     return await db.queryRecipientsBySegment(segmentId);
   }
 
   @Task()
-  async sendEmailBatch(batch: Recipient[]): Promise<BatchResult> {
+  async sendEmailBatch(ctx: TaskContext, batch: Recipient[]): Promise<BatchResult> {
     let sent = 0;
     for (const recipient of batch) {
       await emailProvider.send(recipient.email, recipient.template);
@@ -142,7 +144,7 @@ class EmailTasks {
   }
 
   @Task()
-  async recordCampaignStats(stats: CampaignStats): Promise<void> {
+  async recordCampaignStats(ctx: TaskContext, stats: CampaignStats): Promise<void> {
     await analytics.record(stats);
   }
 }
@@ -174,7 +176,7 @@ class SendEmailCampaign {
       }
 
       // Rate limit: 1 second between batches (durable timer)
-      await ctx.sleep(1000);
+      await ctx.sleep(Duration.fromSeconds(1));
     }
 
     await ctx.executeTask(tasks.recordCampaignStats, {
@@ -194,6 +196,7 @@ class SendEmailCampaign {
 <TabPanel id="python" label="Python">
 
 ```python
+from datetime import timedelta
 from orcher import workflow, task, WorkflowContext
 
 @task
@@ -216,7 +219,7 @@ async def record_campaign_stats(stats: CampaignStats) -> None:
 async def send_email_campaign(
     ctx: WorkflowContext, input: CampaignInput
 ) -> CampaignResult:
-    recipients = await ctx.execute_task(fetch_recipients, input.segment_id)
+    recipients = await ctx.execute_task(fetch_recipients, segment_id=input.segment_id)
     total = len(recipients)
     sent = 0
     failed = 0
@@ -226,15 +229,15 @@ async def send_email_campaign(
         batch = recipients[i:i + 100]
 
         try:
-            result = await ctx.execute_task(send_email_batch, batch)
+            result = await ctx.execute_task(send_email_batch, batch=batch)
             sent += result.sent
         except Exception:
             failed += len(batch)
 
         # Rate limit: 1 second between batches (durable timer)
-        await ctx.sleep(1000)
+        await ctx.sleep(timedelta(seconds=1))
 
-    await ctx.execute_task(record_campaign_stats, CampaignStats(
+    await ctx.execute_task(record_campaign_stats, stats=CampaignStats(
         campaign_id=input.campaign_id, total=total, sent=sent, failed=failed,
     ))
 
