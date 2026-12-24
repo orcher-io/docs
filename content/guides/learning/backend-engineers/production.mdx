@@ -625,7 +625,7 @@ ORCHER_PG_MIN_CONNECTIONS=20   # warm connections kept open (default 20)
 N × ORCHER_PG_MAX_CONNECTIONS  ≤  PostgreSQL max_connections   (default 100)
 ```
 
-To run several orchestrator nodes against a single PostgreSQL, lower `ORCHER_PG_MAX_CONNECTIONS` per node (e.g. three nodes at 30 each = 90 < 100). If you need more headroom, raise `max_connections` in `postgresql.conf`. Don't use a [pooler in transaction mode](/guides/operations/storage#connection-poolers), such as PgBouncer's, because it breaks the engine's notifications.
+To run several orchestrator nodes against a single PostgreSQL, lower `ORCHER_PG_MAX_CONNECTIONS` per node (e.g. three nodes at 30 each = 90 < 100). If you need more headroom, raise `max_connections` in `postgresql.conf`. Don't use a [pooler in transaction mode](/guides/operations/storage#connection-poolers), such as PgBouncer's, because the engine refuses to start behind one.
 
 Because the pool is an orchestrator concern, adding **workers** never adds database connections — workers scale execution capacity over gRPC, decoupled from the database. See the [scaling guide](/guides/learning/platform-engineers/scaling) for the full worker-vs-orchestrator model.
 

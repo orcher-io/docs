@@ -46,6 +46,7 @@ The status code is 201.
 | `priority` | 0 | 0 to 100. Higher starts first when workers are busy |
 | `fairnessKey` | the organization | Share workers between the values of this key |
 | `fairnessWeight` | 1 | The key's share, above 0 and up to 1000 |
+| `tags` | none | Your own labels, such as `{"team": "billing"}`. The run's status and the list of runs show them |
 
 `parameters` is passed as the workflow's one input. An array arrives as an array, not as separate arguments.
 

@@ -87,7 +87,7 @@ curl -X POST http://localhost:8080/api/v1/namespaces/staging/deprecate
 curl -X DELETE http://localhost:8080/api/v1/namespaces/staging
 ```
 
-Deprecating sets `status` to `deprecated`, and the namespace takes no new workflows. Deleting answers 204, and later reads get 404. The `default` namespace can't be deleted.
+Deprecating sets `status` to `deprecated`, and the namespace takes no new workflows. Deleting answers 204, and later reads get 404. The `default` namespace can't be deleted: the engine answers 400.
 
 ## Next steps
 

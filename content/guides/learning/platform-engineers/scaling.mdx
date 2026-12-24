@@ -469,7 +469,7 @@ WHERE workflow_id IN (
 
 Each orchestrator node keeps its own pool of connections to PostgreSQL, up to `ORCHER_PG_MAX_CONNECTIONS`. As you add nodes, those pools add up, and their total must stay below PostgreSQL's `max_connections`. Workers are never part of this math, because they hold no database connections.
 
-Lower the pool per node or raise `max_connections` when you add nodes. Don't put a pooler such as PgBouncer in transaction mode in between: the orchestrators would miss each other's notifications. [Connections](/guides/operations/storage#connections) has the defaults and the sizing rule.
+Lower the pool per node or raise `max_connections` when you add nodes. Don't put a pooler such as PgBouncer in transaction mode in between: the orchestrators wouldn't hear each other's notifications, so they refuse to start. [Connections](/guides/operations/storage#connections) has the defaults and the sizing rule.
 
 ---
 

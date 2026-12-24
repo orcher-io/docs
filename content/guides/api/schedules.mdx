@@ -81,8 +81,6 @@ Use five fields (minute, hour, day of month, month, day of week), or six with se
 | `0 */15 * * * *` | Every 15 minutes |
 | `0 0 9 * * MON-FRI` | Weekdays at 09:00 |
 
-The engine can take up to 30 seconds to notice a new schedule, so the first run of a very frequent one can start late.
-
 ### Overlap policy
 
 | Value | If the last run is still open |
@@ -99,7 +97,7 @@ curl http://localhost:8080/api/v1/schedules/$SCHEDULE_ID
 curl "http://localhost:8080/api/v1/schedules?status=active&name=report&limit=50"
 ```
 
-`name` matches any part of the name, ignoring case. The list has `schedules`, `total`, `count` and `offset`. `nextRunAt`, `lastRunAt` and `runCount` show when a schedule starts next, when it last started a run, and how many it has started.
+`name` matches any part of the name, ignoring case. The list has `schedules`, `total`, `count` and `offset`. `nextRunAt`, `lastRunAt` and `runCount` show when a schedule starts next, when it last started a run, and how many it has started. `successCount` and `failureCount` count the runs that have ended. A run is counted at the schedule's next start time after it ends.
 
 ## See the runs it started
 
