@@ -127,7 +127,7 @@ The `HighPerfCache` keeps hot workflow state in memory. Memory usage scales with
 
 **Multi-node cluster:** Horizontal scaling via sharding. Each node owns a subset of shards and processes them independently. PostgreSQL becomes the bottleneck at very high throughput — give it more CPU and faster storage, or [spread the shards over several databases](/guides/operations/orchestrator/high-availability#partitioned-persistence-optional).
 
-**Eager dispatch optimization:** When a task completes, the orchestrator can eagerly return the next task in the same gRPC response, saving a poll round trip for sequential workflows.
+**Eager dispatch:** When a worker reports a workflow step that schedules tasks, the engine can hand it those tasks in the reply, which [saves a poll](/guides/getting-started/architecture#eager-dispatch).
 
 ---
 

@@ -7,6 +7,7 @@
 # Add a page here in the same change that converts it. When every page under
 # content/guides is listed, CI switches to `check-samples.sh --strict` and this
 # file can go.
+content/guides/getting-started/architecture.mdx
 content/guides/getting-started/quickstart.mdx
 content/guides/sdk/go/actors.mdx
 content/guides/sdk/go/client.mdx
