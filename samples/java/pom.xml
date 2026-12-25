@@ -11,8 +11,11 @@
 
   <!-- A program each: names of tasks and workflows are unique within one. -->
   <modules>
+    <module>actors</module>
     <module>client</module>
     <module>orders</module>
+    <module>patterns</module>
+    <module>sessions</module>
     <module>tasks</module>
     <module>testing</module>
     <module>worker</module>

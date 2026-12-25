@@ -1,0 +1,64 @@
+---
+id: java-sessions
+title: Sessions
+description: Run a series of tasks on one worker with the Java SDK — files on local disk, models loaded in memory, held connections
+sidebar_label: 'Sessions'
+---
+
+A session runs a series of tasks on the **same worker**. Use one when later tasks need something that an earlier task left there: a file on local disk, a model loaded into memory or onto a GPU, a connection held open.
+
+---
+
+## Creating a Session
+
+<$CodeSample path="java/sessions/src/Sessions.java" region="session" />
+
+- `ctx.createSession(options)` waits for a worker of the workflow's queue that has room, and returns a `SessionContext`. If none has room in time, it throws a `TaskFailedException`.
+- `session.executeTask(task, input)` is `ctx.executeTask`, on the session's worker. The same options are chained on it.
+- The end of the `try` completes the session, which makes room on the worker for another, also when the workflow fails. `session.complete()` does it earlier. Tasks called on the session after that fail.
+
+---
+
+## SessionOptions
+
+| Method | Default | Description |
+|-------|---------|-------------|
+| `creationTimeout` | 30 seconds | How long to wait for a worker with room |
+| `executionTimeout` | 10 minutes | How long the session may last. Its worker closes it then, even if its tasks still run. |
+| `maxConcurrentTasks` | 1 | How many of the session's tasks may run at once |
+| `heartbeatInterval` | 5 seconds | How often the session's worker says it is alive |
+
+Set `executionTimeout` above the time that all the session's tasks can take together, retries included.
+
+---
+
+## Session Information
+
+| Method | Description |
+|--------|-------------|
+| `sessionId()` | The session's id |
+| `workerIdentity()` | The worker the session is on |
+| `sessionQueue()` | The queue that only this worker serves |
+| `isOpen()` | Whether the session can still run tasks |
+
+---
+
+## Worker Capacity
+
+Each worker holds at most `maxSessions` sessions at once, 10 by default ([Worker](/guides/sdk/java/worker)). When all workers are full, `createSession` waits for up to `creationTimeout`. Run more workers on the queue, or raise `maxSessions`, if sessions wait too long.
+
+---
+
+## When the Session's Worker Dies
+
+A session isn't moved to another worker, because what it was for, a file or a loaded model, is gone with the first. Its tasks wait for a worker that no longer exists. Give them a `queueTimeout`, and start over on a new session, a limited number of times:
+
+<$CodeSample path="java/sessions/src/Sessions.java" region="recover" />
+
+---
+
+## Next Steps
+
+- [Tasks](/guides/sdk/java/tasks): timeouts and retries for session tasks
+- [Worker](/guides/sdk/java/worker): `maxSessions` and scaling
+- [Workflows](/guides/sdk/java/workflows): handling task failures

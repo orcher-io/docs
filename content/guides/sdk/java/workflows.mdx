@@ -204,7 +204,7 @@ Each payload, such as an input, a result or an event, is limited by the engine t
 | `waitForEventWithTimeout(name, type, duration)` | The same, for at most this long |
 | `executeChildWorkflow(workflow, input)` | Run a child workflow for its result |
 | `startChildWorkflow(workflow, input)` | Start a child workflow and get a handle |
-| `createSession(options)` | Hold one worker for a series of tasks |
+| `createSession(options)` | Hold one worker for a series of tasks ([Sessions](/guides/sdk/java/sessions)) |
 | `setState(key, value)` / `getState(key, type)` | State of this run |
 | `registerQueryHandler(query, handler)` / `registerUpdateHandler(update, handler)` | Answer a query or update from the workflow's variables |
 | `random()` / `time()` | Random values and a clock that a replay repeats |
