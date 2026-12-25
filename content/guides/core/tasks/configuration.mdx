@@ -47,7 +47,7 @@ Plain numbers are seconds in Rust and Python, and milliseconds in TypeScript.
 
 With the settings above, the waits are 2, 4, 8 and 16 seconds. The engine looks for due retries every few seconds, so an attempt can start a little later than that.
 
-Some errors can't be fixed by trying again. Mark those as not retryable: see [Rust](/guides/sdk/rust/tasks#non-retryable-errors), [TypeScript](/guides/sdk/typescript/tasks#errors-that-should-not-be-retried), [Python](/guides/sdk/python/tasks#errors-that-shouldnt-be-retried) or [Go](/guides/sdk/go/tasks#retry-policies-and-errors).
+Some errors can't be fixed by trying again. Mark those as not retryable: see [Rust](/guides/sdk/rust/tasks#non-retryable-errors), [TypeScript](/guides/sdk/typescript/tasks#errors-that-should-not-be-retried), [Python](/guides/sdk/python/tasks#errors-that-shouldnt-be-retried), [Go](/guides/sdk/go/tasks#retry-policies-and-errors) or [Java](/guides/sdk/java/tasks#retry-policies-and-exceptions).
 
 ## Time limits
 
@@ -59,7 +59,7 @@ Some errors can't be fixed by trying again. Mark those as not retryable: see [Ru
 
 An attempt that passes a limit counts as failed, and the task is tried again while attempts remain. The engine allows a few seconds of grace, so don't rely on a limit to the second.
 
-In Go, a heartbeat timeout that you set counts only the heartbeats your own code sends. Set one for a task that can hang while its worker is fine ([Heartbeats](/guides/sdk/go/tasks#heartbeats)).
+In Go and Java, a heartbeat timeout that you set counts only the heartbeats your own code sends. Set one for a task that can hang while its worker is fine: see Heartbeats for [Go](/guides/sdk/go/tasks#heartbeats) or [Java](/guides/sdk/java/tasks#heartbeats).
 
 Time spent in the queue doesn't count towards the timeout. A nightly job can wait an hour for a free worker and still have its full 10 minutes to run.
 
@@ -124,7 +124,7 @@ A long task needs no code to stay alive, because the worker sends heartbeats for
 
 The worker learns about a cancellation from the answer to its next heartbeat. With the default heartbeat timeout, that takes up to about 10 seconds.
 
-To stop a request that is already under way, see how each SDK signals cancellation: [Rust](/guides/sdk/rust/tasks#cancellation), [TypeScript](/guides/sdk/typescript/tasks#cancellation), [Python](/guides/sdk/python/tasks#cancellation) or [Go](/guides/sdk/go/tasks#cancellation).
+To stop a request that is already under way, see how each SDK signals cancellation: [Rust](/guides/sdk/rust/tasks#cancellation), [TypeScript](/guides/sdk/typescript/tasks#cancellation), [Python](/guides/sdk/python/tasks#cancellation), [Go](/guides/sdk/go/tasks#cancellation) or [Java](/guides/sdk/java/tasks#cancellation).
 
 ## What the task context knows
 
@@ -138,7 +138,7 @@ To stop a request that is already under way, see how each SDK signals cancellati
 
 ## Group tasks that belong together
 
-Tasks that share a database connection or an API client can be methods on one type. The Tasks page of each SDK shows how: [Rust](/guides/sdk/rust/tasks#task-groups), [TypeScript](/guides/sdk/typescript/tasks#class-based-tasks), [Python](/guides/sdk/python/tasks#task-classes) or [Go](/guides/sdk/go/tasks#tasks-with-dependencies).
+Tasks that share a database connection or an API client can be methods on one type. The Tasks page of each SDK shows how: [Rust](/guides/sdk/rust/tasks#task-groups), [TypeScript](/guides/sdk/typescript/tasks#class-based-tasks), [Python](/guides/sdk/python/tasks#task-classes), [Go](/guides/sdk/go/tasks#tasks-with-dependencies) or [Java](/guides/sdk/java/tasks#tasks-with-dependencies).
 
 ---
 

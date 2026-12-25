@@ -59,7 +59,7 @@ Don't write a loop that tries the task again. Set its [retries](/guides/core/tas
 
 ## Keep the journal short
 
-Each step adds to the run's journal, and a worker may have to replay all of it. A workflow that loops for months should restart fresh now and then, which starts a new run with an empty journal. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows) and [Go](/guides/sdk/go/workflows).
+Each step adds to the run's journal, and a worker may have to replay all of it. A workflow that loops for months should restart fresh now and then, which starts a new run with an empty journal. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) and [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
 
 Large values also make a journal heavy. Pass the address of a file, not its content.
 

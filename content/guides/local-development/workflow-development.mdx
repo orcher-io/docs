@@ -6,7 +6,7 @@ sidebar_label: 'Workflow Development'
 
 This page is the loop you repeat while writing a workflow: add it to the project, run it, change it, run it again. It continues from [Getting started](/guides/local-development/getting-started), so it assumes a local engine and a project made with `orcher new`.
 
-What a workflow may contain, and the full API, are in the SDK guides: [Python](/guides/sdk/python/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Rust](/guides/sdk/rust/workflows).
+What a workflow may contain, and the full API, are in the SDK guides: [Python](/guides/sdk/python/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Rust](/guides/sdk/rust/workflows), [Go](/guides/sdk/go/workflows), [Java](/guides/sdk/java/workflows).
 
 ## 1. Add a workflow
 
@@ -122,7 +122,7 @@ The Rust SDK logs through the `tracing` crate and prints nothing until your prog
 
 ## Keep workflow code deterministic
 
-The same rule explains what a workflow function must not do. On replay it has to make the same decisions it made the first time, so it cannot read the clock, generate random values, or call a network service or a database directly. Put those in a task, or use the workflow context's own replay-safe helpers. Each SDK guide lists them: [Python](/guides/sdk/python/workflows#time-and-randomness), [TypeScript](/guides/sdk/typescript/workflows#deterministic-helpers), [Rust](/guides/sdk/rust/workflows#determinism).
+The same rule explains what a workflow function must not do. On replay it has to make the same decisions it made the first time, so it cannot read the clock, generate random values, or call a network service or a database directly. Put those in a task, or use the workflow context's own replay-safe helpers. Each SDK guide lists them: [Python](/guides/sdk/python/workflows#time-and-randomness), [TypeScript](/guides/sdk/typescript/workflows#deterministic-helpers), [Rust](/guides/sdk/rust/workflows#determinism), [Go](/guides/sdk/go/workflows#determinism), [Java](/guides/sdk/java/workflows#deterministic-helpers).
 
 ## Next steps
 
