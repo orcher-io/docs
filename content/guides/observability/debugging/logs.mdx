@@ -36,7 +36,7 @@ View the event-sourced journal — every step recorded for replay protection:
 orcher logs workflow/my-workflow --journal
 ```
 
-This shows the sequence of journaled events: `WorkflowStarted`, `StepCompleted`, `TimerFired`, `EventReceived`, `WorkflowCompleted`, etc. Useful for understanding exactly what happened during execution and what would be replayed on recovery.
+This shows the sequence of journaled events: `WorkflowExecutionStarted`, `StepCompleted`, `TimerFired`, `EventReceived` and so on. [Automatic Journaling](/guides/core/journaling#what-the-entries-mean) explains them.
 
 ## Task Execution Details
 
