@@ -59,7 +59,7 @@ By default a workflow's code is replayed from the start each time it goes on. Wi
 
 ### Versioning releases
 
-`versionId` names the release that a worker runs, such as a git commit or an image tag. A run stays with the release that claimed it first. Set it on every worker of a queue or on none; see [Versioning](/guides/core/journaling/versioning).
+`versionId` names the release that a worker runs, such as a git commit or an image tag. A run stays with its release, or [moves to the queue's current release](/guides/core/journaling/versioning#moving-open-runs) when that code can replay it. Set it on every worker of a queue or on none; see [Versioning](/guides/core/journaling/versioning).
 
 ---
 
@@ -69,7 +69,7 @@ By default a workflow's code is replayed from the start each time it goes on. Wi
 
 `shutdown()` stops a worker from elsewhere in the program, and waits until it has stopped. A worker runs once: build another to start again.
 
-A task that a killed worker was running is retried on another worker once its heartbeats stop ([Heartbeats](/guides/sdk/java/tasks#heartbeats)).
+A task that a killed worker was running is retried on another worker. [Guarantees](/guides/core/guarantees#tasks-run-at-least-once) says how soon.
 
 ---
 

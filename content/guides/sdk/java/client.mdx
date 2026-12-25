@@ -24,7 +24,7 @@ A `Client` starts workflows and works with them: it waits for results, sends eve
 | `tls(config)` | From the URL | Certificates beyond what an `https` URL gives by itself |
 | `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded ([below](#payload-encryption)) |
 | `jsonMapper(mapper)` | The SDK's | The Jackson mapper that reads and writes payloads |
-| `connectionTimeout(duration)` | The core's | How long to wait for a connection |
+| `connectionTimeout(duration)` | 5 seconds | How long to wait for a connection |
 
 The client doesn't take its settings from environment variables, so pass the API key in yourself.
 
@@ -52,7 +52,7 @@ The methods take PEM. Set `domainName` when the name in the engine's certificate
 | `workflowId(id)` | A random UUID | Your own id for the workflow |
 | `workflowExecutionTimeout(duration)` | None | How long it may take in all, retries and restarts included |
 | `workflowRunTimeout(duration)` | None | How long one run may take |
-| `workflowTaskTimeout(duration)` | The engine's | How long a worker has to take it one step on |
+| `workflowTaskTimeout(duration)` | 5 minutes | How long a worker has to take it one step on |
 | `workflowIdReusePolicy(policy)` | `ALLOW_DUPLICATE` | What to do when the id has been used ([below](#duplicate-starts-and-id-reuse)) |
 | `retryPolicy(policy)` | Not retried | Runs it again when it fails ([below](#retrying-a-workflow)) |
 | `cronSchedule(schedule)` | None | Starts it again and again ([below](#cron-schedules)) |
@@ -86,6 +86,12 @@ A workflow that fails is not retried by default; recover inside it, with task re
 ### Cron schedules
 
 <$CodeSample path="java/client/src/Clients.java" region="cron" />
+
+The start creates a schedule and runs nothing yet. The schedule starts a run at each of its times, which are in UTC.
+
+- The runs have ids of their own, made from the schedule's id and the time, and not the `workflowId` you gave. So a call through the returned handle, such as `status()`, says that the workflow isn't found.
+- A workflow has one schedule for each cron expression. Starting it again with the same expression replaces the first start's input and task queue, whatever the `workflowId`. To run it at the same times with several inputs, [create the schedules yourself](/guides/api/schedules#create-a-schedule), each with a name of its own.
+- [Schedules](/guides/api/schedules) covers how to see their runs, and how to list, pause and delete them.
 
 ---
 
