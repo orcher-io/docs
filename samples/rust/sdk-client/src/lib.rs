@@ -172,7 +172,10 @@ pub async fn work_with_a_handle(client: &Client) -> Result<()> {
 
     // Deliver an event to `ctx.wait_for_event("approval")`.
     handle
-        .send_event("approval", serde_json::json!({ "approved": true, "approver": "kim" }))
+        .send_event(
+            "approval",
+            serde_json::json!({ "approved": true, "approver": "kim" }),
+        )
         .await?;
 
     // Run a query handler. The SDK sends the argument, but a Rust workflow's
@@ -191,7 +194,9 @@ pub async fn work_with_a_handle(client: &Client) -> Result<()> {
 
     // Wait for the result, but give up waiting after five minutes. The
     // workflow keeps running either way.
-    let output: OrderOutput = handle.result_with_timeout(std::time::Duration::from_secs(300)).await?;
+    let output: OrderOutput = handle
+        .result_with_timeout(std::time::Duration::from_secs(300))
+        .await?;
     println!("{} finished: {}", output.order_id, output.status);
     Ok(())
 }
@@ -241,16 +246,20 @@ pub async fn running_orders(client: &Client) -> Result<Vec<String>> {
 // [end:list]
 
 // [start:errors]
-use orcher_sdk::error::WorkflowError;
-
-pub async fn report(handle: &WorkflowHandle) {
+pub async fn report(handle: &WorkflowHandle) -> Result<()> {
     match handle.result::<OrderOutput>().await {
         Ok(output) => println!("{} {}", output.order_id, output.status),
-        Err(Error::Workflow(WorkflowError::Canceled)) => println!("cancelled"),
-        Err(Error::Workflow(WorkflowError::NotFound { workflow_id, .. })) => {
-            println!("no workflow {workflow_id}")
+        Err(e) if e.code() == ErrorCode::WorkflowNotFound => println!("no such workflow"),
+        Err(e) if e.code() == ErrorCode::WorkflowFailed => {
+            // It ended without a result. The status says how.
+            match handle.describe().await?.status {
+                WorkflowStatus::Failed => println!("failed: {e}"),
+                WorkflowStatus::Cancelled => println!("cancelled"),
+                other => println!("ended as {other:?}"),
+            }
         }
-        Err(e) => println!("failed [{}]: {e}", e.code()),
+        Err(e) => return Err(e),
     }
+    Ok(())
 }
 // [end:errors]
