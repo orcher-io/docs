@@ -156,6 +156,8 @@ The engine accepts a single payload (one input, result or event) of up to **8 Mi
 | `ctx.start_to_close_timeout` | How long this attempt may run, or `None` |
 | `ctx.rate_limit` | The rate limit the workflow asked for, or `None` |
 | `ctx.record_rate_limit_use(used)` | Correct the expected cost to what was used |
+| `await ctx.stream(name).write(value)` | Write to a stream that clients read while the task runs. See [Streams and Model Usage](/guides/core/tasks/streams) |
+| `ctx.record_usage(input, output)` | Record the tokens a model call used |
 | `ctx.logger` | A `logging.LoggerAdapter` carrying `task_id`, `task_type`, `workflow_id` and `attempt` |
 | `ctx.info` | `TaskInfo`: `task_id`, `task_type`, `workflow_id`, `run_id`, `task_queue`, `namespace`, `attempt`, `scheduled_at`, `started_at`, `heartbeat_timeout`, `start_to_close_timeout` |
 

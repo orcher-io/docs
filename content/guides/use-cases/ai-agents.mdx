@@ -80,7 +80,7 @@ Pick the number of steps per run so that a run's history stays small: tens to a 
 
 ## Reporting progress
 
-Calls between clients, workers and the engine are request and response; there is no streaming. To show progress:
+To show progress while an agent works:
 
 - **Per step**, register a query handler, as the loop above does with `progress`, and have your application query it. A query reads the workflow's state without changing it.
-- **Per token**, have the task that calls the model publish tokens to a channel you run, such as a pub/sub topic or a server-sent events endpoint, keyed by the workflow id. The task still returns the complete answer, and that is what the workflow records.
+- **Per token**, have the task that calls the model write each token to a [stream](/guides/core/tasks/streams), and read it from your application. The task still returns the complete answer, and that is what the workflow records.

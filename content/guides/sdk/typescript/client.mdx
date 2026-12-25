@@ -215,6 +215,7 @@ is deployed:
 | `handle.status()` | The current `WorkflowStatus` |
 | `handle.describe()` | Status, timing, journal length and configuration |
 | `handle.sendEvent(name, payload?)` | Send an event to `ctx.waitForEvent(name)` |
+| `handle.stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `handle.query<T>(name, args?)` | Call a query handler the workflow registered |
 | `handle.cancel(options?)` | Ask the workflow to stop; `cleanupTimeout` bounds how long it may take |
 | `handle.terminate(reason?)` | Stop the workflow at once, without cleanup |

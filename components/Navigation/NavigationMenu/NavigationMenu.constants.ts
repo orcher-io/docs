@@ -423,6 +423,7 @@ export const developerGuides: NavMenuConstant = {
             { name: 'Getting Started', url: '/guides/core/tasks/getting-started' },
             { name: 'Configuration', url: '/guides/core/tasks/configuration' },
             { name: 'Rate Limits', url: '/guides/core/tasks/rate-limits' },
+            { name: 'Streams and Usage', url: '/guides/core/tasks/streams' },
             { name: 'Idempotency', url: '/guides/core/tasks/idempotency' },
             { name: 'Testing', url: '/guides/core/tasks/testing' },
             { name: 'Best Practices', url: '/guides/core/tasks/best-practices' },

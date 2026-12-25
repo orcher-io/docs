@@ -174,6 +174,8 @@ Or wait on the cancellation token, for example to abort a request in flight:
 | `ctx.cancellationToken()` | A token with `isCancelled` and `waitForCancellation()` |
 | `ctx.rateLimit()` | The rate limit the workflow asked for, or `undefined` |
 | `ctx.recordRateLimitUse(used)` | Correct the expected cost to what was used |
+| `ctx.stream(name).write(value)` | Write to a stream that clients read while the task runs. See [Streams and Model Usage](/guides/core/tasks/streams) |
+| `ctx.recordUsage(input, output)` | Record the tokens a model call used |
 | `ctx.logger()` | A logger that prefixes each line with the task's metadata |
 | `ctx.taskId()` / `ctx.runId()` | The task's id and its run's id |
 
