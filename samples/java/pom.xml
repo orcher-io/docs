@@ -17,6 +17,7 @@
     <module>core-workflows</module>
     <module>orders</module>
     <module>patterns</module>
+    <module>quickstart</module>
     <module>sessions</module>
     <module>tasks</module>
     <module>testing</module>
