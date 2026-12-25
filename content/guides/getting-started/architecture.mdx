@@ -172,7 +172,7 @@ A workflow can wait for a named event with `wait_for_event`, and resume when one
 
 Add workers to do more work at once. Each worker polls the task queues it serves and runs tasks independently, and a task queue spreads its work across every worker polling it. Use separate task queues to keep kinds of work apart, or to send work to workers with particular resources.
 
-Run one engine. Because all state is in PostgreSQL, restarting or replacing the engine loses nothing, and runs carry on once it is back.
+One engine is enough to start with. Because all state is in PostgreSQL, restarting or replacing it loses nothing, and runs carry on once it is back. To keep going while an engine is down, run several as a [cluster](/guides/operations/orchestrator/high-availability).
 
 ---
 
