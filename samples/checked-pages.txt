@@ -63,6 +63,7 @@ content/guides/learning/backend-engineers/core-concepts.mdx
 content/guides/core/tasks/testing.mdx
 content/guides/core/tasks/best-practices.mdx
 content/guides/core/tasks/index.mdx
+content/guides/learning/backend-engineers/building-patterns.mdx
 content/guides/core/workflows/patterns.mdx
 content/guides/learning/backend-engineers/distributed-systems.mdx
 content/guides/core/workflows/lifecycle.mdx
