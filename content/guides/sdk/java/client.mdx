@@ -90,7 +90,9 @@ A workflow that fails is not retried by default; recover inside it, with task re
 The start creates a schedule and runs nothing yet. The schedule starts a run at each of its times, which are in UTC.
 
 - The runs have ids of their own, made from the schedule's id and the time, and not the `workflowId` you gave. So a call through the returned handle, such as `status()`, says that the workflow isn't found.
-- As of engine 0.7.17, a workflow has one schedule for each cron expression. Starting it again with the same expression replaces the first start's input and task queue, whatever the `workflowId`, and also when the first start was in another namespace. To run it at the same times with several inputs, [create the schedules yourself](/guides/api/schedules#create-a-schedule), each with a name of its own.
+- The schedule is named after the workflow id. The same start again changes nothing, so a service can repeat it each time it comes up. A start with the same workflow id and another expression, input or task queue fails with `WORKFLOW_ALREADY_EXISTS`. To change a schedule, use the [HTTP API](/guides/api/schedules#change-a-schedule), and change the start to match.
+- Always give a workflow id. Without one, the SDK makes up a new one for each start, and each start then creates another schedule.
+- This is how engine 0.7.18 and later work. Older engines keep one schedule for each workflow type and expression, and a second start replaces its input and task queue.
 - [Schedules](/guides/api/schedules) covers how to see their runs, and how to list, pause and delete them.
 
 ---
