@@ -160,7 +160,7 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 ## Errors
 
-Client calls return `orcher_sdk::Error`. The variants you will match most are `Error::Client(ClientError::...)` for connection, authentication and request failures (including `WorkflowAlreadyExists`) and `Error::Workflow(WorkflowError::...)` for the workflow's own outcome. `error.code()` gives a stable `ErrorCode`, such as `WORKFLOW_ALREADY_EXISTS`, and `error.is_retryable()` says whether repeating the call can help. Both enums are `#[non_exhaustive]`, so end a `match` with a catch-all arm.
+Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `ErrorCode` to match on. A run that was cancelled, terminated or timed out gives the same code as one that failed, `WORKFLOW_FAILED`, so read its status to tell them apart. A wrong API key and an engine that can't be reached both give `SERVER_ERROR`, and the message says which. [Error Codes](/guides/core/error-handling/error-codes) lists the codes.
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="errors" />
 
