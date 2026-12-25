@@ -3,31 +3,6 @@
 from orcher import Client, ClientConfig
 
 
-# [start:approve]
-async def approve_order() -> None:
-    async with Client(ClientConfig(server_url="http://localhost:50051")) as client:
-        # Start the approval workflow
-        handle = await client.start_workflow(
-            "order_approval",
-            workflow_id="approval-order_123",
-            task_queue="orders",
-            args=("order_123",),
-        )
-        print(f"Workflow started: {handle.workflow_id}")
-
-        # Later: send the approval event (e.g. from a REST API handler)
-        await handle.send_event("approve", {
-            "approved": True,
-            "approver": "manager@company.com",
-            "reason": "Approved by manager",
-        })
-
-        # Wait for the workflow to complete
-        result = await handle.result()
-        print(f"Workflow completed: {result}")
-# [end:approve]
-
-
 # [start:query]
 async def check_order_status(client: Client, workflow_id: str) -> None:
     handle = await client.get_workflow(workflow_id)

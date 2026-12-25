@@ -1,5 +1,6 @@
 //! The first workflow a reader writes, and the client that starts it.
 
+pub mod events;
 pub mod patterns;
 pub mod status;
 

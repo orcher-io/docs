@@ -16,7 +16,7 @@ Events (also called signals) enable workflows to receive asynchronous messages f
 - **Named** — Events are identified by string names, allowing a workflow to wait for different event types at different points
 
 <StepsDiagram
-  label="A workflow runs its tasks, waits for an event named approval while holding no worker, receives the event from a client, the REST API or another workflow, and resumes with its payload"
+  label="A workflow runs its tasks, waits for an event named approval while holding no worker, receives the event from a client, the CLI or another workflow, and resumes with its payload"
   caption="An event sent before the workflow waits for it is kept, and delivered as soon as the workflow asks."
   columns={[
     {
@@ -24,7 +24,7 @@ Events (also called signals) enable workflows to receive asynchronous messages f
       steps: [
         { title: 'The workflow runs its tasks' },
         { title: 'wait_for_event("approval")', note: 'suspended: it holds no worker', code: true, accent: true },
-        { title: 'send_event("approval", payload)', note: 'from a client, the REST API or another workflow', code: true },
+        { title: 'send_event("approval", payload)', note: 'from a client, the CLI or another workflow', code: true },
         { title: 'The workflow resumes', note: "with the event's payload" },
       ],
     },
