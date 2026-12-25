@@ -63,7 +63,7 @@ If one failure means that the rest is useless, don't catch the error. The workfl
 
 ## Don't overload a service
 
-The tasks don't all run at the same moment. A worker runs 100 at once, and the rest wait in the queue. You can change that number in the [worker's settings](/guides/sdk), but it counts for each worker, so two workers run 200.
+The tasks don't all run at the same moment. By default a Rust worker runs 200 at once and the other workers 100, and the rest wait in the queue. You can change that number for a worker in [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker). It counts for each worker, so two workers run twice as many.
 
 If your mail provider allows only so many calls, use a [rate limit](/guides/core/tasks/rate-limits). It holds for all workers together, and can limit both the calls per minute and the calls at the same time.
 
