@@ -48,6 +48,11 @@ Your API doesn't do the work. It starts a workflow and can answer at once:
 <$CodeSample path="go/firstworkflow/order.go" region="start" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/ProcessOrder.java" region="start" />
+
+  </TabPanel>
 </Tabs>
 
 This example waits for the result, which is fine in a script. In a request handler, leave that part out and return the workflow ID. The run goes on without the request, and the caller can ask for its state later with the same ID.
@@ -85,6 +90,11 @@ A task that fails is tried again, three times in all by default. Only then does 
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/shapes/shapes.go" region="failure" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="failure" />
 
   </TabPanel>
 </Tabs>

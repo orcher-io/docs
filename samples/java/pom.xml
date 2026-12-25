@@ -22,6 +22,7 @@
     <module>task-tests</module>
     <module>tasks</module>
     <module>testing</module>
+    <module>versioning</module>
     <module>worker</module>
     <module>workflows</module>
   </modules>

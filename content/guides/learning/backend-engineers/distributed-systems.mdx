@@ -36,6 +36,11 @@ Each SDK has a `Saga` helper that keeps the list of compensations and runs them,
 <$CodeSample path="go/patterns/patterns.go" region="saga" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/patterns/src/Patterns.java" region="saga" />
+
+  </TabPanel>
 </Tabs>
 
 Compensations are tasks, so they are retried and survive a crash like any other step. One that fails doesn't stop the others.
@@ -73,6 +78,11 @@ A workflow can wait for an answer for days. It's stored in the database meanwhil
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/patterns/patterns.go" region="approval" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/patterns/src/Patterns.java" region="approval" />
 
   </TabPanel>
 </Tabs>
