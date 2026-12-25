@@ -4,7 +4,7 @@ title: 'Orcher Features'
 description: 'What the Orcher engine and SDKs do: durable execution, timers, events, child workflows, actors, security and observability.'
 ---
 
-Orcher is a durable workflow engine with SDKs for Rust, Python, TypeScript and Go. You write a workflow as ordinary code; the engine journals each step in PostgreSQL, so a run that loses its worker resumes from its last completed step.
+Orcher is a durable workflow engine with SDKs for Rust, Python, TypeScript, Go and Java. You write a workflow as ordinary code; the engine journals each step in PostgreSQL, so a run that loses its worker resumes from its last completed step.
 
 ## Durable Execution
 
@@ -29,10 +29,11 @@ Each SDK works in its own language's idioms, so your editor gives you autocomple
 - **[Python](/guides/sdk/python)** — `@workflow` and `@task` decorators on plain async functions, with type hints your editor and type checker read
 - **[TypeScript](/guides/sdk/typescript)** — `@Workflow` and `@Task` decorators with typed task references
 - **[Go](/guides/sdk/go)** — `orcher.Workflow` and `orcher.Task` definitions that register themselves; the compiler checks every input and result
+- **[Java](/guides/sdk/java)** — `@Task` and `@Workflow` methods called by method reference; the compiler checks every input and result
 
 ## Code-First Approach
 
-Workflows are regular functions marked with decorators or macros: no YAML, no DSL, no separate configuration files. They live alongside your application code, are versioned in Git, and go through your team's existing code review and CI.
+Workflows are regular functions marked with decorators, macros or annotations: no YAML, no DSL, no separate configuration files. They live alongside your application code, are versioned in Git, and go through your team's existing code review and CI.
 
 - **Version Control** — Workflows are just code; track changes, review diffs and roll back with Git
 - **[Testing](/guides/local-development/testing-workflows)** — Test tasks and workflows with your language's usual test framework
@@ -66,7 +67,7 @@ The engine reports what it is doing in formats your existing tools read.
 
 ## Deployment
 
-The engine ships as a Docker image, `ghcr.io/orcher-io/orcher`, and needs only PostgreSQL. Workers deploy like the rest of your code: a Rust or Go binary, or a Python or Node.js application.
+The engine ships as a Docker image, `ghcr.io/orcher-io/orcher`, and needs only PostgreSQL. Workers deploy like the rest of your code: a Rust or Go binary, or a Python, Node.js or Java application.
 
 - **[Docker](/guides/deployment/docker)** — Run the engine image with Docker or Docker Compose
 - **[Kubernetes](/guides/deployment/kubernetes)** — Run the engine and your workers as standard Kubernetes deployments

@@ -97,7 +97,8 @@ function InstallCommand({ command }: { command: string }) {
         : 'var(--code-foreground)'
   return (
     <code className="font-mono text-xs">
-      <span className="select-none text-foreground-muted">$ </span>
+      {/* A Java dependency is a name to declare, not a command to run. */}
+      {words.length > 1 && <span className="select-none text-foreground-muted">$ </span>}
       {words.map((word, i) => (
         <span key={i} style={{ color: colorOf(i) }}>
           {i > 0 && ' '}
@@ -301,7 +302,7 @@ const HomePage = () => (
           <SectionIntro
             kicker="SDKs"
             title="Your language, first-class"
-            description="Native, idiomatic APIs for Rust, Python, TypeScript, and Go."
+            description="Native, idiomatic APIs for Rust, Python, TypeScript, Go, and Java."
             id="sdks"
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -310,6 +311,7 @@ const HomePage = () => (
               { title: 'Python', ext: '.py', href: '/guides/sdk/python', install: 'pip install orcher-sdk', description: '@workflow and @task decorators on plain async functions, a worker builder and a typed client.' },
               { title: 'TypeScript', ext: '.ts', href: '/guides/sdk/typescript', install: 'npm install @orcher/sdk', description: 'Functional or decorator-based definitions, typed task references, and dependency injection for tasks.' },
               { title: 'Go', ext: '.go', href: '/guides/sdk/go', install: 'go get github.com/orcher-io/sdk-go', description: 'Tasks and workflows as package variables that register themselves, with every input and result checked by the compiler.' },
+              { title: 'Java', ext: '.java', href: '/guides/sdk/java', install: 'io.orcher:orcher-sdk', description: 'Tasks and workflows as annotated methods, called by method reference, so the compiler checks every input and result.' },
             ].map((sdk) => (
               <SdkCard key={sdk.title} {...sdk} />
             ))}

@@ -18,11 +18,11 @@
 
 The source of the ORCHER documentation site, published at
 [docs.orcher.io](https://docs.orcher.io): guides for the
-[engine](https://github.com/orcher-io/orcher), the Rust, Python, TypeScript and
-Go SDKs and the CLI. It is a Next.js app that renders MDX files on the server.
+[engine](https://github.com/orcher-io/orcher), the Rust, Python, TypeScript,
+Go and Java SDKs and the CLI. It is a Next.js app that renders MDX files on the server.
 
 - <img height="14" src="https://octicons-col.vercel.app/book/38BDF0"> **Guides**: MDX files under `content/guides/`, one per page
-- <img height="14" src="https://octicons-col.vercel.app/check-circle/38BDF0"> **Checked samples**: code lives in `samples/` as real Rust, Python, TypeScript and Go files that CI compiles against the published SDKs; pages are moved onto them one at a time
+- <img height="14" src="https://octicons-col.vercel.app/check-circle/38BDF0"> **Checked samples**: code lives in `samples/` as real Rust, Python, TypeScript, Go and Java files that CI compiles against the published SDKs; pages are moved onto them one at a time
 - <img height="14" src="https://octicons-col.vercel.app/link/38BDF0"> **Checked links**: a link to a page or heading that does not exist fails the build
 - <img height="14" src="https://octicons-col.vercel.app/search/38BDF0"> **Search**: an index built from the guides at build time, with nothing to update by hand
 
