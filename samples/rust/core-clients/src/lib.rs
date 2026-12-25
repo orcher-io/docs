@@ -4,20 +4,6 @@
 use orcher_sdk::client::StartWorkflowOptions;
 use orcher_sdk::prelude::*;
 
-// [start:query]
-pub async fn check_order_status(client: &Client, workflow_id: &str) -> Result<()> {
-    let handle = client.get_workflow_handle(workflow_id).await?;
-
-    // Query registered handlers by name
-    let status: String = handle.query("get_status", ()).await?;
-    let progress: serde_json::Value = handle.query("get_progress", ()).await?;
-
-    println!("Workflow status: {status}");
-    println!("Progress: {progress}");
-    Ok(())
-}
-// [end:query]
-
 // [start:start-parent]
 #[derive(Serialize, Deserialize)]
 pub struct OrderData {
