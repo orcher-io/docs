@@ -8,6 +8,7 @@
 # content/guides is listed, CI switches to `check-samples.sh --strict` and this
 # file can go.
 content/guides/getting-started/quickstart.mdx
+content/guides/core/events/patterns.mdx
 content/guides/sdk/go/actors.mdx
 content/guides/sdk/go/client.mdx
 content/guides/sdk/go/index.mdx
