@@ -34,6 +34,11 @@ Many services accept an idempotency key with a request. When the same key arrive
 <$CodeSample path="go/firsttask/idempotent.go" region="key" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Payments.java" region="key" />
+
+  </TabPanel>
 </Tabs>
 
 In these samples, `provider` stands for your payment provider's client.
@@ -74,6 +79,11 @@ A random key is fine if the workflow makes it, with the random source on its con
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/firsttask/idempotent.go" region="workflow-key" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Payments.java" region="workflow-key" />
 
   </TabPanel>
 </Tabs>
@@ -124,6 +134,11 @@ Some services take no key, but let you search by a reference that you gave them.
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/firsttask/idempotent.go" region="look-up" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Payments.java" region="look-up" />
 
   </TabPanel>
 </Tabs>

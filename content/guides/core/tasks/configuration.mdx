@@ -32,9 +32,14 @@ This task gets 5 attempts of up to 10 minutes each, and waits between them:
 <$CodeSample path="go/firsttask/configure.go" region="configure" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Reports.java" region="define" />
+
+  </TabPanel>
 </Tabs>
 
-Plain numbers are seconds in Rust and Python, and milliseconds in TypeScript.
+Plain numbers are seconds in Rust and Python, and milliseconds in TypeScript. In Java, an annotation takes text such as `"10m"`.
 
 ## Retries
 
@@ -88,6 +93,11 @@ The same task may need other limits in another place. Options on the call replac
 <$CodeSample path="go/firsttask/configure.go" region="override" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Reports.java" region="call" />
+
+  </TabPanel>
 </Tabs>
 
 To keep calls within a provider's limits, see [Rate Limits](/guides/core/tasks/rate-limits).
@@ -97,7 +107,7 @@ To keep calls within a provider's limits, see [Rate Limits](/guides/core/tasks/r
 A long task needs no code to stay alive, because the worker sends heartbeats for it. Two things are worth adding:
 
 - **Progress.** Attach details to a heartbeat to record how far the task has got.
-- **A check for cancellation.** When someone cancels the workflow, the task is asked to stop, but nothing stops it by force. Check between units of work.
+- **A check for cancellation.** When someone cancels the workflow, the task is asked to stop, but nothing stops it by force. Check between units of work. In Java, a heartbeat checks for you: it throws once the task should stop.
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -120,6 +130,11 @@ A long task needs no code to stay alive, because the worker sends heartbeats for
 <$CodeSample path="go/firsttask/configure.go" region="long" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Reports.java" region="long" />
+
+  </TabPanel>
 </Tabs>
 
 The worker learns about a cancellation from the answer to its next heartbeat. With the default heartbeat timeout, that takes up to about 10 seconds.
@@ -128,13 +143,13 @@ To stop a request that is already under way, see how each SDK signals cancellati
 
 ## What the task context knows
 
-| | Rust | TypeScript | Python | Go |
-| --- | --- | --- | --- | --- |
-| Workflow ID | `workflow_id()` | `workflowId()` | `info.workflow_id` | `WorkflowID()` |
-| Run ID | `run_id()` | `runId()` | `info.run_id` | `RunID()` |
-| Task ID, the same on every attempt | `task_id()` | `taskId()` | `task_id` | `TaskID()` |
-| Attempt number, from 1 | `attempt()` | `attempt()` | `attempt` | `Attempt()` |
-| Whether this is a retry | `is_retry()` | `isRetry()` | `is_retry` | `IsRetry()` |
+| | Rust | TypeScript | Python | Go | Java |
+| --- | --- | --- | --- | --- | --- |
+| Workflow ID | `workflow_id()` | `workflowId()` | `info.workflow_id` | `WorkflowID()` | `workflowId()` |
+| Run ID | `run_id()` | `runId()` | `info.run_id` | `RunID()` | `runId()` |
+| Task ID, the same on every attempt | `task_id()` | `taskId()` | `task_id` | `TaskID()` | `taskId()` |
+| Attempt number, from 1 | `attempt()` | `attempt()` | `attempt` | `Attempt()` | `attempt()` |
+| Whether this is a retry | `is_retry()` | `isRetry()` | `is_retry` | `IsRetry()` | `isRetry()` |
 
 ## Group tasks that belong together
 
