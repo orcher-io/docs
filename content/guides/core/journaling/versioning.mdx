@@ -59,6 +59,12 @@ You can also set it explicitly, which takes precedence over the environment:
 
 </TabPanel>
 
+<TabPanel id="java" label="Java">
+
+<$CodeSample path="java/versioning/src/Checkout.java" region="release" />
+
+</TabPanel>
+
 </Tabs>
 
 An empty or whitespace-only value counts as *not declared*. This matters more than it looks: without it, an exported-but-empty `ORCHER_VERSION_ID` would pin executions to a release literally named `""`, which is indistinguishable from a real one and would look like versioning was working.
@@ -310,6 +316,12 @@ Guard such a change with `patched`:
 <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/versioning/checkout.go" region="patched" />
+
+</TabPanel>
+
+<TabPanel id="java" label="Java">
+
+<$CodeSample path="java/versioning/src/Checkout.java" region="patched" />
 
 </TabPanel>
 

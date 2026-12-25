@@ -3,6 +3,7 @@ package shop;
 
 import io.orcher.Client;
 import io.orcher.ClientException;
+import io.orcher.Compression;
 import io.orcher.Encryption;
 import io.orcher.ErrorCode;
 import io.orcher.ListWorkflowsOptions;
@@ -255,4 +256,25 @@ public class Clients {
         return Worker.builder().taskQueue("orders").encryption(encryption).build();
     }
     // [end:encryption]
+
+    // [start:rotation]
+    static Encryption rotated(byte[] oldKey, byte[] newKey) {
+        return Encryption.withKey(newKey).keyId("2027").decryptionKey("2026", oldKey);
+    }
+
+    // [end:rotation]
+
+    // [start:compression]
+    static Client compressedClient(Encryption encryption) {
+        return Client.builder().encryption(encryption).compression(Compression.GZIP).build();
+    }
+
+    static Worker compressedWorker(Encryption encryption) {
+        return Worker.builder()
+                .taskQueue("orders")
+                .encryption(encryption)
+                .compression(Compression.GZIP)
+                .build();
+    }
+    // [end:compression]
 }
