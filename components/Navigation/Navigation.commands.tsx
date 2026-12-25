@@ -74,6 +74,13 @@ const navCommands = [
     icon: () => <ArrowRight />,
   },
   {
+    id: 'nav-java-sdk',
+    name: 'Go to Java SDK',
+    value: 'Reference, API, SDK: Go to Java SDK',
+    route: '/guides/sdk/java',
+    icon: () => <ArrowRight />,
+  },
+  {
     id: 'nav-operations',
     name: 'Go to Operations',
     route: '/guides/operations',

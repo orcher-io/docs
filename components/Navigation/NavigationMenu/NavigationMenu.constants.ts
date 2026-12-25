@@ -160,6 +160,12 @@ export const GLOBAL_MENU_ITEMS: GlobalMenuItems = [
             href: '/guides/sdk/go' as `/${string}`,
             level: 'guides',
           },
+          {
+            label: 'Java SDK',
+            icon: 'reference-javascript',
+            href: '/guides/sdk/java' as `/${string}`,
+            level: 'guides',
+          },
         ],
         [
           { label: 'API & CLI' },
@@ -609,6 +615,15 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Actors', url: '/guides/sdk/go/actors' },
             { name: 'Testing', url: '/guides/sdk/go/testing' },
             { name: 'Patterns', url: '/guides/sdk/go/patterns' },
+          ],
+        },
+        {
+          name: 'Java SDK',
+          url: '/guides/sdk/java',
+          items: [
+            { name: 'Overview', url: '/guides/sdk/java' },
+            { name: 'Workflows', url: '/guides/sdk/java/workflows' },
+            { name: 'Tasks', url: '/guides/sdk/java/tasks' },
           ],
         },
       ],

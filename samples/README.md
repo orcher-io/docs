@@ -1,7 +1,7 @@
 # Code samples
 
-Every Rust, TypeScript, Python and Go sample shown in the guides lives here as a
-real source file and is compiled against the **published** SDKs by
+Every Rust, TypeScript, Python, Go and Java sample shown in the guides lives
+here as a real source file and is compiled against the **published** SDKs by
 `scripts/check-samples.sh`:
 
 | Language   | Package checked against                  | How                                   |
@@ -10,6 +10,7 @@ real source file and is compiled against the **published** SDKs by
 | TypeScript | `@orcher/sdk` 0.5 (npm)                  | `tsc --noEmit` over `typescript/`     |
 | Python     | `orcher-sdk` 0.5 (PyPI)                  | `compileall` + `mypy --strict` per `python/<topic>/` |
 | Go         | `github.com/orcher-io/sdk-go` 0.1        | `gofmt`, `go vet` and `go test` over the `go/` module |
+| Java       | `io.orcher:orcher-sdk` 0.1 (Maven Central) | `mvn compile` over `java/`, warnings are errors |
 | CLI        | `orcher` (the CLI on `PATH`, or `$ORCHER_CLI`) | every `orcher ...` line in a shell block must be a real subcommand with real flags |
 
 ## Adding a sample to a page
@@ -26,6 +27,9 @@ real source file and is compiled against the **published** SDKs by
      (`from tasks import charge`), as in a user's project.
    - Go: `go/<topic>/<file>.go`, a package of the `shop` module per topic, so
      names don't clash across topics. Programs go in `go/cmd/<name>/main.go`.
+   - Java: `java/<topic>/src/<Class>.java` in the package `shop`. Each topic is a
+     Maven module, listed in `java/pom.xml`, because the names of tasks and
+     workflows are unique within a program.
 
    Write it as complete code that would run. Stub out the outside world with a
    comment (`// Call your payment provider here.`) rather than calling a
@@ -61,7 +65,7 @@ real source file and is compiled against the **published** SDKs by
 
 4. **Run the check**: `scripts/check-samples.sh`.
 
-5. When a page has no hand-typed Rust/TS/Python/Go fences left, **add it to
+5. When a page has no hand-typed Rust/TS/Python/Go/Java fences left, **add it to
    `checked-pages.txt`** (see below).
 
 ## Fences that should not compile
@@ -87,8 +91,8 @@ blocks are still read for `orcher ...` commands.
 Most guide pages still have hand-typed samples, so the check runs in two
 modes:
 
-- **Pages listed in `checked-pages.txt`** are enforced: any Rust/TS/Python/Go
-  fence not taken from `samples/` (and not opted out with a reason), or any
+- **Pages listed in `checked-pages.txt`** are enforced: any
+  Rust/TS/Python/Go/Java fence not taken from `samples/` (and not opted out with a reason), or any
   `orcher ...` command the CLI rejects, fails the run.
 - **Every other page** is counted and reported only.
 
@@ -110,10 +114,11 @@ scripts/check-samples.sh --strict   # as if every page were in checked-pages.txt
 
 It needs, on `PATH`: Node 22+ and npm, `cargo` (stable Rust; with rustup it may
 live under `~/.rustup/toolchains/stable-<host>/bin` if `~/.cargo/bin` is not on
-`PATH`), Python 3.11+ (or set `PYTHON`), Go 1.27+, and the `orcher` CLI (or set
-`ORCHER_CLI`, e.g. `ORCHER_CLI="uvx --from orcher==0.1.8 orcher"`). A missing
+`PATH`), Python 3.11+ (or set `PYTHON`), Go 1.27+, Java 21+ and Maven, and the
+`orcher` CLI (or set `ORCHER_CLI`, e.g. `ORCHER_CLI="uvx --from orcher==0.1.8 orcher"`). A missing
 toolchain fails its step; skip a step on purpose with `SKIP_RUST=1`,
-`SKIP_TS=1`, `SKIP_PYTHON=1`, `SKIP_GO=1` or `SKIP_CLI=1`.
+`SKIP_TS=1`, `SKIP_PYTHON=1`, `SKIP_GO=1`, `SKIP_JAVA=1` or
+`SKIP_CLI=1`.
 
 Build output stays here and is git-ignored: `rust/target/`,
 `typescript/node_modules/`, `python/.venv/`. Delete them to reclaim disk
@@ -121,7 +126,8 @@ space; the Rust target is the big one. `rust/Cargo.lock` and
 `typescript/package-lock.json` are committed so the check is reproducible;
 bump the SDK versions deliberately (`cargo update -p orcher-sdk`,
 `npm install @orcher/sdk@latest`, `requirements.txt`,
-`go get github.com/orcher-io/sdk-go@latest`).
+`go get github.com/orcher-io/sdk-go@latest`, `orcher.version` in `java/pom.xml`
+and in the Java guide's installation steps).
 
 `typescript/` is an npm project, not part of the site's pnpm workspace, and
 its `.npmrc` pins the `@orcher` scope to the public npm registry so the check

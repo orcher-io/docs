@@ -1,0 +1,127 @@
+---
+id: java
+title: Java SDK
+description: Build durable workflows in Java with orcher-sdk — annotated methods for tasks and workflows, found when the program compiles, a worker, and a client
+sidebar_label: 'Overview'
+---
+
+The Orcher Java SDK is `io.orcher:orcher-sdk` on Maven Central. A task or a workflow is a method marked `@Task` or `@Workflow`. A worker built in the same program runs all of them, and a client starts workflows and reads their results.
+
+- **Checked by the compiler**: tasks and workflows are called by method reference, so `ctx.executeTask(Orders::chargePayment, payment)` doesn't compile with the wrong input, and `await` returns the right type without a cast. The same holds for workflows, child workflows, queries and updates.
+- **Registers itself**: an annotation processor finds the methods when the program compiles, and refuses one that couldn't run. There is no list to keep up to date.
+- **Plain Java**: ordinary methods, records and exceptions, on virtual threads. Workflow code waits by blocking, with no futures to chain.
+- **The same core**: the SDK runs on the Rust core that the other Orcher SDKs use, so a run replays the same whichever language its worker is written in.
+
+---
+
+## Installation
+
+You need Java 21 or later, and an engine to run workflows against ([Local development](/guides/local-development/getting-started)).
+
+With Gradle:
+
+```kotlin
+dependencies {
+    implementation("io.orcher:orcher-sdk:0.1.0")
+    annotationProcessor("io.orcher:orcher-processor:0.1.0")
+}
+```
+
+With Maven:
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>io.orcher</groupId>
+    <artifactId>orcher-sdk</artifactId>
+    <version>0.1.0</version>
+  </dependency>
+</dependencies>
+<build>
+  <plugins>
+    <plugin>
+      <artifactId>maven-compiler-plugin</artifactId>
+      <configuration>
+        <release>21</release>
+        <annotationProcessorPaths>
+          <path>
+            <groupId>io.orcher</groupId>
+            <artifactId>orcher-processor</artifactId>
+            <version>0.1.0</version>
+          </path>
+        </annotationProcessorPaths>
+      </configuration>
+    </plugin>
+  </plugins>
+</build>
+```
+
+Don't leave out the annotation processor: without it, the worker doesn't know your workflows and tasks.
+
+### The core library
+
+The SDK brings the Rust core as a native library for Linux, including Alpine, macOS and Windows, on x86-64 and arm64. Each platform is a package of its own. To make a program smaller, exclude those it doesn't run on, such as `io.orcher:orcher-native-windows-x86_64`.
+
+The library is unpacked to Java's temporary folder when the program starts. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to the path of a copy.
+
+Java 24 and later warn when a library loads native code. Start Java with `--enable-native-access=ALL-UNNAMED` to allow it.
+
+---
+
+## Quick Start
+
+The files below are in the package `shop`, so they go in `src/main/java/shop`.
+
+### 1. Define Tasks
+
+Tasks do the work that touches the outside world: API calls, database writes, file I/O. A task takes a `TaskContext` and at most one input, and is retried under its retry policy when it fails. In `Orders.java`:
+
+<$CodeSample path="java/orders/src/Orders.java" region="tasks" />
+
+### 2. Define a Workflow
+
+A workflow calls tasks. The engine journals each step's result, so after a crash or a restart the workflow is replayed from its journal, and completed steps are not run again. In the same class:
+
+<$CodeSample path="java/orders/src/Orders.java" region="definition" />
+
+### 3. Run a Worker
+
+The worker takes work from one task queue in one namespace. In `RunWorker.java`:
+
+<$CodeSample path="java/orders/src/RunWorker.java" region="worker" />
+
+### 4. Start Workflows (Client)
+
+In `StartOrder.java`:
+
+<$CodeSample path="java/orders/src/StartOrder.java" region="client" />
+
+Run the worker in one terminal and start the workflow in another. With Maven:
+
+```bash
+mvn compile exec:java -Dexec.mainClass=shop.RunWorker
+mvn compile exec:java -Dexec.mainClass=shop.StartOrder
+```
+
+With Gradle, add the `application` plugin and choose the class to run:
+
+```kotlin
+application {
+    mainClass = providers.gradleProperty("main").orElse("shop.RunWorker")
+}
+```
+
+```bash
+gradle run
+gradle run -Pmain=shop.StartOrder
+```
+
+`StartOrder` prints `charged: ch_42`.
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/java/workflows): the workflow context, timers, child workflows, events, determinism
+- [Tasks](/guides/sdk/java/tasks): options, retries, tasks with dependencies, heartbeats, cancellation
+- [README](https://github.com/orcher-io/sdk-java#readme) on GitHub: actors, sessions, testing, encryption and plugins

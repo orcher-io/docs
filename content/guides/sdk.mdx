@@ -1,26 +1,26 @@
 ---
 id: sdk
 title: SDK Reference
-description: The Orcher SDKs for Python, TypeScript, Rust and Go, what each offers, and how to install them
+description: The Orcher SDKs for Python, TypeScript, Rust, Go and Java, what each offers, and how to install them
 ---
 
 # SDK Reference
 
-Orcher has four SDKs: Python, TypeScript, Rust and Go. Each one lets you write workflows and tasks as plain functions, run them in a worker, and start and query them with a client. All four run on the same native core, which speaks the engine's protocol and replays workflows, so a run behaves the same whichever language its worker is written in.
+Orcher has five SDKs: Python, TypeScript, Rust, Go and Java. Each one lets you write workflows and tasks as plain functions, run them in a worker, and start and query them with a client. All five run on the same native core, which speaks the engine's protocol and replays workflows, so a run behaves the same whichever language its worker is written in.
 
-Each SDK is pre-1.0: its API may change between minor releases, and its changelog lists what changed.
+Each SDK is pre-1.0: its API may change between minor releases, and its release notes list what changed.
 
 ## Choose your SDK
 
-| | Python | TypeScript | Rust | Go |
-| --- | --- | --- | --- | --- |
-| Package | [`orcher-sdk`](https://pypi.org/project/orcher-sdk/) on PyPI, imported as `orcher` | [`@orcher/sdk`](https://www.npmjs.com/package/@orcher/sdk) on npm | [`orcher-sdk`](https://crates.io/crates/orcher-sdk) on crates.io, used as `orcher_sdk` | [`github.com/orcher-io/sdk-go`](https://pkg.go.dev/github.com/orcher-io/sdk-go), whose package is `orcher` |
-| Install | `pip install orcher-sdk` | `npm install @orcher/sdk` | `cargo add orcher-sdk` | `go get github.com/orcher-io/sdk-go` |
-| Needs | Python 3.11 or later | Node.js 22 or later | A Tokio runtime | Go 1.27 or later |
-| Defining workflows and tasks | `@workflow` and `@task` decorators on async functions | `task()` and `workflow()` functions, or `@Workflow`, `@Tasks` and `@Task` decorated classes | `#[workflow]` and `#[task]` attribute macros on async functions | `orcher.Workflow` and `orcher.Task` package variables |
-| Registration | When the module is imported | When the module is imported | At startup, for everything linked into the binary | At startup, for every package the program imports |
-| Grouping tasks | A `@tasks` class, constructed with its dependencies | A `@Tasks()` class, whose constructor dependencies are injected | `#[tasks]` on a struct, with shared defaults | Methods of a struct that holds their dependencies, with `orcher.TaskMethod` |
-| Guide | [Python SDK](/guides/sdk/python) | [TypeScript SDK](/guides/sdk/typescript) | [Rust SDK](/guides/sdk/rust) | [Go SDK](/guides/sdk/go) |
+| | Python | TypeScript | Rust | Go | Java |
+| --- | --- | --- | --- | --- | --- |
+| Package | [`orcher-sdk`](https://pypi.org/project/orcher-sdk/) on PyPI, imported as `orcher` | [`@orcher/sdk`](https://www.npmjs.com/package/@orcher/sdk) on npm | [`orcher-sdk`](https://crates.io/crates/orcher-sdk) on crates.io, used as `orcher_sdk` | [`github.com/orcher-io/sdk-go`](https://pkg.go.dev/github.com/orcher-io/sdk-go), whose package is `orcher` | [`io.orcher:orcher-sdk`](https://central.sonatype.com/artifact/io.orcher/orcher-sdk) on Maven Central |
+| Install | `pip install orcher-sdk` | `npm install @orcher/sdk` | `cargo add orcher-sdk` | `go get github.com/orcher-io/sdk-go` | [Gradle or Maven](/guides/sdk/java#installation) |
+| Needs | Python 3.11 or later | Node.js 22 or later | A Tokio runtime | Go 1.27 or later | Java 21 or later |
+| Defining workflows and tasks | `@workflow` and `@task` decorators on async functions | `task()` and `workflow()` functions, or `@Workflow`, `@Tasks` and `@Task` decorated classes | `#[workflow]` and `#[task]` attribute macros on async functions | `orcher.Workflow` and `orcher.Task` package variables | `@Workflow` and `@Task` methods |
+| Registration | When the module is imported | When the module is imported | At startup, for everything linked into the binary | At startup, for every package the program imports | When the program compiles, by an annotation processor |
+| Grouping tasks | A `@tasks` class, constructed with its dependencies | A `@Tasks()` class, whose constructor dependencies are injected | `#[tasks]` on a struct, with shared defaults | Methods of a struct that holds their dependencies, with `orcher.TaskMethod` | Instance methods of a class that holds their dependencies |
+| Guide | [Python SDK](/guides/sdk/python) | [TypeScript SDK](/guides/sdk/typescript) | [Rust SDK](/guides/sdk/rust) | [Go SDK](/guides/sdk/go) | [Java SDK](/guides/sdk/java) |
 
 The Python package named `orcher` on PyPI is the [command-line tool](/guides/sdk/cli), not the SDK.
 
@@ -44,6 +44,7 @@ The [quickstart](/guides/getting-started/quickstart) starts an engine on your ma
 2. **[TypeScript SDK](/guides/sdk/typescript)**: the same topics, with both ways of defining workflows and tasks.
 3. **[Rust SDK](/guides/sdk/rust)**: the same topics, with the crate's feature flags.
 4. **[Go SDK](/guides/sdk/go)**: the same topics, with interceptors and plugins.
+5. **[Java SDK](/guides/sdk/java)**: workflows and tasks. The [README](https://github.com/orcher-io/sdk-java#readme) covers the rest until its pages are here.
 
 ## Community SDKs
 

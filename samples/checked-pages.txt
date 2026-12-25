@@ -30,6 +30,9 @@ content/guides/sdk/rust/index.mdx
 content/guides/sdk/rust/workflows.mdx
 content/guides/sdk/rust/tasks.mdx
 content/guides/sdk/rust/client.mdx
+content/guides/sdk/java/index.mdx
+content/guides/sdk/java/tasks.mdx
+content/guides/sdk/java/workflows.mdx
 content/guides/sdk/rust/worker.mdx
 content/guides/sdk/rust/sessions.mdx
 content/guides/sdk/rust/actors.mdx

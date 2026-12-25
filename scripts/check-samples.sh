@@ -6,18 +6,20 @@
 #   scripts/check-samples.sh --strict   enforce every page under content/guides
 #
 # Steps (each reports its own status; the run fails if any enforced step fails):
-#   fences  scripts/check-fences.mjs: every Rust/TS/Python/Go block comes from
-#           samples/ via <$CodeSample> (or is opted out with a reason), and every
+#   fences  scripts/check-fences.mjs: every Rust/TS/Python/Go/Java block comes
+#           from samples/ via <$CodeSample> (or is opted out with a reason), and every
 #           <$CodeSample> resolves
 #   rust    cargo check of the samples/rust workspace (warnings are errors)
 #   ts      tsc --noEmit over samples/typescript
 #   python  compileall + mypy (strict) over each samples/python/<topic>/
 #   go      go vet and go test over the samples/go module
+#   java    mvn compile over samples/java (warnings are errors)
 #   cli     every `orcher ...` line in a shell block names a real subcommand
 #           and real flags (scripts/check-fences.mjs --cli)
 #
 # A missing toolchain fails its step. Skip a step only on purpose, with
-# SKIP_RUST=1, SKIP_TS=1, SKIP_PYTHON=1, SKIP_GO=1 or SKIP_CLI=1.
+# SKIP_RUST=1, SKIP_TS=1, SKIP_PYTHON=1, SKIP_GO=1, SKIP_JAVA=1 or
+# SKIP_CLI=1.
 #
 # Environment:
 #   CARGO_TARGET_DIR  default samples/rust/target
@@ -181,6 +183,32 @@ go_samples() {
   go test ./...
 }
 
+# --- java ------------------------------------------------------------------
+java_samples() {
+  need mvn java SKIP_JAVA
+  local version page="$ROOT/content/guides/sdk/java/index.mdx" log attempt
+  version="$(sed -n 's|.*<orcher.version>\(.*\)</orcher.version>.*|\1|p' "$SAMPLES/java/pom.xml")"
+  echo "io.orcher:orcher-sdk $version"
+  # The installation steps name the version that the samples are checked with.
+  if [ "$(grep -cE "(orcher-(sdk|processor):|<version>)$version\b" "$page")" -ne 4 ]; then
+    echo "check-samples: $page doesn't install $version, which samples/java/pom.xml uses" >&2
+    return 1
+  fi
+  log="$(mktemp)"
+  for attempt in 1 2 3; do
+    if mvn --batch-mode --no-transfer-progress --update-snapshots --quiet \
+      --file "$SAMPLES/java/pom.xml" clean compile 2>&1 | tee "$log"; then
+      rm -f "$log"
+      return 0
+    fi
+    # Maven Central at times doesn't find what it has. Try again for that only.
+    grep -qE 'Could not (find artifact|transfer)|could not be resolved' "$log" || break
+    echo "check-samples: a download failed (attempt $attempt of 3)" >&2
+  done
+  rm -f "$log"
+  return 1
+}
+
 # --- cli -------------------------------------------------------------------
 cli() {
   local command
@@ -195,6 +223,7 @@ if [ "${SKIP_RUST:-}" = 1 ]; then skip rust SKIP_RUST=1; else step rust rust; fi
 if [ "${SKIP_TS:-}" = 1 ]; then skip typescript SKIP_TS=1; else step typescript typescript; fi
 if [ "${SKIP_PYTHON:-}" = 1 ]; then skip python SKIP_PYTHON=1; else step python python_samples; fi
 if [ "${SKIP_GO:-}" = 1 ]; then skip go SKIP_GO=1; else step go go_samples; fi
+if [ "${SKIP_JAVA:-}" = 1 ]; then skip java SKIP_JAVA=1; else step java java_samples; fi
 if [ "${SKIP_CLI:-}" = 1 ]; then skip cli SKIP_CLI=1; else step cli cli; fi
 
 echo
