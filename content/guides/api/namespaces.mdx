@@ -12,7 +12,7 @@ A namespace separates workflows, queues and schedules on one engine, for example
 ```bash
 curl -X POST http://localhost:8080/api/v1/namespaces \
   -H "Content-Type: application/json" \
-  -d '{"name": "staging", "description": "Staging workloads", "retentionPeriodDays": 3}'
+  -d '{"name": "staging", "description": "Staging workloads", "retentionDays": 3}'
 ```
 
 ```json
@@ -22,6 +22,7 @@ curl -X POST http://localhost:8080/api/v1/namespaces \
   "description": "Staging workloads",
   "ownerEmail": "",
   "retentionPeriodDays": 3,
+  "retentionDays": 3,
   "createdAt": "2026-12-23T22:09:50Z",
   "updatedAt": "2026-12-23T22:09:50Z"
 }
@@ -33,7 +34,7 @@ The status code is 201.
 | --- | --- | --- |
 | `name` | required | A unique name |
 | `description` | empty | What it is for |
-| `retentionPeriodDays` | 30 | Days to keep finished runs. Stored, but not applied yet: engine 0.7.17 uses its [own limits](/guides/operations/storage/operations#automatic-clean-up) for every namespace |
+| `retentionDays` | the engine's period | [How long](#how-long-runs-are-kept) the namespace keeps its ended runs, in days |
 | `ownerEmail` | empty | Who to contact |
 
 ## Use a namespace
@@ -72,13 +73,22 @@ curl "http://localhost:8080/api/v1/namespaces?limit=100"
 
 ## Change a namespace
 
-`description` and `retentionPeriodDays` can change.
+`description` and `retentionDays` can change. What you leave out stays as it is.
 
 ```bash
 curl -X PUT http://localhost:8080/api/v1/namespaces/staging \
   -H "Content-Type: application/json" \
-  -d '{"retentionPeriodDays": 7}'
+  -d '{"retentionDays": 7}'
 ```
+
+## How long runs are kept
+
+The engine deletes a run some time after it ends, 90 days [by default](/guides/operations/storage/operations#automatic-clean-up). `retentionDays` gives a namespace its own period instead, shorter or longer. Open runs are never deleted.
+
+- **With a shorter period, some data stays longer than the run.** In engine 0.7.18, the run itself goes after the namespace's period. Its journal and its task records, which hold the inputs and results, go after the engine's `journal_entries` and `task_executions` limits. If data must be gone sooner, lower those too.
+- **To go back to the engine's period**, set `retentionDays` to 0. The answer then has no `retentionDays`.
+- **`retentionPeriodDays` is an older field.** The engine still returns it, but ignores it when you create a namespace. Read and set `retentionDays`.
+- **After an upgrade to engine 0.7.18, set the period again.** Older engines stored a period and never applied it, so 0.7.18 starts every namespace on the engine's own.
 
 ## Retire a namespace
 
