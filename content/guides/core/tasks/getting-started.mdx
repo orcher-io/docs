@@ -32,6 +32,11 @@ This task sends a new user a welcome email:
 <$CodeSample path="go/firsttask/welcome.go" region="define" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/SignUp.java" region="define" />
+
+  </TabPanel>
 </Tabs>
 
 - **The first parameter is the task context.** It tells the task which workflow it belongs to and which attempt this is.
@@ -65,6 +70,11 @@ Pass the workflow context the task and its input, and wait for the result:
 <$CodeSample path="go/firsttask/welcome.go" region="call" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/SignUp.java" region="call" />
+
+  </TabPanel>
 </Tabs>
 
 The task runs on a worker that serves the workflow's task queue. When it finishes, its result goes into the journal, and the workflow reads it from there from then on. [Your First Workflow](/guides/core/workflows/getting-started#start-it) shows how to start a workflow.
@@ -80,7 +90,7 @@ For a small step that only one workflow needs, you can use an [inline step](/gui
 | The worker stopped | Notices it, usually within seconds, and tries again on any worker that serves the queue |
 | The error is marked as not retryable, like the bad address above | Fails the task at once |
 
-When the attempts run out, or the error isn't retryable, the call in the workflow fails. The workflow can handle that error or fail with it: see [Rust](/guides/sdk/rust/workflows#handling-failures), [TypeScript](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow), [Python](/guides/sdk/python/workflows#when-a-task-fails) or [Go](/guides/sdk/go/workflows#handling-failures).
+When the attempts run out, or the error isn't retryable, the call in the workflow fails. The workflow can handle that error or fail with it: see [Rust](/guides/sdk/rust/workflows#handling-failures), [TypeScript](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow), [Python](/guides/sdk/python/workflows#when-a-task-fails), [Go](/guides/sdk/go/workflows#handling-failures) or [Java](/guides/sdk/java/workflows#handling-failures).
 
 ## A task can run more than once
 
