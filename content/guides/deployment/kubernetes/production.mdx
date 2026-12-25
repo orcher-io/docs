@@ -186,8 +186,8 @@ kubectl run -it --rm psql --image=postgres:15 --restart=Never -n orcher -- \
 # Port forward gRPC port
 kubectl port-forward -n orcher service/orchestrator 50051:50051
 
-# Test with grpcurl
-grpcurl -plaintext localhost:50051 list
+# In another terminal
+orcher namespace list --server http://localhost:50051
 ```
 
 ---

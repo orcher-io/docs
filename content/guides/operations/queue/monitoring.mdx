@@ -107,8 +107,8 @@ spec:
 # See who polls the queue and what waits on it
 curl http://localhost:8080/api/v1/task-queues/payments
 
-# Test gRPC connectivity
-grpcurl -plaintext localhost:50051 list
+# See if the gRPC port, which workers use, answers
+orcher namespace list --server http://localhost:50051
 ```
 
 ### High Queue Latency

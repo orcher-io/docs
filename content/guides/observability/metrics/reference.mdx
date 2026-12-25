@@ -15,6 +15,7 @@ Counters start from zero when an engine restarts, and each engine counts only it
 | --- | --- | --- | --- |
 | `orcher_workflows_executing` | Gauge | `namespace`, `workflow_type` | Open runs, counted in the database at each scrape |
 | `orcher_workflows_oldest_ready_seconds` | Gauge | `namespace` | Age of the oldest run that is ready but not picked up by a worker |
+| `orcher_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | Time from the start of a run to a worker taking it. A run that is taken again later counts again, still from its start, so this isn't the wait of a task |
 | `orcher_workflows_completed_total` | Counter | `namespace`, `workflow_type` | Runs that completed |
 | `orcher_workflows_failed_total` | Counter | `namespace`, `workflow_type` | Runs whose workflow failed |
 | `orcher_stale_completions_total` | Counter | `namespace` | Answers refused because the worker no longer held the run |
@@ -29,7 +30,6 @@ Counters start from zero when an engine restarts, and each engine counts only it
 | `orcher_tasks_failed_total` | Counter | `namespace`, `task_type` | Tasks that failed |
 | `orcher_task_duration_seconds` | Histogram | `namespace`, `task_type` | How long tasks ran |
 | `orcher_tasks_oldest_ready_seconds` | Gauge | `namespace` | Age of the oldest task that is ready but not picked up |
-| `orcher_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | Time from scheduling to a worker picking it up |
 
 ## Polling
 
