@@ -13,6 +13,8 @@
   <modules>
     <module>actors</module>
     <module>client</module>
+    <module>core-tasks</module>
+    <module>core-workflows</module>
     <module>orders</module>
     <module>patterns</module>
     <module>sessions</module>

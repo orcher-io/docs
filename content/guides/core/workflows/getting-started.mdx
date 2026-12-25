@@ -32,6 +32,11 @@ This workflow charges a card and then sends a receipt:
 <$CodeSample path="go/firstworkflow/order.go" region="define" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/ProcessOrder.java" region="define" />
+
+  </TabPanel>
 </Tabs>
 
 The first parameter, `ctx`, is the **workflow context**. Every step goes through it. You pass the task itself, not its name, so your editor and compiler can check the input and the result.
@@ -59,6 +64,11 @@ A client starts the workflow by its name and waits for the result:
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/firstworkflow/order.go" region="start" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/ProcessOrder.java" region="start" />
 
   </TabPanel>
 </Tabs>
@@ -124,6 +134,11 @@ Use a task for most work. For a small step that only this workflow needs, `execu
 <$CodeSample path="go/workflows/workflows.go" region="inline" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="inline" />
+
+  </TabPanel>
 </Tabs>
 
 | | Task | Inline step |
@@ -158,11 +173,16 @@ A sleep is a timer the engine keeps. No worker waits for it, and it survives res
 <$CodeSample path="go/workflows/workflows.go" region="timers" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="timers" />
+
+  </TabPanel>
 </Tabs>
 
 ### Wait for an event
 
-A workflow can wait for something outside it, such as a person's approval, with or without a time limit. When the time runs out, Rust and TypeScript return an empty value, Python raises `TimeoutError`, and Go returns `false`:
+A workflow can wait for something outside it, such as a person's approval, with or without a time limit. When the time runs out, Rust and TypeScript return an empty value, Python raises `TimeoutError`, Go returns `false`, and Java returns an empty `Optional`:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -183,6 +203,11 @@ A workflow can wait for something outside it, such as a person's approval, with 
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/workflows/workflows.go" region="events" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="events" />
 
   </TabPanel>
 </Tabs>
@@ -214,11 +239,16 @@ A workflow can start another one and use its result. The child has its own journ
 <$CodeSample path="go/workflows/workflows.go" region="child" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="child" />
+
+  </TabPanel>
 </Tabs>
 
 [Parent and child workflows](/guides/patterns/parent-child) covers running many children, their failures and what happens when the parent ends first.
 
-The context can do more, such as answer queries and keep state. See the Workflows page for [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows) or [Go](/guides/sdk/go/workflows).
+The context can do more, such as answer queries and keep state. See the Workflows page for [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows) or [Java](/guides/sdk/java/workflows).
 
 ---
 
