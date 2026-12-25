@@ -26,7 +26,7 @@ The schema is created by the engine's migrations ([below](#migrations)). The key
 | `workflow_execution_journal` | Event-sourced journal for replay protection |
 | `outbox_queue` | Atomic task dispatch with lease-based claiming |
 | `timer_queue` | Durable timers (sleep, timeouts, scheduled triggers) |
-| `dead_letter_queue` | Failed tasks after max retries |
+| `dead_letter_queue` | Queue entries and timers the engine gave up on. Failed tasks aren't here |
 | `events` | Platform event store (task, actor, worker streams) |
 | `worker_heartbeats` | Worker health metrics and status |
 | `actor_state` | Virtual actor state persistence |

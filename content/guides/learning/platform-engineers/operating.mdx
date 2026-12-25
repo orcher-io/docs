@@ -69,16 +69,29 @@ WHERE state = 'active';
 
 **Alert when**: Connections exceed 80% of `max_connections`.
 
-**5. Dead Letter Queue Growth**
+**5. Failed Runs**
 
 ```sql
--- DLQ entries in the last hour
-SELECT COUNT(*) AS dlq_entries
+-- Runs that failed in the last hour
+SELECT workflow_type, COUNT(*) AS failed_runs
+FROM workflow_executions
+WHERE status = 'failed'
+  AND completed_at > NOW() - INTERVAL '1 hour'
+GROUP BY workflow_type;
+```
+
+**Alert when**: The number is higher than usual for that workflow.
+
+**6. Work the Engine Gave Up On**
+
+```sql
+-- Queue entries and timers the engine could not process
+SELECT COUNT(*) AS given_up
 FROM dead_letter_queue
 WHERE failed_at > NOW() - INTERVAL '1 hour';
 ```
 
-**Alert when**: Any new entries appear (DLQ entries indicate tasks that failed beyond retry limits).
+**Alert when**: Any row appears. Failed tasks aren't counted here.
 
 ## Prometheus Metrics
 
@@ -224,7 +237,7 @@ If you change a workflow's steps, give each build a version id. A run then stays
 
 **Severity 2: High Failure Rate**
 1. Check error distribution: Run the "most common errors" query above
-2. If external service: Check status page of the failing service, consider circuit breaker
+2. If external service: Check status page of the failing service, give the task more attempts and longer waits
 3. If database: Check connections, run `VACUUM ANALYZE`, check slow query log
 4. If code bug: Rollback to previous version
 
@@ -259,7 +272,7 @@ Before going live, verify each item:
 - [ ] Workflow success rate metric with alerting
 - [ ] P95 workflow duration tracked
 - [ ] Database connection count monitored
-- [ ] Dead letter queue growth monitored
+- [ ] Failed runs monitored
 - [ ] Disk space alerts configured
 
 **Operations:**

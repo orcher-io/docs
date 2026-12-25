@@ -79,7 +79,7 @@ The orchestrator uses these core tables:
 | `execution_logs` | Real-time execution logs |
 | `outbox_queue` | Atomic task dispatch with lease-based claiming |
 | `timer_queue` | Durable timers (sleep, timeouts, schedules) |
-| `dead_letter_queue` | Failed tasks after max retries |
+| `dead_letter_queue` | Queue entries and timers the engine gave up on. Failed tasks aren't here |
 | `namespaces` | Logical isolation for multi-tenancy |
 | `organizations` | Organization-level multi-tenancy |
 
