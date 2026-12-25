@@ -133,15 +133,20 @@ The `HighPerfCache` keeps hot workflow state in memory. Memory usage scales with
 
 ## Graceful Shutdown
 
-The orchestrator handles SIGINT/SIGTERM gracefully:
+On `SIGTERM` or `SIGINT`, the engine:
 
-1. Stops accepting new gRPC connections
-2. Cancels background processors (outbox, timer, schedule)
-3. Releases all shard leases (other nodes pick them up)
-4. Drains in-flight requests
-5. Closes database connections
+1. Reports itself as not ready and takes no new connections.
+2. Answers the workers that are waiting for work, so that they ask another engine.
+3. Tells clients that are waiting for a result to ask again, which the SDKs do by themselves.
+4. Lets the calls it is still working on finish, for up to 25 seconds, and exits.
 
-The default shutdown timeout is 30 seconds.
+An engine without open calls stops in under a second. To allow more or less time, set `ORCHER_SHUTDOWN_DRAIN_SECS`. Whatever runs the engine must wait longer than that before it kills the process: that is [`terminationGracePeriodSeconds`](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination) in Kubernetes (30 seconds by default), and `stop_grace_period` in Docker Compose (10 seconds by default).
+
+This needs engine 0.7.18. Older engines close their connections without waiting for open calls.
+
+### When the database is down
+
+The engine keeps running and `/health/ready` answers 503. Calls fail at once with the gRPC code `UNAVAILABLE`, which the SDKs retry, and work continues when the database is back.
 
 ---
 

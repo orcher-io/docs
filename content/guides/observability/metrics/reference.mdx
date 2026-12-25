@@ -5,7 +5,7 @@ description: 'The Prometheus metrics that the Orcher engine reports, with their 
 sidebar_label: 'Metric Reference'
 ---
 
-These are the metrics engine 0.7.17 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
+These are the metrics engine 0.7.18 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
 
 Counters start from zero when an engine restarts, and each engine counts only its own work. Add them up across engines. `orcher_workflows_executing` and the two `oldest_ready` gauges come from the shared database, so every engine reports the same number. Use `max` for those.
 
@@ -92,8 +92,8 @@ Reported only with [clustering](/guides/operations/orchestrator/high-availabilit
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
 | `orcher_info` | Gauge | `version` | Always 1. The label has the engine version |
-| `orcher_ready` | Gauge | none | 1 if the engine takes requests |
-| `orcher_live` | Gauge | none | 1 if the engine is alive |
+| `orcher_ready` | Gauge | none | 1 if the engine takes requests, as `/health/ready` says |
+| `orcher_live` | Gauge | none | 1 if the engine is alive, as `/health/live` says |
 | `orcher_system_healthy` | Gauge | none | 1 if every part of the engine is healthy |
 
 ## Next steps
