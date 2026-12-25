@@ -8,7 +8,7 @@
     <artifactId>samples</artifactId>
     <version>1</version>
   </parent>
-  <artifactId>receipts</artifactId>
+  <artifactId>task-tests</artifactId>
 
   <dependencies>
     <dependency>

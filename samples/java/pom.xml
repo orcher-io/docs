@@ -17,8 +17,8 @@
     <module>core-workflows</module>
     <module>orders</module>
     <module>patterns</module>
-    <module>receipts</module>
     <module>sessions</module>
+    <module>task-tests</module>
     <module>tasks</module>
     <module>testing</module>
     <module>worker</module>
