@@ -77,7 +77,7 @@ Automatic TLS for `https://` URLs needs `orcher-sdk` 0.7.1 or later; in 0.7.0 an
 | `with_workflow_run_timeout(duration)` | Limit on a single run |
 | `with_id_reuse_policy(policy)` | What to do if the id is already in use ([below](#duplicate-starts-and-id-reuse)) |
 | `with_retry_policy(policy)` | Retry a failed workflow as a fresh run ([below](#retrying-a-workflow)) |
-| `with_cron_schedule(expr)` | Run on a cron schedule |
+| `with_cron_schedule(expr)` | Create a schedule instead of a run ([below](#cron-schedules)) |
 
 The handle returned by a start keeps the namespace the workflow was started in, so later calls through it go to the same namespace.
 
@@ -117,6 +117,12 @@ A workflow that fails is not retried by default; recover with task retries and c
 ### Cron schedules
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="cron" />
+
+This creates a [schedule](/guides/api/schedules) in the engine, and starts no run yet:
+
+- Times are in UTC. To use another time zone, create the schedule over the [HTTP API](/guides/api/schedules#create-a-schedule).
+- Each run gets an ID made from the schedule's, not the workflow ID you gave. So the handle you get back has no run to work with, and `status` or `result` on it fails.
+- A workflow type has one schedule for each cron expression. Starting it again with the same expression replaces the task queue and the input. For several inputs at the same times, create the schedules over the HTTP API, each with a name of its own.
 
 ### Starting many workflows
 

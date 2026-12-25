@@ -63,6 +63,11 @@ doesn't read `ORCHER_API_KEY`, so read it yourself:
 
 <$CodeSample path="typescript/src/worker/options.ts" region="api-key" />
 
+The worker sends the key only over `https`, or to this machine. With an `http` address on
+another machine, `run()` rejects with a `WorkerError`. If you trust every network in between,
+such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`. Versions before 0.5.26
+send the key without this check.
+
 TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the engine against
 the system trust store, with no other setting. An `http://` URL connects in plaintext, so use
 `https://` whenever the engine expects TLS. The `tls` option adds certificates: a CA certificate

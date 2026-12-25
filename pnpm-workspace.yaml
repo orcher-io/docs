@@ -10,3 +10,7 @@ overrides:
   next: ^15.5.31
   # Next.js pins a PostCSS with open advisories.
   postcss: ^8.5.35
+  # The math plugins ask for KaTeX 0.16; the site's stylesheet is this one's.
+  katex: ^0.18.2
+  # The typography plugin pins one with open advisories.
+  "@tailwindcss/typography>postcss-selector-parser": ^6.1.6
