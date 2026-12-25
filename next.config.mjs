@@ -70,6 +70,12 @@ async function redirects() {
       destination: "/guides/core/state-management",
       permanent: true,
     },
+    {
+      source:
+        "/guides/patterns/saga/:page(coordinator|parallel|forward-recovery|event-driven|best-practices)",
+      destination: "/guides/patterns/saga",
+      permanent: true,
+    },
   ];
   return basePath
     ? [

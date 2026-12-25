@@ -6,6 +6,7 @@ pub mod event_patterns;
 pub mod events;
 pub mod patterns;
 pub mod progress;
+pub mod saga;
 pub mod status;
 
 // [start:define]
