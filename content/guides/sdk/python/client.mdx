@@ -156,6 +156,7 @@ Handle methods raise `WorkflowError` when the workflow ended without a result an
 | `await handle.status()` | A `WorkflowStatus` |
 | `await handle.describe()` | A `WorkflowExecutionDescription`: type, queue, status, times, journal length, attempt |
 | `await handle.send_event(name, data=None)` | Send an event |
+| `handle.stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `await handle.query(name, *args)` | Run a query handler and return its result |
 | `await handle.update(name, *args)` | Run an update handler and return its result |
 | `await handle.cancel()` | Ask the workflow to stop |

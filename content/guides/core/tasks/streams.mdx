@@ -1,0 +1,134 @@
+---
+id: 'tasks-streams'
+title: 'Streams and Model Usage'
+description: "Show a task's output while it is still running, such as a model's tokens, and record what a model call used."
+sidebar_label: 'Streams and Usage'
+---
+
+A workflow sees a task's result only when the task is done. A person who waits for a model's answer wants to read it as it is written. With a **stream**, a task writes values as it goes, and your application reads them at the same time. The task still returns the whole answer, and that is what the workflow gets.
+
+This needs engine 0.7.15 or later, and Rust SDK 0.18.7, TypeScript SDK 0.5.26, Python SDK 0.5.5 or Go SDK 0.1.1.
+
+## Write to a stream
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/streams.rs" region="write" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/streams.ts" region="write" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/streams.py" region="write" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/streams.go" region="stream-write" />
+
+  </TabPanel>
+</Tabs>
+
+The name is yours to choose, and the first write creates the stream. A stream belongs to the workflow's run, so several tasks can write to the same one. A value can be anything that turns into JSON, up to 1 MiB.
+
+## Read it
+
+Read from a client, with the handle of the workflow:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/streams.rs" region="read" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/streams.ts" region="read" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/streams.py" region="read" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/streams.go" region="stream-read" />
+
+  </TabPanel>
+</Tabs>
+
+The loop waits for new values and ends when the run has ended.
+
+**A retried task writes its output again.** The stream keeps the values of the failed attempt too, so check the attempt number and start again when it changes, as above. If several tasks write to one stream, look at the task ID as well.
+
+## Go on after a disconnect
+
+The engine stores the stream, so a reader can stop and another can go on from the same place. Keep the next offset, for example in the browser, and start from it:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/streams.rs" region="resume" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/streams.ts" region="resume" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/streams.py" region="resume" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/streams.go" region="stream-resume" />
+
+  </TabPanel>
+</Tabs>
+
+You can read a stream after the run has ended too. It is kept as long as the run is.
+
+If your workers and clients [encrypt payloads](/guides/security/payload-encryption), the values in a stream are encrypted too. Stream names and model usage are not.
+
+## Record what a model used
+
+The first sample also records the model's usage: 120 tokens in, 40 tokens out, why the model stopped, and what the call cost. Only the token counts are required.
+
+- If a task calls a model several times, record each call. The numbers add up.
+- The currency is a three-letter code, and must be the same for all calls of one attempt.
+- Usage is only a record. To hold tasks back when a provider's limit is reached, use [Rate Limits](/guides/core/tasks/rate-limits).
+
+The engine keeps the usage with the attempt in the run's [journal](/guides/api/workflows#read-the-journal), also when the attempt fails. Costs are stored in millionths, so 4100 is $0.0041:
+
+```json
+{
+  "eventType": "TaskCompleted",
+  "payload": {
+    "task_id": "task-0",
+    "execution_attempt": 2,
+    "usage": {
+      "input_tokens": 120,
+      "output_tokens": 40,
+      "finish_reason": "stop",
+      "cost_micros": 4100,
+      "currency": "USD"
+    }
+  }
+}
+```
+
+---
+
+## Next Steps
+
+- [Rate Limits](/guides/core/tasks/rate-limits): stay within a provider's limits
+- [AI Agents](/guides/use-cases/ai-agents): run a model and its tools in a workflow
+- [Task Configuration](/guides/core/tasks/configuration): retries and time limits

@@ -192,6 +192,7 @@ Client calls return `orcher_sdk::Error`. The variants you will match most are `E
 | `result::<T>()` / `result_with_timeout::<T>(duration)` | Wait for the result |
 | `status()` / `describe()` | Current status; full metadata |
 | `send_event(name, payload)` | Send an event |
+| `stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `query(name, ())` | Run a query handler |
 | `update(name, args)` | Run an update handler and wait for its result |
 | `cancel()` / `terminate(reason)` | Stop the workflow |

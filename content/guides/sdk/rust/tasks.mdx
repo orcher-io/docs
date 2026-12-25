@@ -154,6 +154,8 @@ A task's input and result are each limited by the engine to 8 MiB by default. A 
 | `heartbeat_timeout()` | The heartbeat timeout this attempt was given |
 | `rate_limit()` | The rate limit the workflow asked for, if any |
 | `record_rate_limit_use(used)` | Correct the expected cost to what was used |
+| `stream(name).write(&value)` | Write to a stream that clients read while the task runs. See [Streams and Model Usage](/guides/core/tasks/streams) |
+| `record_usage(input, output)` | Record the tokens a model call used |
 | `logger()` | The task's identifiers, for structured logging |
 
 ---
