@@ -54,6 +54,12 @@ jobs:
         with:
           go-version-file: samples/go/go.mod
           cache-dependency-path: samples/go/go.sum
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: microsoft
+          java-version: 21
+          cache: maven
+          cache-dependency-path: samples/java/**/pom.xml
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Enforces pages listed in samples/checked-pages.txt and reports the rest;
       # switch to `--strict` once every page is listed.

@@ -6,8 +6,8 @@
  *
  * Two checks, chosen by flag:
  *
- *   (default)  Code fences. A ```rust / ```ts / ```python / ```go block (and
- *              their aliases) must come from samples/ through <$CodeSample>, where it
+ *   (default)  Code fences. A ```rust / ```ts / ```python / ```go / ```java
+ *              block (and their aliases) must come from samples/ through <$CodeSample>, where it
  *              is compiled; a fence typed into the page is a violation unless
  *              the line above it (ignoring blank lines) opts it out with a
  *              reason:
@@ -70,6 +70,7 @@ const CHECKED_LANGUAGES = {
   python: 'python',
   py: 'python',
   go: 'go',
+  java: 'java',
 }
 /** Counted, never enforced. */
 const REPORTED_LANGUAGES = { javascript: 'javascript', js: 'javascript', jsx: 'javascript', mjs: 'javascript' }
@@ -157,9 +158,9 @@ process.exit(checkFences())
 
 function checkFences() {
   const totals = {
-    included: { rust: 0, typescript: 0, python: 0, go: 0, other: 0 },
-    optedOut: { rust: 0, typescript: 0, python: 0, go: 0 },
-    unchecked: { rust: 0, typescript: 0, python: 0, go: 0 },
+    included: { rust: 0, typescript: 0, python: 0, go: 0, java: 0, other: 0 },
+    optedOut: { rust: 0, typescript: 0, python: 0, go: 0, java: 0 },
+    unchecked: { rust: 0, typescript: 0, python: 0, go: 0, java: 0 },
     javascript: 0,
     brokenDirectives: 0,
     badOptOuts: 0,
@@ -182,7 +183,7 @@ function checkFences() {
       try {
         const { lang } = resolveSample(directive.attributes, SAMPLES)
         const language = CHECKED_LANGUAGES[/** @type {keyof typeof CHECKED_LANGUAGES} */ (lang)]
-        if (language) totals.included[/** @type {'rust'|'typescript'|'python'|'go'} */ (language)]++
+        if (language) totals.included[/** @type {'rust'|'typescript'|'python'|'go'|'java'} */ (language)]++
         else totals.included.other++
       } catch (error) {
         totals.brokenDirectives++
@@ -190,7 +191,7 @@ function checkFences() {
       }
     }
 
-    const counts = { rust: 0, typescript: 0, python: 0, go: 0 }
+    const counts = { rust: 0, typescript: 0, python: 0, go: 0, java: 0 }
     for (const fence of findFences(mdx)) {
       if (fence.lang in REPORTED_LANGUAGES) {
         totals.javascript++
@@ -199,7 +200,7 @@ function checkFences() {
       const language = CHECKED_LANGUAGES[/** @type {keyof typeof CHECKED_LANGUAGES} */ (fence.lang)]
       if (!language) continue
       if (OPT_OUT.test(fence.previous)) {
-        totals.optedOut[/** @type {'rust'|'typescript'|'python'|'go'} */ (language)]++
+        totals.optedOut[/** @type {'rust'|'typescript'|'python'|'go'|'java'} */ (language)]++
         continue
       }
       if (OPT_OUT_ANY.test(fence.previous)) {
@@ -212,8 +213,8 @@ function checkFences() {
           `${page}:${fence.line}: \`\`\`${fence.lang} block is not from samples/ (use <$CodeSample>, or opt out with a reason)`
         )
       }
-      totals.unchecked[/** @type {'rust'|'typescript'|'python'|'go'} */ (language)]++
-      counts[/** @type {'rust'|'typescript'|'python'|'go'} */ (language)]++
+      totals.unchecked[/** @type {'rust'|'typescript'|'python'|'go'|'java'} */ (language)]++
+      counts[/** @type {'rust'|'typescript'|'python'|'go'|'java'} */ (language)]++
     }
 
     for (const problem of hardProblems) console.log(`ERROR    ${problem}`)
@@ -226,7 +227,7 @@ function checkFences() {
         enforcedFailures += problems.length
       } else {
         reportOnly.push(
-          `${page}: ${problems.length} unchecked (rust ${counts.rust}, typescript ${counts.typescript}, python ${counts.python}, go ${counts.go})`
+          `${page}: ${problems.length} unchecked (rust ${counts.rust}, typescript ${counts.typescript}, python ${counts.python}, go ${counts.go}, java ${counts.java})`
         )
         if (VERBOSE) for (const problem of problems) console.log(`report   ${problem}`)
       }
@@ -242,13 +243,13 @@ function checkFences() {
   console.log('')
   console.log(`fence check: ${pages.length} pages, ${STRICT ? 'all enforced (--strict)' : `${checkedPages.size} enforced (samples/checked-pages.txt)`}`)
   console.log(
-    `  included from samples/: ${sum(totals.included)}  (rust ${totals.included.rust}, typescript ${totals.included.typescript}, python ${totals.included.python}, go ${totals.included.go}, other ${totals.included.other})`
+    `  included from samples/: ${sum(totals.included)}  (rust ${totals.included.rust}, typescript ${totals.included.typescript}, python ${totals.included.python}, go ${totals.included.go}, java ${totals.included.java}, other ${totals.included.other})`
   )
   console.log(
-    `  opted out:              ${sum(totals.optedOut)}  (rust ${totals.optedOut.rust}, typescript ${totals.optedOut.typescript}, python ${totals.optedOut.python}, go ${totals.optedOut.go})`
+    `  opted out:              ${sum(totals.optedOut)}  (rust ${totals.optedOut.rust}, typescript ${totals.optedOut.typescript}, python ${totals.optedOut.python}, go ${totals.optedOut.go}, java ${totals.optedOut.java})`
   )
   console.log(
-    `  unchecked:              ${sum(totals.unchecked)}  (rust ${totals.unchecked.rust}, typescript ${totals.unchecked.typescript}, python ${totals.unchecked.python}, go ${totals.unchecked.go}) on ${pagesWithUnchecked} pages`
+    `  unchecked:              ${sum(totals.unchecked)}  (rust ${totals.unchecked.rust}, typescript ${totals.unchecked.typescript}, python ${totals.unchecked.python}, go ${totals.unchecked.go}, java ${totals.unchecked.java}) on ${pagesWithUnchecked} pages`
   )
   console.log(`  javascript (report only): ${totals.javascript}`)
   console.log(`  broken <$CodeSample> directives: ${totals.brokenDirectives}`)

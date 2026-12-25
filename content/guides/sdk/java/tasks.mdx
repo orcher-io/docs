@@ -1,0 +1,159 @@
+---
+id: java-tasks
+title: Tasks
+description: Define tasks with the Java SDK — options, retry policies, exceptions, tasks with dependencies, heartbeats, cancellation, streams and idempotency
+sidebar_label: 'Tasks'
+---
+
+Tasks do the work that touches the outside world: API calls, database writes, file operations. A workflow calls a task, any worker that serves the workflow's task queue runs it, and the engine journals its result. A failed attempt is retried under the task's retry policy.
+
+Tasks run **at least once**. A task's result is journaled once, and replaying the workflow returns it without running the task again. But an attempt can do its work and then fail to report it, for example when its worker dies, and the engine then runs the task again. Write tasks so that running one twice does no harm ([Idempotency](#idempotency)).
+
+---
+
+## Defining a Task
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="define" />
+
+A task is a method marked `@Task`. It takes a `TaskContext` and at most one input, and may return a result. Use a record for several values. The input and result are encoded as JSON with Jackson.
+
+The engine knows the task by the method's name, or by the `name` you give the annotation. Names are unique within a program, and the compiler refuses a second one. The method can't be private or overloaded.
+
+Each task runs on a virtual thread of its own, so blocking calls are fine.
+
+### Task options
+
+Options are set on the annotation. Most can also be chained on a call, where they take the place of the annotation's:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="call" />
+
+| On `@Task` | On a call | Default | Description |
+|------------|-----------|---------|-------------|
+| `name` | | The method's name | What the engine knows the task by |
+| `retry = 5` | | 3 | How many times the task may run **in all**, the first included. `retry = 1` means no retries. |
+| `retryPolicy = @Retry(...)` | `retryPolicy(policy)` | [Below](#retry-policies-and-exceptions) | The whole policy |
+| `timeout = "30s"` | `timeout(duration)` | 5 minutes | How long one attempt may run |
+| `heartbeatTimeout = "10s"` | `heartbeatTimeout(duration)` | None | How long an attempt may go without a heartbeat from its own code ([Heartbeats](#heartbeats)) |
+| `priority = 5` | `priority(n)` | 0 | Runs before waiting tasks of a lower priority |
+| | `queueTimeout(duration)` | None | How long the task may wait for a worker to start it |
+| | `header(name, value)` | | Sends a value with the task, beside its input |
+| | `rateLimit(key, cost)` | None | Counts the task against a provider's rate limit |
+
+Durations on the annotation are a number and a unit: `"500ms"`, `"30s"`, `"5m"` or `"2h"`. On a call they are a `java.time.Duration`.
+
+The options are read by the worker that runs the **workflow**, when it calls the task. If workflows and tasks run in different programs, share the class that defines the tasks, or set the options on the call.
+
+---
+
+## Retry Policies and Exceptions
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="retry-policy" />
+
+| `@Retry` | Default | Description |
+|----------|---------|-------------|
+| `maxAttempts` | 3 | Attempts in all. `RetryPolicy.UNLIMITED` retries for as long as it takes. |
+| `initialInterval` | 1 second | The wait before the first retry |
+| `maxInterval` | 1 minute | The longest wait between retries |
+| `backoffCoefficient` | 2 | Multiplies the wait after each retry |
+| `nonRetryableErrorTypes` | None | Types of `ApplicationException` that are never retried |
+
+`RetryPolicy` has the same settings for one call, such as `RetryPolicy.maxAttempts(10).initialInterval(Duration.ofSeconds(2))`.
+
+A task fails by throwing:
+
+- **Any exception**, checked or not, fails the attempt, which is retried while attempts remain.
+- **`new ApplicationException(type, message)`** gives the failure a type, which a retry policy can list and the workflow can read.
+- **`ApplicationException.nonRetryable(type, message)`** is never retried, whatever the policy says.
+
+When a task fails for good, the workflow gets a `TaskFailedException` ([Handling Failures](/guides/sdk/java/workflows#handling-failures)).
+
+### Rate limits
+
+When a provider refuses a call over its rate limit, throw a `RateLimitedException`. The task runs again after the wait, and the attempt isn't counted:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="rate-limited" />
+
+This, `rateLimit` and `recordRateLimitUse` need engine 0.7.15 or later.
+
+---
+
+## Tasks with Dependencies
+
+A task that needs a database or an API client can be an instance method:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="method" />
+
+Give the worker the object to call its methods on, before `run`. Tasks run on it at the same time, so it must allow that:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="instance" />
+
+Workflows call the task as any other, and need no object:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="method-call" />
+
+---
+
+## Heartbeats
+
+The worker sends heartbeats for every task it runs, whatever the task's code does, so a long task needs no code to stay alive. If its worker dies, the heartbeats stop and the task is retried on another worker ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once)).
+
+Heartbeat from your code to record progress:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="heartbeat" />
+
+`heartbeat` throws a `TaskCanceledException` once the task should stop. Let it pass.
+
+Set `heartbeatTimeout` for a task that can hang while its worker lives. The code must then heartbeat more often than that, or the engine gives up on the attempt.
+
+---
+
+## Cancellation
+
+A task's thread is interrupted when the task should stop: when the engine asks it to, for example because its workflow was cancelled, when the attempt has run out of time, or when the worker is stopping and its grace time is over. Blocking calls then end by themselves with an `InterruptedException`:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="cancel" />
+
+`ctx.isCancelled()` tells the first reason from the other two. Code that computes without blocking calls should call `ctx.heartbeat()` now and then, which throws once the task should stop.
+
+---
+
+## Idempotency
+
+`ctx.taskId()` is the same on every attempt of a task, so with the run id it makes a key for the systems that the task calls:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="idempotency" />
+
+Don't make a new random id in the task for this: each attempt would get another one.
+
+---
+
+## Streams and Model Usage
+
+A task can write values to a stream as it goes, such as a model's tokens, for clients to read before the task is done. `recordUsage` records what a call to a model used:
+
+<$CodeSample path="java/tasks/src/Tasks.java" region="stream" />
+
+A task that calls a model several times records each call, and they add up. A stream written by a retried task has the values of both attempts.
+
+Streams and usage records need engine 0.7.15 or later.
+
+---
+
+## TaskContext Reference
+
+| Method | Description |
+|--------|-------------|
+| `heartbeat()` / `heartbeat(details)` | Add a heartbeat from the task's code |
+| `heartbeatTimeout()` | The heartbeat timeout, or zero when the code need not heartbeat |
+| `isCancelled()` | Whether the engine asked the task to stop |
+| `attempt()` / `isRetry()` | The attempt, from 1; whether an earlier one failed |
+| `taskId()`, `taskType()`, `workflowId()`, `runId()` | Identifiers |
+| `stream(name)` | A stream of the run to write to |
+| `recordUsage(input, output)` | Record the tokens a model call used |
+| `recordRateLimitUse(used)` | Correct the cost given to `rateLimit` |
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/java/workflows): calling tasks and handling their failures

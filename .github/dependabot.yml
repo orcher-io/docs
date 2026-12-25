@@ -39,6 +39,15 @@ updates:
     commit-message:
       prefix: chore(samples)
 
+  - package-ecosystem: maven
+    directory: /samples/java
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: "io.orcher:*"
+    commit-message:
+      prefix: chore(samples)
+
   # Every action is pinned to a commit; this moves the pins to new releases.
   - package-ecosystem: github-actions
     directory: /

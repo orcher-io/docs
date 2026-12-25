@@ -1,0 +1,221 @@
+---
+id: java-workflows
+title: Workflows
+description: Define durable workflows with the Java SDK — tasks, parallel steps, timers, child workflows, events, queries and updates, and determinism
+sidebar_label: 'Workflows'
+---
+
+A workflow is a method that calls tasks, timers, events and other workflows. The engine journals the outcome of every step. When a workflow resumes, after a timer fires, a task completes or a worker restarts, the worker runs the method again from the top, and each step that already has a journaled outcome returns it instead of running again. This is replay, and it is why workflow code must be **deterministic**: given the same journal, it must take the same steps in the same order.
+
+- Do side effects (network, files, databases) in tasks or `ctx.execute`, never directly in the workflow.
+- Read time and randomness from `ctx.time()` and `ctx.random()`, not from `Instant.now()`, `Math.random()` or `UUID.randomUUID()`.
+- Run things side by side with `ctx.async`, not with threads, executors or `CompletableFuture`.
+- Don't take steps in the order of a `HashMap`, a `HashSet` or `Map.of`: it can differ from run to run.
+
+---
+
+## Defining a Workflow
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="define" />
+
+A workflow is a static method marked `@Workflow`. It takes a `WorkflowContext` and at most one input, and may return a result. The input and result are encoded as JSON with Jackson. Use a record when a workflow needs several values.
+
+The engine knows the workflow by the method's name. To rename the method, keep the old name in the annotation, because runs that have already started look for it:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="name" />
+
+---
+
+## Executing Tasks
+
+`ctx.executeTask(task, input)` calls a task, and `await` waits for its result. Options for this call are chained between the two and take the place of the task's own:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="options" />
+
+[Tasks](/guides/sdk/java/tasks#task-options) lists the options. A task runs on the workflow's task queue.
+
+### Tasks on other workers
+
+An abstract method of an interface is a task that another program runs, in Java or in another language. Only its name and types are used:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="elsewhere" />
+
+The same works for workflows, queries and updates. The other program must serve the queue that the work goes to: the workflow's own for a task, and the one you name with `taskQueue` for a child workflow.
+
+### In parallel
+
+A call starts whether or not its result is waited for. Make several calls, then await them:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="parallel" />
+
+When a branch has several steps of its own, run it with `ctx.async`, which returns a `Future`:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="async" />
+
+Branches take turns, each running until it waits, in an order that a replay repeats. So they can share variables without a lock. The workflow ends when its own method returns, whether or not they have.
+
+### Inline steps
+
+For a quick side effect that doesn't need a task of its own, `ctx.execute(name, type, step)` runs code on the workflow's worker and journals what it returned:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="inline" />
+
+| | `executeTask(task, input)` | `execute("name", type, step)` |
+|---|---|---|
+| Runs on | Any worker that serves the queue | The worker running the workflow |
+| Retries | Under the task's retry policy | None; a `StepFailedException` is thrown |
+| Timeout | The task's `timeout` (5 minutes by default) | None |
+
+Both are at least once: a step whose result was never journaled, because its worker died at the wrong moment, runs again. Make side effects idempotent ([Tasks](/guides/sdk/java/tasks#idempotency)).
+
+---
+
+## Timers
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="timers" />
+
+The engine keeps the time, so a timer holds across worker restarts, and no worker is busy while it runs.
+
+---
+
+## Child Workflows
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="child" />
+
+- `executeChildWorkflow(workflow, input)` is for a child whose result the parent needs. Like a task, it starts whether or not it is waited for, and `await` waits for it.
+- `startChildWorkflow(workflow, input)` is for a child to work with while it runs. Its `handle` doesn't wait, and has `sendEvent`, `cancel` and `result`.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `workflowId(id)` | Made from the parent's run id | The child's workflow id |
+| `taskQueue(queue)` | The parent's | The queue the child runs on |
+| `executionTimeout(duration)` | None | How long the child may take in all |
+| `retryPolicy(policy)` | Not retried | Runs the child again when it fails |
+| `orphanPolicy(policy)` | `CANCEL` | What happens to a child still running when its parent ends: `CANCEL` asks it to cancel, `TERMINATE` ends it at once, and `ABANDON` leaves it running |
+
+A child that ends without a result, because it failed, was cancelled or terminated or timed out, gives the parent a `ChildWorkflowFailedException`.
+
+---
+
+## Events
+
+Clients send events to a running workflow with `handle.sendEvent(name, value)`. The workflow takes them by name, and says what type it expects:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="events" />
+
+- Each event is taken once, the oldest first. One that arrives before the workflow waits for it is kept until it does.
+- `waitForEventWithTimeout` returns an empty `Optional` when no event came in time. The deadline is a durable timer, and an event that comes later is kept for the next wait.
+- For a type with arguments, pass `new TypeOf<List<Decision>>() {}` in place of the class.
+
+---
+
+## Handling Failures
+
+A task that fails for good, because its attempts are used up or its failure allows no retry, throws a `TaskFailedException`. Catch it, or let it pass to fail the workflow:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="failures" />
+
+`TaskFailedException` has the `taskType`, the number of `attempts`, the `reason`, the `errorType` that the task gave it, and a `code` that tells a timeout (`FailureCode.TIMED_OUT`) from an exception of the task's own (`FailureCode.APPLICATION`).
+
+A workflow that throws fails. It isn't run again unless it was started with a retry policy, which `StartWorkflowOptions.retryPolicy` sets.
+
+### Cancellation
+
+When a client asks a workflow to cancel, the workflow's current or next wait throws a `WorkflowCanceledException`. It is thrown once. Later calls work as usual, so the workflow can clean up:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="cancel" />
+
+A workflow that throws the `WorkflowCanceledException` on ends as cancelled. One that returns or throws something else completes or fails as usual.
+
+Clean up in a `catch` block, not in `finally`. The worker ends the thread of a workflow it no longer needs to keep in memory, and a `finally` block runs then too, though the workflow goes on.
+
+---
+
+## Queries, Updates and Workflow State
+
+`ctx.setState` and `ctx.getState` keep values by key for the current run. The state is rebuilt by replay, so it costs no call to the engine. Queries and updates are static methods like workflows, and work with that state:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="queries" />
+
+- A **query** reads. Clients ask it with `handle.query(Workflows::getStatus)`, and get a `String` back here.
+- An **update** changes the workflow's state, and its answer goes back to the client that asked with `handle.update(Workflows::changeAddress, address)`. It runs again on every replay. What it throws goes to the client.
+- Neither can call tasks or wait. To start work from an update, set state or send an event that the workflow waits for.
+
+To answer from the workflow's own variables, declare the query in an interface and register a handler inside the workflow. `ctx.registerUpdateHandler` does the same for updates:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="handlers" />
+
+---
+
+## Determinism
+
+### Deterministic helpers
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="deterministic" />
+
+- `ctx.random()` gives random values that a replay repeats: `uuid`, `random` (a number in `[0, 1)`), `randomRange(low, high)`, `bool`, `choose`, `chooseMultiple` and `shuffle`.
+- `ctx.time().now()` is when the last thing the workflow waited for happened, or when the workflow started. It doesn't move while the code runs.
+
+### Logging
+
+The method runs again on every replay, and a log line in it repeats. Log from tasks, or skip it while replaying:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="logging" />
+
+Use `isReplaying` only for logs and counters. An effect that must happen once belongs in a task or in `ctx.execute`.
+
+### Changing a workflow that has open runs
+
+A run that started on the old code must be able to replay on the new code. Guard a change with `ctx.patched`:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="patched" />
+
+`patched` is `false` for a run whose history already went past this point without the change, and `true` for every other. Once no run from before the change is left, remove the guard. The id must be unique within the workflow.
+
+Code that no longer matches a run's journal doesn't corrupt it: the activation is held, the run stays open, and the worker logs what differs. See [Guarantees](/guides/core/guarantees#when-the-code-no-longer-matches-the-journal), and [Versioning](/guides/core/journaling/versioning) for routing runs to releases.
+
+---
+
+## Restarting with a Fresh History
+
+Every step is added to the run's journal, and replay reads all of it. A workflow that loops for a long time should restart itself now and then:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="restart" />
+
+Throw what `ctx.restartFresh(input)` returns. It ends the run and starts a new one with the same workflow id, the given input and an empty history. `taskQueue`, `timeout`, `retryPolicy` and `workflowType` are chained on it to change them for the new run. It is a `RuntimeException`, so a `catch` around it must let it pass.
+
+---
+
+## Payload Size
+
+Each payload, such as an input, a result or an event, is limited by the engine to 8 MiB by default. A task whose result is too large fails with `FailureCode.PAYLOAD_TOO_LARGE` and isn't retried. Store large data elsewhere and pass a reference.
+
+---
+
+## WorkflowContext Reference
+
+| Method | Description |
+|--------|-------------|
+| `executeTask(task, input)` | Call a task |
+| `execute(name, type, step)` | Run code on this worker and journal its result |
+| `async(branch)` | Run code beside the rest of the workflow |
+| `sleep(duration)` | Durable timer |
+| `waitForEvent(name, type)` | Wait for the next event with this name |
+| `waitForEventWithTimeout(name, type, duration)` | The same, for at most this long |
+| `executeChildWorkflow(workflow, input)` | Run a child workflow for its result |
+| `startChildWorkflow(workflow, input)` | Start a child workflow and get a handle |
+| `createSession(options)` | Hold one worker for a series of tasks |
+| `setState(key, value)` / `getState(key, type)` | State of this run |
+| `registerQueryHandler(query, handler)` / `registerUpdateHandler(update, handler)` | Answer a query or update from the workflow's variables |
+| `random()` / `time()` | Random values and a clock that a replay repeats |
+| `patched(id)` | Whether this run takes the new side of a change |
+| `restartFresh(input)` | End the run and start a fresh one |
+| `isCancelRequested()` | Whether the workflow has learned that it was asked to cancel |
+| `isReplaying()` | Whether the code is repeating what it already did |
+| `workflowId()`, `runId()`, `workflowType()`, `namespace()`, `taskQueue()`, `attempt()` | Metadata |
+
+---
+
+## Next Steps
+
+- [Tasks](/guides/sdk/java/tasks): retries, heartbeats, cancellation
