@@ -223,23 +223,22 @@ Each queue has a move policy:
 | `manual` | Runs move only when you ask for it |
 
 ```bash
-curl -X PUT http://localhost:8080/api/v1/task-queues/orders/move-policy \
-  -H 'content-type: application/json' \
-  -d '{"policy": "manual"}'
+orcher release policy -Q orders                          # show it
+orcher release policy -Q orders manual                   # set it
+orcher release policy -Q orders --type checkout pinned   # one workflow type only
 ```
 
-Add `"workflowType": "checkout"` to set it for one workflow type, which then overrides the queue. Send `null` as the policy to go back to the default.
+The policy of a workflow type overrides the queue's. To let the type follow the queue again, use `--clear` in place of a policy.
 
 To move runs by hand, check the release first, then move the runs that the check found safe:
 
 ```bash
-orcher release check v1.5.0-0f1e2d -Q orders
-curl -X POST http://localhost:8080/api/v1/task-queues/orders/releases/v1.5.0-0f1e2d/move
-# {"taskQueue":"orders","namespace":"default","versionId":"v1.5.0-0f1e2d",
-#  "moved":48,"changedSinceCheck":2}
+orcher release check v1.5.0-0f1e2d -Q orders && orcher release move v1.5.0-0f1e2d -Q orders
 ```
 
-`changedSinceCheck` counts runs that went on since the check, so they weren't moved. Run a new check to include them.
+A run that went on since the check isn't moved. Run a new check to include it.
+
+`release policy` and `release move` need CLI 0.2. Over HTTP, use `PUT /api/v1/task-queues/orders/move-policy` with `{"policy": "manual"}`, and `POST /api/v1/task-queues/orders/releases/v1.5.0-0f1e2d/move`.
 
 ## Rolling out a new release
 
