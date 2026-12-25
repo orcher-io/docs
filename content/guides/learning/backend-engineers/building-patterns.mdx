@@ -34,6 +34,11 @@ The danger in a payment is charging twice. A task can run again after a crash, s
 <$CodeSample path="go/firsttask/idempotent.go" region="key" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Payments.java" region="key" />
+
+  </TabPanel>
 </Tabs>
 
 In these samples, `provider` stands for your payment provider's client. The key comes from the order, so every attempt sends the same one, and the provider charges once.
@@ -80,6 +85,11 @@ The workflow ID takes care of repeats. These samples start the workflow for an o
 <$CodeSample path="go/client/client.go" region="start-once" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/client/src/Clients.java" region="start-once" />
+
+  </TabPanel>
 </Tabs>
 
 For a webhook, make the ID from the sender's own event ID, such as `webhook-evt_123`. Then answer by what happened:
@@ -117,6 +127,11 @@ Start the job as in [Start work from your API](/guides/learning/backend-engineer
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/firstworkflow/status.go" region="status" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Status.java" region="status" />
 
   </TabPanel>
 </Tabs>
