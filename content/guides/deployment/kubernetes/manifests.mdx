@@ -1,237 +1,74 @@
 ---
 id: 'kubernetes-manifests'
 title: 'Kubernetes Manifests'
-description: 'Deployment, Service, ConfigMap, and RBAC manifests for deploying Orcher to Kubernetes'
+description: "What the engine's Kubernetes files set up, and what to change in them"
 sidebar_label: 'Manifests'
 ---
 
-## Manifests
+The files are in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.18/infra/k8s/deploy) in the engine's repository. This page describes the ones of engine 0.7.18.
 
-All manifests live in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/main/infra/k8s/deploy) in the engine repository and are referenced by `kustomization.yaml`. The manifests name the image `orcher/orchestrator`, a placeholder that Kustomize replaces; set it to the published image, `ghcr.io/orcher-io/orcher:0.7.17`, or your own copy of it.
+| File | What it sets up |
+| --- | --- |
+| [`kustomization.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/kustomization.yaml) | Lists the other files, the image and the number of engines |
+| [`migrate-job.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/migrate-job.yaml) | A job that creates and updates the tables. It removes itself 10 minutes after it's done |
+| [`deployment.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/deployment.yaml) | Three engines, on different nodes where possible |
+| [`configmap.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/configmap.yaml) | The engines' [TOML file](/guides/deployment/configuration/toml-reference), with API keys turned on |
+| [`service.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/service.yaml) | The address `orchestrator`, with port 50051 for workers and 8080 for the REST API and dashboard |
+| [`hpa.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/hpa.yaml), [`pdb.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/pdb.yaml) | [Autoscaling](/guides/deployment/kubernetes/autoscaling), and at least 2 engines while nodes are maintained |
+| [`rbac.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/rbac.yaml) | The engines' service account |
 
-### Deployment
+## The image
 
-3 replicas by default, with resource limits, health probes, and pod anti-affinity:
+The files name the image `orcher/orchestrator`, which is a placeholder. Kustomize replaces it in the deployment and in the job, so both always run the same version:
 
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: orchestrator
-  namespace: orcher
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: orchestrator
-  template:
-    metadata:
-      labels:
-        app: orchestrator
-        component: coordination
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "9464"
-        prometheus.io/path: "/metrics"
-    spec:
-      serviceAccountName: orchestrator
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
-      containers:
-        - name: orchestrator
-          image: ghcr.io/orcher-io/orcher:0.7.17
-          ports:
-            - name: grpc
-              containerPort: 50051
-            - name: http
-              containerPort: 8080
-            - name: metrics
-              containerPort: 9464
-          env:
-            - name: METRICS_BIND_ADDR
-              value: "0.0.0.0:9464"
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: orcher-secrets
-                  key: database-url
-            - name: LOG_LEVEL
-              value: "info"
-            - name: LOG_FORMAT
-              value: "json"
-          resources:
-            requests:
-              memory: "512Mi"
-              cpu: "500m"
-            limits:
-              memory: "2Gi"
-              cpu: "2000m"
-          livenessProbe:
-            httpGet:
-              path: /health/live
-              port: 8080
-            initialDelaySeconds: 10
-            periodSeconds: 30
-          readinessProbe:
-            httpGet:
-              path: /health/ready
-              port: 8080
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          volumeMounts:
-            - name: config
-              mountPath: /etc/orchestrator
-              readOnly: true
-      volumes:
-        - name: config
-          configMap:
-            name: orchestrator-config
-      affinity:
-        podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                labelSelector:
-                  matchExpressions:
-                    - key: app
-                      operator: In
-                      values:
-                        - orchestrator
-                topologyKey: kubernetes.io/hostname
+```bash
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.18
 ```
 
-### Services
+## Settings to keep
 
-Two Service definitions — a standard ClusterIP for normal access and a headless service for direct pod addressing:
-
-```yaml
-# Standard service for gRPC + HTTP
-apiVersion: v1
-kind: Service
-metadata:
-  name: orchestrator
-  namespace: orcher
-spec:
-  type: ClusterIP
-  ports:
-    - name: grpc
-      port: 50051
-      targetPort: grpc
-    - name: http
-      port: 8080
-      targetPort: http
-  selector:
-    app: orchestrator
----
-# Headless service for direct pod access
-apiVersion: v1
-kind: Service
-metadata:
-  name: orchestrator-headless
-  namespace: orcher
-spec:
-  type: ClusterIP
-  clusterIP: None
-  ports:
-    - name: grpc
-      port: 50051
-      targetPort: grpc
-    - name: http
-      port: 8080
-      targetPort: http
-  selector:
-    app: orchestrator
-```
-
-SDK workers connect to the orchestrator via the standard service at `orchestrator.orcher.svc.cluster.local:50051`.
-
-### ConfigMap
-
-TOML configuration mounted at `/etc/orchestrator/config.toml`:
+If you write your own deployment, or a Helm chart, copy these from `deployment.yaml`. Without them, the pods start but don't read their TOML file or don't work as one cluster:
 
 ```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: orchestrator-config
-  namespace: orcher
-data:
-  config.toml: |
-    [server]
-    grpc_addr = "0.0.0.0:50051"
-    http_addr = "0.0.0.0:8080"
-    max_concurrent_streams = 1000
-
-    [orchestrator]
-    max_workers = 100
-    max_concurrent_tasks = 1000
-    heartbeat_timeout_secs = 90
-
-    [storage]
-    database_url = "${DATABASE_URL}"
-
-    [logging]
-    level = "info"
-    format = "json"
-
-    [health]
-    readiness_enabled = true
-    liveness_enabled = true
+env:
+  - name: ORCHER_ORCHESTRATOR_CONFIG    # Without this, the TOML file isn't read
+    value: /etc/orchestrator/config.toml
+  - name: ORCHER_CLUSTER_ENABLED        # The engines share the work
+    value: "true"
+  - name: ORCHER_NODE_ID                # A name of its own for each engine
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: POD_IP
+    valueFrom:
+      fieldRef:
+        fieldPath: status.podIP
+  - name: ORCHER_ADVERTISE_ADDR         # Where the other engines reach this one
+    value: "$(POD_IP):50051"
 ```
 
-Note: `DATABASE_URL` in the ConfigMap is overridden by the environment variable from the Secret, which takes precedence.
+[High Availability](/guides/operations/orchestrator/high-availability) explains how the engines share the work.
 
-### RBAC
+## Settings to change
 
-ServiceAccount, Role, and RoleBinding with minimal permissions:
+| To change | Edit |
+| --- | --- |
+| How people and programs sign in | `[security]` in `configmap.yaml`. See [Authentication](/guides/api/authentication) |
+| CPU and memory | `resources` in `deployment.yaml`. See [sizes to start from](/guides/deployment/kubernetes/production#resource-tuning) |
+| Connections to PostgreSQL | `ORCHER_PG_MAX_CONNECTIONS` in `deployment.yaml`, together with [the most engines](/guides/deployment/kubernetes/autoscaling#connections) |
+| How long an engine has to stop | `terminationGracePeriodSeconds` in `deployment.yaml`. Keep it above [`ORCHER_SHUTDOWN_DRAIN_SECS`](/guides/operations/orchestrator/monitoring#graceful-shutdown), 25 by default |
 
-```yaml
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: orchestrator
-  namespace: orcher
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: orchestrator
-  namespace: orcher
-rules:
-  - apiGroups: [""]
-    resources: ["configmaps"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: [""]
-    resources: ["secrets"]
-    verbs: ["get"]
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: [""]
-    resources: ["services"]
-    verbs: ["get", "list"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: orchestrator
-  namespace: orcher
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: orchestrator
-subjects:
-  - kind: ServiceAccount
-    name: orchestrator
-    namespace: orcher
+After a change in `configmap.yaml`, restart the engines so that they read it:
+
+```bash
+kubectl apply -k .
+kubectl rollout restart deployment/orchestrator -n orcher
 ```
 
----
+The database's address comes from the Secret `orcher-secrets`, and not from the `database_url` in `configmap.yaml`.
 
-## Next Steps
+## Next steps
 
-- [Autoscaling](/guides/deployment/kubernetes/autoscaling) — HPA, PDB, and Kustomize configuration
-- [Production](/guides/deployment/kubernetes/production) — Monitoring, scaling, security, and troubleshooting
-- [Kubernetes Overview](/guides/deployment/kubernetes) — Prerequisites and quick start
+- [Autoscaling](/guides/deployment/kubernetes/autoscaling): more engines, and the connections they need
+- [Production](/guides/deployment/kubernetes/production): metrics, network policies and troubleshooting
+- [Kubernetes Overview](/guides/deployment/kubernetes): set it all up

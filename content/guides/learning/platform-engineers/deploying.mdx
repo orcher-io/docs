@@ -29,31 +29,18 @@ The database holds everything, so it's the part to spend the most care on. A man
 - Use PostgreSQL 14 or newer, and create an empty database for Orcher. Don't create any tables. The engine's image does that.
 - Turn on backups with point-in-time recovery.
 - Connect to the database itself and not to a [pooler in transaction mode](/guides/operations/storage#connection-poolers).
-- Set `max_connections` above what all engines can open together. With the files below, each engine opens up to 25 connections and Kubernetes may start 10 engines, so allow at least 300.
+- Set `max_connections` above what all engines can open together. With the files below, Kubernetes runs up to 6 engines with up to 14 connections each. That is 84, so PostgreSQL's default of 100 is enough. [Raise both together](/guides/deployment/kubernetes/autoscaling#connections) if you change them.
 
 ## 2. Run the engine on Kubernetes
 
 The engine's repository has [Kustomize files](/guides/deployment/kubernetes) for three engines that work as one cluster. Get the files of the version that you'll run:
 
 ```bash
-git clone --depth 1 --branch v0.7.17 https://github.com/orcher-io/orcher.git
+git clone --depth 1 --branch v0.7.18 https://github.com/orcher-io/orcher.git
 cd orcher/infra/k8s/deploy
 ```
 
-### Turn on authentication
-
-As they come, these files start the engine **without authentication**. Change that before you apply them:
-
-1. In `configmap.yaml`, add this to the end of `config.toml`, indented like the lines above it:
-
-   ```toml
-   [security]
-   auth_mode = "api-key"
-   ```
-
-2. In `deployment.yaml`, remove the variable `ORCHER_INSECURE`.
-
-If you do only the second step, the engine refuses to start and says why. To let people sign in with your identity provider instead, see [Authentication](/guides/api/authentication#use-tokens-from-your-identity-provider).
+The engines ask every caller for an API key. To let people sign in with your identity provider instead, see [Authentication](/guides/api/authentication#use-tokens-from-your-identity-provider).
 
 ### Apply the files
 
@@ -62,12 +49,12 @@ kubectl create namespace orcher
 kubectl create secret generic orcher-secrets --namespace=orcher \
   --from-literal=database-url='postgresql://orcher:PASSWORD@db.example.com:5432/orcher?sslmode=require'
 
-kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.17
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.18
 kubectl apply -k .
 kubectl rollout status deployment/orchestrator -n orcher
 ```
 
-A job creates the tables, and the engines wait until they exist. The job or an engine can fail once and start again when several of them try this at the same time.
+A job creates the tables, and the engines wait until it has finished.
 
 ### Create the first API key
 

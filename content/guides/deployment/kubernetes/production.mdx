@@ -68,13 +68,7 @@ curl http://localhost:9464/metrics
 
 ## Scaling
 
-### Manual Scaling
-
-```bash
-kubectl scale deployment orchestrator -n orcher --replicas=5
-```
-
-Note: The HPA will override manual scaling if the target utilization doesn't match. To disable autoscaling temporarily, delete the HPA.
+[Autoscaling](/guides/deployment/kubernetes/autoscaling) covers the number of engines and the database connections they need.
 
 ### Resource Tuning
 
@@ -103,14 +97,14 @@ The quick start uses `kubectl create secret` for simplicity. In production, use 
 Push to a private registry and update the Kustomize image reference:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.17
-docker tag ghcr.io/orcher-io/orcher:0.7.17 your-registry/orcher:0.7.17
-docker push your-registry/orcher:0.7.17
+docker pull ghcr.io/orcher-io/orcher:0.7.18
+docker tag ghcr.io/orcher-io/orcher:0.7.18 your-registry/orcher:0.7.18
+docker push your-registry/orcher:0.7.18
 ```
 
 ```bash
 cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.17
+kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.18
 kubectl apply -k .
 ```
 
@@ -178,6 +172,8 @@ spec:
         - port: 5432
 ```
 
+A new worker pod can be refused for about a second, until the policy knows its address. Let the pod restart when the worker can't connect, as a Deployment does by itself.
+
 Allow anything else your configuration makes the engine call too, such as object storage for [large payloads](/guides/deployment/configuration/toml-reference#payloadstorage) or the server with your identity provider's signing keys, usually on port 443. The labels of the DNS pods can differ between clusters: `kubectl get pods -n kube-system --show-labels` lists them.
 
 ---
@@ -196,7 +192,7 @@ kubectl logs -n orcher -l app=orchestrator --tail=100
 
 Common causes:
 - **ImagePullBackOff** — Image not found in registry. Check image name and registry credentials.
-- **CrashLoopBackOff** — Container starts and immediately exits. Check logs for missing `DATABASE_URL` or connection errors.
+- **CrashLoopBackOff** — The engine starts and exits. Its log says why. Look for a wrong database address, or [too few connections](/guides/deployment/kubernetes/autoscaling#connections).
 - **Pending** — Insufficient resources. Check `kubectl describe pod` for scheduling failures.
 
 ### Database Connection Failures
@@ -217,8 +213,11 @@ kubectl run -it --rm psql --image=postgres:15 --restart=Never -n orcher -- \
 kubectl port-forward -n orcher service/orchestrator 50051:50051
 
 # In another terminal
+export ORCHER_API_KEY=...
 orcher namespace list --server http://localhost:50051
 ```
+
+If workers in the cluster fail as unauthenticated, check that they have [a key and may send it](/guides/deployment/kubernetes#5-connect-a-worker).
 
 ---
 
@@ -237,9 +236,9 @@ kubectl delete namespace orcher
 
 ## Next Steps
 
-- [Kubernetes Overview](/guides/deployment/kubernetes) — Prerequisites and quick start
-- [Manifests](/guides/deployment/kubernetes/manifests) — Deployment, Service, ConfigMap, and RBAC manifests
-- [Autoscaling](/guides/deployment/kubernetes/autoscaling) — HPA, PDB, and Kustomize configuration
+- [Kubernetes Overview](/guides/deployment/kubernetes) — Set it all up
+- [Manifests](/guides/deployment/kubernetes/manifests) — What each file sets up, and what to change
+- [Autoscaling](/guides/deployment/kubernetes/autoscaling) — More engines, and the connections they need
 - [Docker](/guides/deployment/docker) — Run the engine image with Docker Compose
 - [Configuration](/guides/deployment/configuration) — Full configuration reference
 - [Metrics](/guides/observability/metrics) — Prometheus metrics reference
