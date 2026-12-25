@@ -5,7 +5,7 @@ description: Connect with an API key and TLS, start workflows, handle duplicate 
 sidebar_label: 'Client'
 ---
 
-A `Client` starts workflows and works with them: it waits for results, sends events, asks queries and updates, cancels and lists. It is safe for use by several threads, and one is enough for a program. Close it when the program is done with it, or make it in a `try` with resources.
+A `Client` starts workflows and works with them: it waits for results, sends events, asks queries and updates, cancels and lists. It also calls [actors](/guides/sdk/java/actors). It is safe for use by several threads, and one is enough for a program. Close it when the program is done with it, or make it in a `try` with resources.
 
 ---
 
@@ -170,7 +170,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 | `startWorkflow(workflow, input, options)` | Start a workflow and get a handle |
 | `getWorkflowHandle(type, id)` | A handle for an existing workflow |
 | `listWorkflows(options)` / `searchWorkflows(query, options)` | List runs, a page at a time |
-| `actor(type, key)` | An actor to call |
+| `actor(type, key)` | An actor to call ([Actors](/guides/sdk/java/actors)) |
 | `close()` | End the connection, once the running calls have ended |
 
 ### WorkflowHandle

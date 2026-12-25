@@ -5,7 +5,7 @@ description: Configure and run the Java SDK worker — what it runs, concurrency
 sidebar_label: 'Worker'
 ---
 
-A `Worker` takes work from one task queue in one namespace, runs the workflows, tasks and actors that the program defines, and reports their results.
+A `Worker` takes work from one task queue in one namespace, runs the workflows, tasks and [actors](/guides/sdk/java/actors) that the program defines, and reports their results.
 
 ---
 
@@ -41,7 +41,7 @@ To run several workers in one program, name the classes whose definitions each o
 | `maxConcurrentTasks(n)` | 100 | Tasks run at once |
 | `maxConcurrentActorOperations(n)` | 100 | Actor operations run at once |
 | `workflowPollerCount(n)`, `taskPollerCount(n)`, `actorPollerCount(n)` | 4 each | Requests for work held open at once |
-| `maxSessions(n)` | 10 | Sessions held at once |
+| `maxSessions(n)` | 10 | [Sessions](/guides/sdk/java/sessions) held at once |
 | `maxLiveRuns(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
 | `shutdownGraceTime(duration)` | 30 seconds | How long a stopping worker lets running work finish |
 | `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded; must match the [client](/guides/sdk/java/client#payload-encryption) |
