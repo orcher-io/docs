@@ -59,6 +59,12 @@ async function redirects() {
       destination: "/guides/core/journaling",
       permanent: true,
     },
+    {
+      source:
+        "/guides/core/error-handling/:page(retry-compensation|resilience-patterns|dead-letter-queue|best-practices)",
+      destination: "/guides/core/error-handling",
+      permanent: true,
+    },
   ];
   return basePath
     ? [
