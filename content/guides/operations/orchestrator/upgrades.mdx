@@ -17,6 +17,8 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
    ```
 
    The running engines keep working on the new schema.
+
+   One exception when you go from 0.7.17 to 0.7.18: until every engine is on 0.7.18, starting a workflow with a cron expression can fail with an `INTERNAL` error. Schedules that exist keep running, and you can still [create one over HTTP](/guides/api/schedules#create-a-schedule).
 4. Replace the engines one at a time. Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
@@ -38,7 +40,7 @@ Put the previous version of the engine back, and leave the schema as it is:
 kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.17 -n orcher
 ```
 
-Engine 0.7.17 was tested on the schema of 0.7.18. If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
+Engine 0.7.17 was tested on the schema of 0.7.18. It can't start a workflow with a cron expression there, as during the upgrade. If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
 
 ## Back up
 
