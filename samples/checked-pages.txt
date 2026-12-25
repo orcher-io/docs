@@ -68,6 +68,7 @@ content/guides/core/workflows/getting-started.mdx
 content/guides/core/tasks/getting-started.mdx
 content/guides/core/tasks/configuration.mdx
 content/guides/core/tasks/rate-limits.mdx
+content/guides/core/tasks/streams.mdx
 content/guides/core/tasks/idempotency.mdx
 content/guides/learning/backend-engineers/core-concepts.mdx
 content/guides/core/tasks/testing.mdx

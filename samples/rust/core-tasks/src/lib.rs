@@ -4,6 +4,7 @@ pub mod configure;
 pub mod idempotent;
 pub mod limits;
 pub mod receipts;
+pub mod streams;
 
 // [start:define]
 use orcher_sdk::error::TaskError;
