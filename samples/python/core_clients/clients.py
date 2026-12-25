@@ -3,19 +3,6 @@
 from orcher import Client, ClientConfig
 
 
-# [start:query]
-async def check_order_status(client: Client, workflow_id: str) -> None:
-    handle = await client.get_workflow(workflow_id)
-
-    # Query registered handlers by name
-    status = await handle.query("get_status")
-    progress = await handle.query("get_progress")
-
-    print(f"Workflow status: {status}")
-    print(f"Progress: {progress['percentage']}%")
-# [end:query]
-
-
 # [start:start-parent]
 async def start_parent(client: Client) -> None:
     order = {

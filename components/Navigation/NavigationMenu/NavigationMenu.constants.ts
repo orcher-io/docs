@@ -447,12 +447,6 @@ export const developerGuides: NavMenuConstant = {
         {
           name: 'Managing State',
           url: '/guides/core/state-management',
-          items: [
-            { name: 'Overview', url: '/guides/core/state-management' },
-            { name: 'Basics', url: '/guides/core/state-management/basics' },
-            { name: 'Patterns', url: '/guides/core/state-management/patterns' },
-            { name: 'Best Practices', url: '/guides/core/state-management/best-practices' },
-          ],
         },
         {
           name: 'Actors',

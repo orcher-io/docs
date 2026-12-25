@@ -59,6 +59,11 @@ async function redirects() {
       destination: "/guides/core/journaling",
       permanent: true,
     },
+    {
+      source: "/guides/core/state-management/:page(basics|patterns|best-practices)",
+      destination: "/guides/core/state-management",
+      permanent: true,
+    },
   ];
   return basePath
     ? [

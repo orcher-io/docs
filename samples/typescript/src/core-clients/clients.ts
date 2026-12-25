@@ -1,19 +1,6 @@
 // Code outside a workflow that drives one, shown in content/guides/core/ and patterns/parent-child/.
 import { Client, Worker } from '@orcher/sdk';
 
-// [start:query]
-export async function checkOrderStatus(client: Client, workflowId: string): Promise<void> {
-  const handle = client.getWorkflowHandle({ workflowId });
-
-  // Query registered handlers by name
-  const status = await handle.query<string>('getStatus');
-  const progress = await handle.query<{ percentage: number }>('getProgress');
-
-  console.log('Workflow status:', status);
-  console.log('Progress:', `${progress.percentage}%`);
-}
-// [end:query]
-
 // [start:start-parent]
 export async function startParent(client: Client): Promise<void> {
   const order = {
