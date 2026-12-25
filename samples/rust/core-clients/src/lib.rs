@@ -1,41 +1,8 @@
 //! Code outside a workflow that drives one: starting it, sending it events,
 //! querying it, and serving actors.
 
-// [start:approve]
 use orcher_sdk::client::StartWorkflowOptions;
 use orcher_sdk::prelude::*;
-
-pub async fn approve_order() -> Result<()> {
-    let client = Client::connect("http://localhost:50051").await?;
-
-    // Start the approval workflow
-    let handle = client
-        .start_workflow_with_options(
-            "order_approval",
-            "order_123".to_string(),
-            StartWorkflowOptions::new("orders").with_workflow_id("approval-order_123"),
-        )
-        .await?;
-    println!("Workflow started: {}", handle.id());
-
-    // Later: send the approval event (e.g. from a REST API handler)
-    handle
-        .send_event(
-            "approve",
-            serde_json::json!({
-                "approved": true,
-                "approver": "manager@company.com",
-                "reason": "Approved by manager",
-            }),
-        )
-        .await?;
-
-    // Wait for the workflow to complete
-    let result: serde_json::Value = handle.result().await?;
-    println!("Workflow completed: {result}");
-    Ok(())
-}
-// [end:approve]
 
 // [start:query]
 pub async fn check_order_status(client: &Client, workflow_id: &str) -> Result<()> {

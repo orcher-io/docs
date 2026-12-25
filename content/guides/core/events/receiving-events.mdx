@@ -1,486 +1,170 @@
 ---
 id: 'events-receiving'
 title: 'Receiving Events'
-description: 'Learn how to wait for events in Orcher workflows, use timeouts, and handle multi-step approval chains.'
+description: 'Let a workflow wait for an event, send it one, set a deadline, and wait for several events.'
 sidebar_label: 'Receiving'
 ---
 
-## Waiting for Events
+An event is a named message to one running workflow. Use one when a workflow has to wait for something outside it, such as a person's answer or a webhook.
 
-Use `wait_for_event()` inside a workflow to suspend execution until an external caller delivers an event with the matching name. The workflow is released from the server while waiting — it consumes no resources until the event arrives.
+## Wait for an event
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+This workflow waits until somebody approves or rejects an expense:
 
-<TabPanel id="rust" label="Rust">
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use serde::Deserialize;
+<$CodeSample path="rust/core-workflows/src/events.rs" region="wait" />
 
-#[derive(Deserialize)]
-struct ApprovalData {
-    approved: bool,
-    approver: String,
-    reason: String,
-}
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-#[task]
-pub async fn process_order(_ctx: TaskContext, order_id: String) -> Result<()> {
-    // ...
-}
+<$CodeSample path="typescript/src/core-workflows/events.ts" region="wait" />
 
-#[workflow]
-pub async fn order_approval(
-    ctx: WorkflowContext,
-    order_id: String,
-) -> Result<OrderResult> {
-    ctx.set_state("status", &"pending_approval")?;
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-    // Suspend until an external caller sends the "approve" event
-    let approval: ApprovalData = ctx
-        .wait_for_event("approve")
-        .await?;
+<$CodeSample path="python/core_workflows/events.py" region="wait" />
 
-    if approval.approved {
-        ctx.set_state("status", &"approved")?;
-        ctx.execute_task(process_order, order_id.clone()).await?;
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-        Ok(OrderResult {
-            status: "completed".to_string(),
-            approver: Some(approval.approver),
-        })
-    } else {
-        ctx.set_state("status", &"rejected")?;
+<$CodeSample path="go/firstworkflow/events.go" region="wait" />
 
-        Ok(OrderResult {
-            status: "rejected".to_string(),
-            approver: None,
-        })
-    }
-}
-```
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-</TabPanel>
+<$CodeSample path="java/core-workflows/src/Expenses.java" region="wait" />
 
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, Tasks, Task, WorkflowContext, TaskContext, createTaskRefs } from '@orcher/sdk';
-
-interface ApprovalData {
-  approved: boolean;
-  approver: string;
-  reason: string;
-}
-
-@Tasks({ taskQueue: 'orders' })
-class OrderTasks {
-  @Task()
-  async processOrder(ctx: TaskContext, orderId: string): Promise<void> { /* ... */ }
-}
-
-const tasks = createTaskRefs(OrderTasks);
-
-@Workflow()
-class OrderApproval {
-  async run(ctx: WorkflowContext, orderId: string): Promise<OrderResult> {
-    ctx.setState('status', 'pending_approval');
-
-    // Suspend until an external caller sends the "approve" event
-    const approval = await ctx.waitForEvent<ApprovalData>('approve');
-
-    if (approval.approved) {
-      ctx.setState('status', 'approved');
-      await ctx.executeTask(tasks.processOrder, orderId);
-
-      return { status: 'completed', approver: approval.approver };
-    } else {
-      ctx.setState('status', 'rejected');
-
-      return { status: 'rejected' };
-    }
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from dataclasses import dataclass
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-
-@dataclass
-class OrderResult:
-    status: str
-    approver: str | None = None
-
-
-@task
-async def process_order(ctx: TaskContext, order_id: str) -> None:
-    ...
-
-
-@workflow
-async def order_approval(ctx: WorkflowContext, order_id: str) -> OrderResult:
-    ctx.set_state("status", "pending_approval")
-
-    # Suspend until an external caller sends the "approve" event
-    approval = await ctx.wait_for_event("approve")
-
-    if approval["approved"]:
-        ctx.set_state("status", "approved")
-        await ctx.execute_task(process_order, arg=order_id)
-
-        return OrderResult(status="completed", approver=approval["approver"])
-    else:
-        ctx.set_state("status", "rejected")
-
-        return OrderResult(status="rejected")
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
 
-### Sending Events from Client
+The workflow can wait for minutes or months. It holds no worker while it waits, and the wait survives restarts of your workers and of the engine.
 
-External systems send events using the workflow handle's `send_event()` method. The event is delivered to the workflow's journal as an `EventReceived` entry. If the workflow is currently waiting for that event name, it resumes immediately.
+The event's name is all that connects the two sides, so a typing mistake leaves the workflow waiting. Its value arrives as the type you ask for in Rust, Go and Java. TypeScript and Python don't check it, so look at a value from outside before you use it.
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+## Send the event
 
-<TabPanel id="rust" label="Rust">
+Send the event to the workflow ID, for example from the handler behind an "Approve" button:
 
-<$CodeSample path="rust/core-clients/src/lib.rs" region="approve" />
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-</TabPanel>
+<$CodeSample path="rust/core-workflows/src/events.rs" region="send" />
 
-<TabPanel id="typescript" label="TypeScript">
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-<$CodeSample path="typescript/src/core-clients/clients.ts" region="approve" />
+<$CodeSample path="typescript/src/core-workflows/events.ts" region="send" />
 
-</TabPanel>
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-<TabPanel id="python" label="Python">
+<$CodeSample path="python/core_workflows/events.py" region="send" />
 
-<$CodeSample path="python/core_clients/clients.py" region="approve" />
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-</TabPanel>
+<$CodeSample path="go/firstworkflow/events.go" region="send" />
 
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Expenses.java" region="send" />
+
+  </TabPanel>
 </Tabs>
 
----
+To try it without writing a client, use the [CLI](/guides/sdk/cli):
 
-## Events with Timeout
-
-Use `wait_for_event_with_timeout()` to set a deadline on how long the workflow waits. If the event doesn't arrive before the timeout, the method returns `None` (Rust/TS) or raises a `TimeoutError` (Python), letting you implement fallback behavior like auto-approval or escalation.
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use std::time::Duration;
-
-#[task]
-pub async fn process_order(_ctx: TaskContext, order_id: String) -> Result<()> { /* ... */ }
-
-#[workflow]
-pub async fn order_with_timeout(
-    ctx: WorkflowContext,
-    order_id: String,
-) -> Result<OrderResult> {
-    // Wait up to 1 hour for approval
-    let approval: Option<ApprovalData> = ctx
-        .wait_for_event_with_timeout("approve", Duration::from_secs(3600))
-        .await?;
-
-    match approval {
-        Some(data) if data.approved => {
-            ctx.execute_task(process_order, order_id).await?;
-
-            Ok(OrderResult {
-                status: "completed".to_string(),
-                approver: Some(data.approver),
-            })
-        }
-        Some(data) => {
-            Ok(OrderResult {
-                status: "rejected".to_string(),
-                approver: None,
-            })
-        }
-        None => {
-            // Timeout — auto-approve or escalate
-            ctx.set_state("status", &"auto_approved")?;
-            ctx.execute_task(process_order, order_id).await?;
-
-            Ok(OrderResult {
-                status: "auto_approved".to_string(),
-                approver: Some("system".to_string()),
-            })
-        }
-    }
-}
+```bash
+orcher workflow event expense-1 decision --payload '{"approved": true, "by": "ada"}'
 ```
 
-</TabPanel>
+What happens to the event depends on the workflow:
 
-<TabPanel id="typescript" label="TypeScript">
+| The workflow | What happens |
+| --- | --- |
+| Waits for this name | It goes on with the event's value. |
+| Runs, but doesn't wait for this name yet | The event is kept until it does. |
+| Has finished | The send fails with "Workflow is not running". |
 
-```typescript
-import { Workflow, Tasks, Task, WorkflowContext, TaskContext, Duration, createTaskRefs } from '@orcher/sdk';
+Each send is one event. If your handler runs twice, the workflow gets two, and a later wait for the same name takes the second one.
 
-@Tasks({ taskQueue: 'orders' })
-class OrderTasks {
-  @Task()
-  async processOrder(ctx: TaskContext, orderId: string): Promise<void> { /* ... */ }
-}
+## Set a deadline
 
-const tasks = createTaskRefs(OrderTasks);
+People forget to answer, so most waits need a limit. This workflow waits three days for a decision:
 
-@Workflow()
-class OrderWithTimeout {
-  async run(ctx: WorkflowContext, orderId: string): Promise<OrderResult> {
-    // Wait up to 1 hour for approval — returns null on timeout
-    const approval = await ctx.waitForEventWithTimeout<ApprovalData>(
-      'approve',
-      Duration.fromHours(1)
-    );
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-    if (approval?.approved) {
-      await ctx.executeTask(tasks.processOrder, orderId);
-      return { status: 'completed', approver: approval.approver };
-    } else if (approval) {
-      return { status: 'rejected' };
-    } else {
-      // Timeout — auto-approve or escalate
-      ctx.setState('status', 'auto_approved');
-      await ctx.executeTask(tasks.processOrder, orderId);
-      return { status: 'auto_approved', approver: 'system' };
-    }
-  }
-}
-```
+<$CodeSample path="rust/core-workflows/src/patterns.rs" region="wait" />
 
-</TabPanel>
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-<TabPanel id="python" label="Python">
+<$CodeSample path="typescript/src/core-workflows/patterns.ts" region="wait" />
 
-```python
-from datetime import timedelta
-from orcher import workflow, task, WorkflowContext, TaskContext
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
+<$CodeSample path="python/core_workflows/patterns.py" region="wait" />
 
-@task
-async def process_order(ctx: TaskContext, order_id: str) -> None:
-    ...
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
+<$CodeSample path="go/shapes/shapes.go" region="wait" />
 
-@workflow
-async def order_with_timeout(ctx: WorkflowContext, order_id: str) -> OrderResult:
-    # Wait up to 1 hour for approval — returns None on timeout
-    approval = await ctx.wait_for_event_with_timeout("approve", timedelta(hours=1))
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-    if approval is not None and approval["approved"]:
-        await ctx.execute_task(process_order, arg=order_id)
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="wait" />
 
-        return OrderResult(status="completed", approver=approval["approver"])
-    elif approval is not None:
-        return OrderResult(status="rejected")
-    else:
-        # Timeout — auto-approve or escalate
-        ctx.set_state("status", "auto_approved")
-        await ctx.execute_task(process_order, arg=order_id)
-
-        return OrderResult(status="auto_approved", approver="system")
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
 
----
+The deadline is kept by the engine and passes even when no worker is running. Each SDK has its own way to say that no event came: `None` in Rust, `null` in TypeScript, a `TimeoutError` in Python, a second value of `false` in Go and an empty `Optional` in Java.
 
-## Multiple Events
+An event that comes after the deadline isn't lost. The next wait for that name takes it.
 
-Workflows can wait for multiple events in sequence to implement multi-step approval chains, staged gates, or phased processing. Each `wait_for_event()` call suspends independently — the workflow only proceeds when the specific named event arrives.
+## Wait for several events
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+Wait for one after the other when all of them must arrive:
 
-<TabPanel id="rust" label="Rust">
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
+<$CodeSample path="rust/core-workflows/src/events.rs" region="chain" />
 
-#[task]
-pub async fn process_order(_ctx: TaskContext, order_id: String) -> Result<()> { /* ... */ }
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-#[workflow]
-pub async fn multi_step_approval(
-    ctx: WorkflowContext,
-    order_id: String,
-) -> Result<OrderResult> {
-    // Step 1: Wait for manager approval
-    ctx.set_state("status", &"pending_manager")?;
-    let manager_approval: ApprovalData = ctx
-        .wait_for_event("manager_approve")
-        .await?;
+<$CodeSample path="typescript/src/core-workflows/events.ts" region="chain" />
 
-    if !manager_approval.approved {
-        return Ok(OrderResult { status: "rejected_by_manager".into(), approver: None });
-    }
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-    // Step 2: Wait for finance approval
-    ctx.set_state("status", &"pending_finance")?;
-    let finance_approval: ApprovalData = ctx
-        .wait_for_event("finance_approve")
-        .await?;
+<$CodeSample path="python/core_workflows/events.py" region="chain" />
 
-    if !finance_approval.approved {
-        return Ok(OrderResult { status: "rejected_by_finance".into(), approver: None });
-    }
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-    // Step 3: Both approved — process order
-    ctx.set_state("status", &"approved")?;
-    ctx.execute_task(process_order, order_id).await?;
+<$CodeSample path="go/firstworkflow/events.go" region="chain" />
 
-    Ok(OrderResult {
-        status: "completed".to_string(),
-        approver: Some("manager+finance".to_string()),
-    })
-}
-```
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-</TabPanel>
+<$CodeSample path="java/core-workflows/src/Expenses.java" region="chain" />
 
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, Tasks, Task, WorkflowContext, TaskContext, createTaskRefs } from '@orcher/sdk';
-
-@Tasks({ taskQueue: 'orders' })
-class OrderTasks {
-  @Task()
-  async processOrder(ctx: TaskContext, orderId: string): Promise<void> { /* ... */ }
-}
-
-const tasks = createTaskRefs(OrderTasks);
-
-@Workflow()
-class MultiStepApproval {
-  async run(ctx: WorkflowContext, orderId: string): Promise<OrderResult> {
-    // Step 1: Wait for manager approval
-    ctx.setState('status', 'pending_manager');
-    const managerApproval = await ctx.waitForEvent<ApprovalData>('manager_approve');
-
-    if (!managerApproval.approved) {
-      return { status: 'rejected_by_manager' };
-    }
-
-    // Step 2: Wait for finance approval
-    ctx.setState('status', 'pending_finance');
-    const financeApproval = await ctx.waitForEvent<ApprovalData>('finance_approve');
-
-    if (!financeApproval.approved) {
-      return { status: 'rejected_by_finance' };
-    }
-
-    // Step 3: Both approved — process order
-    ctx.setState('status', 'approved');
-    await ctx.executeTask(tasks.processOrder, orderId);
-
-    return { status: 'completed', approver: 'manager+finance' };
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-
-@task
-async def process_order(ctx: TaskContext, order_id: str) -> None:
-    ...
-
-
-@workflow
-async def multi_step_approval(ctx: WorkflowContext, order_id: str) -> OrderResult:
-    # Step 1: Wait for manager approval
-    ctx.set_state("status", "pending_manager")
-    manager_approval = await ctx.wait_for_event("manager_approve")
-
-    if not manager_approval["approved"]:
-        return OrderResult(status="rejected_by_manager")
-
-    # Step 2: Wait for finance approval
-    ctx.set_state("status", "pending_finance")
-    finance_approval = await ctx.wait_for_event("finance_approve")
-
-    if not finance_approval["approved"]:
-        return OrderResult(status="rejected_by_finance")
-
-    # Step 3: Both approved — process order
-    ctx.set_state("status", "approved")
-    await ctx.execute_task(process_order, arg=order_id)
-
-    return OrderResult(status="completed", approver="manager+finance")
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
+
+They can arrive in any order. If finance answers first, its event is kept until the workflow asks for it. When several events have the same name, each wait takes the oldest one that is left.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/events/sending-events" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Sending Events & Signals</h3>
-      <p className="text-sm text-foreground-light">Send events between workflows and understand event buffering</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/events/patterns" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Event Patterns</h3>
-      <p className="text-sm text-foreground-light">Human approval, webhook callbacks, and dynamic workflow control</p>
-    </div>
-  </Link>
-</div>
+- [Sending Events](/guides/core/events/sending-events): send events from one workflow to another
+- [Event Patterns](/guides/core/events/patterns): approvals, webhooks and control of a running workflow
+- [Building Patterns](/guides/learning/backend-engineers/building-patterns#handle-a-webhook): handle a webhook without losing or repeating it

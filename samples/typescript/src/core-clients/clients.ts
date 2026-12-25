@@ -1,34 +1,6 @@
 // Code outside a workflow that drives one, shown in content/guides/core/ and patterns/parent-child/.
 import { Client, Worker } from '@orcher/sdk';
 
-// [start:approve]
-export async function approveOrder(): Promise<void> {
-  const client = new Client({ serverUrl: 'http://localhost:50051', namespace: 'default' });
-  await client.connect();
-
-  // Start the approval workflow
-  const handle = await client.startWorkflow({
-    workflowType: 'orderApproval',
-    workflowId: 'approval-order_123',
-    taskQueue: 'orders',
-    args: ['order_123'],
-  });
-  console.log('Workflow started:', handle.workflowId);
-
-  // Later: send the approval event (e.g. from a REST API handler)
-  await handle.sendEvent('approve', {
-    approved: true,
-    approver: 'manager@company.com',
-    reason: 'Approved by manager',
-  });
-
-  // Wait for the workflow to complete
-  const result = await handle.result();
-  console.log('Workflow completed:', result);
-  client.close();
-}
-// [end:approve]
-
 // [start:query]
 export async function checkOrderStatus(client: Client, workflowId: string): Promise<void> {
   const handle = client.getWorkflowHandle({ workflowId });
