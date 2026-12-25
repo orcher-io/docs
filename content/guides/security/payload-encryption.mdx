@@ -143,6 +143,8 @@ A payload written without a key name is tried against every key the reader holds
 
 Payloads can be gzip-compressed, alone or before encryption. Compressing first is the only order that helps, since encrypted bytes do not compress. The length of a compressed payload says something about its content, so leave compression off where that matters.
 
+Decide on compression when you turn encryption on. A client or worker that compresses and encrypts can't read payloads that were only encrypted: a worker leaves such a run open and tries it again every few seconds. To add compression later, wait until no run is open, then change every client and worker together.
+
 <Tabs
   scrollable
   size="small"
