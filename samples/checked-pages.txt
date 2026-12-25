@@ -70,6 +70,7 @@ content/guides/core/workflows/patterns.mdx
 content/guides/learning/backend-engineers/distributed-systems.mdx
 content/guides/core/workflows/lifecycle.mdx
 content/guides/core/workflows/best-practices.mdx
+content/guides/learning/platform-engineers/deploying.mdx
 content/guides/core/workflows/index.mdx
 content/guides/core/understanding.mdx
 content/guides/learning/backend-engineers/production.mdx

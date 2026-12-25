@@ -62,7 +62,7 @@ The client certificate and key go together: `ClientConfig` raises `Configuration
 | `retry_policy` | none | A `RetryPolicy` (or dict) for the workflow itself |
 | `execution_timeout` | none | Bounds the whole workflow, retries included |
 | `run_timeout`, `task_timeout` | none | Accepted, but the current engine ignores them |
-| `cron_schedule` | none | Create a schedule instead of a run; not available on the current engine, see [cron schedules](#cron-schedules) |
+| `cron_schedule` | none | Create a schedule instead of a run, see [cron schedules](#cron-schedules) |
 | `id_reuse_policy` | engine default | What to do when `workflow_id` was used before |
 
 `args` follows the rules in [Inputs and results](/guides/sdk/python/workflows#inputs-and-results): pass a one-element tuple holding a dict to call the workflow with keyword arguments, or holding a single value to pass one positional argument. Several values arrive as a single list.
@@ -73,7 +73,11 @@ The client certificate and key go together: `ClientConfig` raises `Configuration
 
 ### Cron schedules
 
-A start with `cron_schedule` asks the engine to create a schedule instead of starting a run. The current engine image does not have schedules turned on, so it rejects such a start with "Schedule support not configured on this server instance". Until it does, start runs on a schedule from your own scheduler, or have a workflow loop on `ctx.sleep()` and [restart with fresh history](/guides/sdk/python/workflows#restart-with-fresh-history) between rounds.
+Pass `cron_schedule="0 9 * * *"` to `start_workflow` to run a workflow every day at nine. This creates a [schedule](/guides/api/schedules) in the engine, and starts no run yet:
+
+- Times are in UTC. To use another time zone, create the schedule over the [HTTP API](/guides/api/schedules#create-a-schedule).
+- Each run gets an ID made from the schedule's, not the workflow ID you gave. So the handle you get back has no run to work with, and `status()` or `result()` on it fails.
+- A workflow type has one schedule for each cron expression. Starting it again with the same expression replaces the task queue and the input. For several inputs at the same times, create the schedules over the HTTP API, each with a name of its own.
 
 ### Duplicate starts
 

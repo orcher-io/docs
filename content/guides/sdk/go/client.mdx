@@ -54,7 +54,7 @@ The fields take PEM. Set `DomainName` when the name in the engine's certificate 
 | `WorkflowTaskTimeout` | The engine's | How long a worker has to take it one step on |
 | `WorkflowIDReusePolicy` | `AllowDuplicate` | What to do when the id has been used ([below](#duplicate-starts-and-id-reuse)) |
 | `RetryPolicy` | Not retried | Runs it again when it fails ([below](#retrying-a-workflow)) |
-| `CronSchedule` | None | Starts it again and again ([below](#cron-schedules)) |
+| `CronSchedule` | None | Creates a schedule instead of a run ([below](#cron-schedules)) |
 | `Priority` | 0 | Runs before waiting workflows of a lower priority |
 
 A client can start a workflow that runs in another program, in Go or not. Define it with no function: `orcher.Workflow[Order, string]("process_order", nil)`.
@@ -83,6 +83,12 @@ A workflow that fails is not retried by default; recover inside it, with task re
 ### Cron schedules
 
 <$CodeSample path="go/client/client.go" region="cron" />
+
+This creates a [schedule](/guides/api/schedules) in the engine, and starts no run yet:
+
+- Times are in UTC. To use another time zone, create the schedule over the [HTTP API](/guides/api/schedules#create-a-schedule).
+- Each run gets an ID made from the schedule's, not the workflow ID you gave. So the handle you get back has no run to work with, and `Status` or `Result` on it fails.
+- A workflow type has one schedule for each cron expression. Starting it again with the same expression replaces the task queue and the input. For several inputs at the same times, create the schedules over the HTTP API, each with a name of its own.
 
 ---
 
