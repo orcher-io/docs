@@ -5,24 +5,24 @@ description: "What the engine's Kubernetes files set up, and what to change in t
 sidebar_label: 'Manifests'
 ---
 
-The files are in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.18/infra/k8s/deploy) in the engine's repository. This page describes the ones of engine 0.7.18.
+The files are in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.19/infra/k8s/deploy) in the engine's repository. This page describes the ones of engine 0.7.19.
 
 | File | What it sets up |
 | --- | --- |
-| [`kustomization.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/kustomization.yaml) | Lists the other files, the image and the number of engines |
-| [`migrate-job.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/migrate-job.yaml) | A job that creates and updates the tables. It removes itself 10 minutes after it's done |
-| [`deployment.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/deployment.yaml) | Three engines, on different nodes where possible |
-| [`configmap.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/configmap.yaml) | The engines' [TOML file](/guides/deployment/configuration/toml-reference), with API keys turned on |
-| [`service.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/service.yaml) | The address `orchestrator`, with port 50051 for workers and 8080 for the REST API and dashboard |
-| [`hpa.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/hpa.yaml), [`pdb.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/pdb.yaml) | [Autoscaling](/guides/deployment/kubernetes/autoscaling), and at least 2 engines while nodes are maintained |
-| [`rbac.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.18/infra/k8s/deploy/rbac.yaml) | The engines' service account |
+| [`kustomization.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/kustomization.yaml) | Lists the other files, the image and the number of engines |
+| [`migrate-job.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/migrate-job.yaml) | A job that creates and updates the tables. It removes itself 10 minutes after it's done |
+| [`deployment.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/deployment.yaml) | Three engines, on different nodes where possible |
+| [`configmap.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/configmap.yaml) | The engines' [TOML file](/guides/deployment/configuration/toml-reference), with API keys turned on |
+| [`service.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/service.yaml) | The address `orchestrator`, with port 50051 for workers and 8080 for the REST API and dashboard |
+| [`hpa.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/hpa.yaml), [`pdb.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/pdb.yaml) | [Autoscaling](/guides/deployment/kubernetes/autoscaling), and at least 2 engines while nodes are maintained |
+| [`rbac.yaml`](https://github.com/orcher-io/orcher/blob/v0.7.19/infra/k8s/deploy/rbac.yaml) | The engines' service account |
 
 ## The image
 
 The files name the image `orcher/orchestrator`, which is a placeholder. Kustomize replaces it in the deployment and in the job, so both always run the same version:
 
 ```bash
-kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.18
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.19
 ```
 
 ## Settings to keep

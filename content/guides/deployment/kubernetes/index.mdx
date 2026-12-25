@@ -5,9 +5,9 @@ description: 'Run three Orcher engines as one cluster on Kubernetes, with API ke
 sidebar_label: 'Kubernetes'
 ---
 
-The engine's repository has Kustomize files, in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.18/infra/k8s/deploy), that run three engines as one cluster. When an engine stops, the others take over its workflows. You bring the PostgreSQL database.
+The engine's repository has Kustomize files, in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.19/infra/k8s/deploy), that run three engines as one cluster. When an engine stops, the others take over its workflows. You bring the PostgreSQL database.
 
-This page describes the files of engine 0.7.18.
+This page describes the files of engine 0.7.19.
 
 ## Before you start
 
@@ -18,7 +18,7 @@ This page describes the files of engine 0.7.18.
 ## 1. Get the files
 
 ```bash
-git clone --depth 1 --branch v0.7.18 https://github.com/orcher-io/orcher.git
+git clone --depth 1 --branch v0.7.19 https://github.com/orcher-io/orcher.git
 cd orcher/infra/k8s/deploy
 ```
 
@@ -34,7 +34,7 @@ kubectl create secret generic orcher-secrets --namespace=orcher \
 ## 3. Start the engines
 
 ```bash
-kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.18
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.19
 kubectl apply -k .
 kubectl rollout status deployment/orchestrator -n orcher
 ```

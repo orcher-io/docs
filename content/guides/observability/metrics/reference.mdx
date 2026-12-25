@@ -5,7 +5,7 @@ description: 'The Prometheus metrics that the Orcher engine reports, with their 
 sidebar_label: 'Metric Reference'
 ---
 
-These are the metrics engine 0.7.18 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
+These are the metrics engine 0.7.19 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
 
 Counters start from zero when an engine restarts, and each engine counts only its own work. Add them up across engines. `orcher_workflows_executing` and the two `oldest_ready` gauges come from the shared database, so every engine reports the same number. Use `max` for those.
 
