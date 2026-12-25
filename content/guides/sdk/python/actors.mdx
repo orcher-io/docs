@@ -64,6 +64,18 @@ Call an actor's operations from outside it through a connected `Client`: `client
 
 ---
 
+## Streams
+
+An exclusive operation can write values to a stream as it goes, and clients read them as they are written:
+
+<$CodeSample path="python/actors/chat.py" region="stream" />
+
+An actor's stream goes on across operations and never ends, so stop the loop yourself. To read only what one operation writes, pass its `operation_id` to `stream`. That reader ends with the operation.
+
+The engine keeps the last 10,000 values of a stream, for up to 7 days. Streams need engine 0.7.15 and Python SDK 0.5.5 or later. [Streams and Model Usage](/guides/core/tasks/streams) shows how to go on after a disconnect.
+
+---
+
 ## Next steps
 
 - [Workflows](/guides/sdk/python/workflows): durable orchestration

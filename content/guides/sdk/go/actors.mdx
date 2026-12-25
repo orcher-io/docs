@@ -77,7 +77,7 @@ An operation can write values to a stream as it goes, and clients read them as t
 
 <$CodeSample path="go/actors/actors.go" region="stream" />
 
-An actor's stream goes on across operations and never ends, so end the loop yourself or with the context. `OperationStream(name, operationID)` reads what one operation writes, and ends with it. Streams need engine 0.7.15 or later.
+An actor's stream goes on across operations and never ends, so end the loop yourself or with the context. `OperationStream(name, operationID)` reads what one operation writes, and ends with it. The engine keeps the last 10,000 values of a stream, for up to 7 days. Streams need engine 0.7.15 or later.
 
 ---
 

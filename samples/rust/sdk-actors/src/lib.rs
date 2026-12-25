@@ -60,3 +60,29 @@ pub async fn shop_by_name(client: &Client) -> Result<usize> {
         .await
 }
 // [end:untyped]
+
+// [start:stream]
+#[actor(name = "Chat")]
+pub struct Chat;
+
+#[operations]
+impl Chat {
+    #[operation(exclusive)]
+    pub async fn say(ctx: ActorContext, message: String) -> Result<u32> {
+        for word in ["You", "said", message.as_str()] {
+            ctx.stream("replies").write(&word).await?;
+        }
+        let messages = ctx.state().get("messages").await?.unwrap_or(0) + 1;
+        ctx.state().set("messages", &messages).await?;
+        Ok(messages)
+    }
+}
+
+pub async fn listen(client: &Client) -> Result<()> {
+    let mut replies = client.actor::<Chat>("room-1").inner.stream("replies");
+    while let Some(chunk) = replies.next().await? {
+        println!("{}", chunk.value::<String>()?);
+    }
+    Ok(())
+}
+// [end:stream]
