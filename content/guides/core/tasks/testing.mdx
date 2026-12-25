@@ -32,6 +32,11 @@ A worker gives a task its context, so in most SDKs you can't call the task from 
 <$CodeSample path="go/receipts/receipts.go" region="define" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/task-tests/src/Receipts.java" region="define" />
+
+  </TabPanel>
 </Tabs>
 
 Then test that function as you would any other:
@@ -55,6 +60,11 @@ Then test that function as you would any other:
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/receipts/receipts_test.go" region="logic" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/task-tests/test/ReceiptsTest.java" region="logic" />
 
   </TabPanel>
 </Tabs>
@@ -86,6 +96,11 @@ Each SDK can run a workflow in memory. You say what each task returns, so the te
 <$CodeSample path="go/receipts/receipts_test.go" region="workflow" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/task-tests/test/ReceiptsTest.java" region="workflow" />
+
+  </TabPanel>
 </Tabs>
 
 The Python test uses [pytest-asyncio](https://pytest-asyncio.readthedocs.io/). The TypeScript test uses Node's own test runner, but any runner works.
@@ -95,7 +110,7 @@ A mock can also fail or return something different on each call. The Testing pag
 ## What these tests don't show
 
 - **That the task is safe to run twice.** The task's own code doesn't run when it is mocked. If it writes to a database, call its logic twice with the same key against a test database, and check that the second call changed nothing. [Idempotency Patterns](/guides/core/tasks/idempotency) shows how to write it.
-- **That retries and time limits are right.** Only Go's test environment retries a task that fails. To see the others, run a worker against a [local engine](/guides/local-development/getting-started).
+- **That retries and time limits are right.** Only the test environments of Go and Java retry a task that fails. To see the others, run a worker against a [local engine](/guides/local-development/getting-started).
 - **That the worker is set up.** A test like this passes even if no worker serves the task queue.
 
 ---

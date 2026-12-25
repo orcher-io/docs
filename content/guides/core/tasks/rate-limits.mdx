@@ -7,7 +7,7 @@ sidebar_label: 'Rate Limits'
 
 A model provider or another API allows only so many calls per minute. Your workflows run on many workers, so no single worker knows how much is left. The engine does: give each call a **key**, set limits for that key, and tasks wait in their queue until there is room. A waiting task doesn't take up a worker.
 
-This needs engine 0.7.15 or later, and Rust SDK 0.18.7, TypeScript SDK 0.5.26, Python SDK 0.5.5 or Go SDK 0.1.1.
+This needs engine 0.7.15 or later, and Rust SDK 0.18.7, TypeScript SDK 0.5.26, Python SDK 0.5.5, Go SDK 0.1.1 or Java SDK 0.1.0.
 
 ## Give the call a key
 
@@ -32,6 +32,11 @@ The workflow names the key when it calls the task, and says how many tokens it e
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/firsttask/limits.go" region="limit-call" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Limits.java" region="call" />
 
   </TabPanel>
 </Tabs>
@@ -93,6 +98,11 @@ The task has two things to tell the engine: that the provider refused the call, 
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/firsttask/limits.go" region="limit-task" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Limits.java" region="task" />
 
   </TabPanel>
 </Tabs>

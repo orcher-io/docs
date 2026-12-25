@@ -19,6 +19,7 @@
     <module>patterns</module>
     <module>quickstart</module>
     <module>sessions</module>
+    <module>task-tests</module>
     <module>tasks</module>
     <module>testing</module>
     <module>worker</module>
