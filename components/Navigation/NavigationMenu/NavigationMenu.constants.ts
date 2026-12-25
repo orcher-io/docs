@@ -441,21 +441,12 @@ export const developerGuides: NavMenuConstant = {
           url: '/guides/core/journaling',
           items: [
             { name: 'Overview', url: '/guides/core/journaling' },
-            { name: 'How It Works', url: '/guides/core/journaling/how-it-works' },
-            { name: 'Replay Safety', url: '/guides/core/journaling/replay-safety' },
             { name: 'Versioning', url: '/guides/core/journaling/versioning' },
-            { name: 'Best Practices', url: '/guides/core/journaling/best-practices' },
           ],
         },
         {
           name: 'Managing State',
           url: '/guides/core/state-management',
-          items: [
-            { name: 'Overview', url: '/guides/core/state-management' },
-            { name: 'Basics', url: '/guides/core/state-management/basics' },
-            { name: 'Patterns', url: '/guides/core/state-management/patterns' },
-            { name: 'Best Practices', url: '/guides/core/state-management/best-practices' },
-          ],
         },
         {
           name: 'Actors',

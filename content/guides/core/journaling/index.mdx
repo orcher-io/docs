@@ -1,55 +1,181 @@
 ---
 id: 'journaling'
 title: 'Automatic Journaling'
-description: 'Learn how Orcher automatically journals workflow executions to provide durable, replay-safe workflows that survive failures without repeating completed steps.'
-sidebar_label: 'Journaling'
+description: 'What the engine writes down for each run, how to read it, and how to keep it small.'
+sidebar_label: 'Overview'
 ---
 
-Automatic journaling is the foundation of Orcher's durable execution model. Every step in a workflow is recorded to PostgreSQL, enabling workflows to survive crashes and resume where they left off — without re-executing completed steps. A step that a crash cut off before its result was recorded runs again, so its side effects should carry an idempotency key ([Guarantees](/guides/core/guarantees#tasks-run-at-least-once)).
+The engine keeps a **journal** for each run. It is a list of everything that has happened: the start and its input, each task and its result, each timer and each event. You don't write any code for it.
 
-When a workflow runs, Orcher records every step's result to two storage layers:
+The journal is what lets a run go on after a crash, and it is also the best place to see what a run did.
 
-1. **Execution Log** — A step-level idempotency cache keyed by `(workflow_id, step_name)`. Stores the result, status, and attempt count for each step.
-2. **Workflow Execution Journal** — An append-only event log ordered by `event_id`. Records the full history of the workflow execution as a sequence of typed entries.
+## How a run uses it
 
-On replay (after a crash, timeout, or server restart), the SDK receives the journal entries, converts them into cached results, and injects them before the workflow handler runs. Completed steps return their cached result instantly — the original code never re-executes.
+Take this workflow with two tasks:
 
-### Key Benefits
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-- **Zero Data Loss** — All progress is persisted to PostgreSQL
-- **No Repeated Steps** — Completed tasks return their journaled result instead of re-running on replay; make external calls idempotent, since a task retried before it records its result can run again
-- **Crash Recovery** — Workflows resume from the last checkpoint
+<$CodeSample path="rust/core-workflows/src/lib.rs" region="define" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/order.ts" region="define" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/order.py" region="define" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/order.go" region="define" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/ProcessOrder.java" region="define" />
+
+  </TabPanel>
+</Tabs>
+
+If the worker crashes after the first task, another worker calls the workflow function again from the top. The first call finds its result in the journal, so the card isn't charged again. This is called **replay**.
+
+<StepsDiagram
+  label="On the first try the worker runs charge_card and crashes before send_receipt; on replay the result of charge_card comes from the journal and send_receipt runs"
+  caption="A step whose result is in the journal isn't run again."
+  columns={[
+    {
+      title: 'First try',
+      steps: [
+        { title: 'charge_card', note: 'runs, and its result is journaled', code: true, mark: 'done' },
+        { title: 'The worker crashes', note: 'before send_receipt', failed: true },
+      ],
+    },
+    {
+      title: 'Replay on another worker',
+      steps: [
+        { title: 'charge_card', note: 'result from the journal', code: true },
+        { title: 'send_receipt', note: 'no result yet, so it runs', code: true, accent: true },
+      ],
+      end: 'Completed',
+    },
+  ]}
+/>
+
+Replay doesn't only happen after a crash. A worker calls the function from the top each time there is something new for the run, such as a finished task or an event. So workflow code has to take the same steps every time, and [Determinism Rules](/guides/core/workflows/determinism) says how to write it.
+
+A task that was cut off halfway has no result in the journal, so it runs again. [Make your tasks safe to repeat](/guides/core/tasks/idempotency).
+
+## Read the journal
+
+Give the CLI the workflow ID or the execution ID:
+
+```bash
+orcher workflow history order-1001 --compact
+```
+
+```text
+ID      ENTRY TYPE                                TIMESTAMP
+---------------------------------------------------------------------------
+1       WORKFLOW_EXECUTION_STARTED                2026-12-25 18:28:54
+2       TASK_SCHEDULED                            2026-12-25 18:28:54
+3       TASK_COMPLETED                            2026-12-25 18:28:54
+4       STEP_COMPLETED                            2026-12-25 18:28:54
+5       TASK_SCHEDULED                            2026-12-25 18:28:55
+6       TASK_COMPLETED                            2026-12-25 18:28:55
+7       STEP_COMPLETED                            2026-12-25 18:28:55
+8       WORKFLOW_EXECUTION_COMPLETED              2026-12-25 18:28:55
+```
+
+The CLI shows the order of things. To see the values too, ask the HTTP API with the execution ID:
+
+```bash
+curl http://localhost:8080/api/v1/executions/$EXECUTION_ID/journal
+```
+
+This is entry 4, with the result that replay hands back to `charge_card`:
+
+```json
+{
+  "eventId": 4,
+  "eventType": "StepCompleted",
+  "timestamp": "2026-12-25T18:28:54.986145Z",
+  "payload": {
+    "completed_at": "2026-12-25T18:28:54.984373636Z",
+    "duration_ms": 20,
+    "execution_attempt": 1,
+    "result": "ch_1001",
+    "status": "Completed",
+    "step_name": "task-0",
+    "step_type": "Task"
+  },
+  "taskId": 0
+}
+```
+
+Steps are named by their position in the workflow, so `task-0` is the first step. The `TaskScheduled` entry with the same `task_id` has the task's name and input.
+
+## What the entries mean
+
+These are the ones you will see most:
+
+| Entry | What happened |
+| --- | --- |
+| `WorkflowExecutionStarted` | The run started, with this input |
+| `TaskScheduled` | The workflow asked for a task |
+| `TaskFailed` | One attempt at a task failed. There is one entry for each failed attempt |
+| `TaskCompleted` | A task finished |
+| `StepCompleted` | The result of a task or an inline step was saved |
+| `TimerStarted`, `TimerFired` | A sleep or a time limit began, and ended |
+| `EventReceived` | An [event](/guides/core/events) arrived. Its value is base64 encoded |
+| `ExternalEventSent` | The workflow sent an event to another run |
+| `ChildWorkflowExecutionInitiated`, `ChildWorkflowExecutionCompleted` | A child workflow was started, and finished |
+| `PatchRecorded` | The run passed a [`patched` check](/guides/core/journaling/versioning#changing-code-that-open-runs-depend-on) |
+| `WorkflowExecutionCompleted`, `WorkflowExecutionFailed` | The run ended |
+
+## Keep it small
+
+A worker that takes over a run, after a crash or a deploy for example, first gets all the results and event values that the run has collected. Together they must fit in one message, which is 32 MiB by default. **A larger run fails** at that moment, with an error like this:
+
+```text
+the activation of workflow 01a2ae76-c009-7060-8e40-cc1426389df6 is 49.0 MiB,
+more than the 32 MiB the worker can receive.
+```
+
+You may not notice at first, because a run that stays on the same worker can grow larger and still finish. To stay well below the limit:
+
+- **Pass addresses, not content.** Put a file or a large result in object storage and return where it is. One value can be 8 MiB at most by default.
+- **Restart a workflow that loops for a long time.** It goes on as a new run with an empty journal. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) and [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
+
+Both limits are [settings of the engine](/guides/deployment/configuration/toml-reference#limits).
+
+## Keep secrets out
+
+Inputs, results and event values are stored as they are, and anyone who can read the database or call the API can read them. Pass the ID of a saved card, not its number. If the values themselves are sensitive, turn on [payload encryption](/guides/security/payload-encryption), and the engine only sees sealed values.
+
+## How long it is kept
+
+An open run keeps its whole journal, however long it takes. After a run has finished, the engine deletes the journal by itself, 90 days later by default. [Automatic clean-up](/guides/operations/storage/operations#automatic-clean-up) shows how to change that. Don't delete entries from the database yourself, because an open run can't go on without them.
 
 ---
 
-## Explore Journaling
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/journaling/how-it-works" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">How It Works</h3>
-      <p className="text-sm text-foreground-light">Understand journaling in action — first execution vs replay, storage layers, entry types, and the in-memory cache</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/journaling/replay-safety" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Replay Safety</h3>
-      <p className="text-sm text-foreground-light">Learn the determinism rules, safe vs unsafe operations, how to view the journal, and practical examples</p>
-    </div>
-  </Link>
-
   <Link href="/guides/core/journaling/versioning" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Versioning</h3>
-      <p className="text-sm text-foreground-light">Pin an in-flight execution to the code release that started it, and roll out new workflow code safely</p>
+      <p className="text-sm text-foreground-light">Change workflow code while runs are open</p>
     </div>
   </Link>
 
-  <Link href="/guides/core/journaling/best-practices" className="no-underline">
+  <Link href="/guides/core/workflows/determinism" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices</h3>
-      <p className="text-sm text-foreground-light">Performance tuning, best practices for step design, and troubleshooting common journal issues</p>
+      <h3 className="text-lg font-semibold mb-2">Determinism Rules</h3>
+      <p className="text-sm text-foreground-light">What workflow code may do, and what belongs in a task</p>
     </div>
   </Link>
 </div>

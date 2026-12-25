@@ -46,11 +46,31 @@ async function headers() {
   ];
 }
 
-/** With a base path, `/` redirects to it. */
+/** Pages that moved, and `/` to the base path when there is one. */
 async function redirects() {
+  const moved = [
+    {
+      source: "/guides/core/journaling/replay-safety",
+      destination: "/guides/core/workflows/determinism",
+      permanent: true,
+    },
+    {
+      source: "/guides/core/journaling/:page(how-it-works|best-practices)",
+      destination: "/guides/core/journaling",
+      permanent: true,
+    },
+    {
+      source: "/guides/core/state-management/:page(basics|patterns|best-practices)",
+      destination: "/guides/core/state-management",
+      permanent: true,
+    },
+  ];
   return basePath
-    ? [{ source: "/", destination: basePath, basePath: false, permanent: false }]
-    : [];
+    ? [
+        ...moved,
+        { source: "/", destination: basePath, basePath: false, permanent: false },
+      ]
+    : moved;
 }
 
 export default nextConfig;
