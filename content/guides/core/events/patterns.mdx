@@ -1,472 +1,132 @@
 ---
 id: 'events-patterns'
 title: 'Event Patterns'
-description: 'Common real-world event patterns for Orcher workflows: human approval, webhook callbacks, and dynamic workflow control.'
+description: 'Three common uses of events: wait for a person, wait for a webhook, and pause a running workflow.'
 sidebar_label: 'Patterns'
 ---
 
-These patterns cover the most frequent real-world uses of events in production workflows: waiting for human decisions, receiving webhook callbacks from external services, and dynamically controlling long-running batch jobs.
+This page shows three things that events are often used for. [Receiving Events](/guides/core/events/receiving-events) explains the calls they are built from.
 
-## Pattern 1: Human Approval
+## Wait for a person
 
-Wait for a human to approve or reject a document, order, or request. Set a timeout so the workflow doesn't block indefinitely — escalate or auto-resolve if no response arrives.
+Ask for the decision in a task, and then wait for the answer with a deadline:
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-<TabPanel id="rust" label="Rust">
+<$CodeSample path="rust/sdk-patterns/src/lib.rs" region="approval" />
 
-```rust
-#[task]
-pub async fn submit_for_review(_ctx: TaskContext, doc_id: String) -> Result<()> { /* ... */ }
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-#[task]
-pub async fn publish_document(_ctx: TaskContext, doc_id: String) -> Result<()> { /* ... */ }
+<$CodeSample path="typescript/src/patterns/approval.ts" region="approval" />
 
-#[task]
-pub async fn notify_author(_ctx: TaskContext, args: (String, String)) -> Result<()> { /* ... */ }
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-#[task]
-pub async fn escalate_review(_ctx: TaskContext, doc_id: String) -> Result<()> { /* ... */ }
+<$CodeSample path="python/patterns/approval.py" region="approval" />
 
-#[workflow]
-pub async fn document_review(
-    ctx: WorkflowContext,
-    document_id: String,
-) -> Result<String> {
-    ctx.execute_task(submit_for_review, document_id.clone()).await?;
-    ctx.set_state("status", &"under_review")?;
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-    // Wait for reviewer decision (24 hour timeout)
-    let decision: Option<ReviewDecision> = ctx
-        .wait_for_event_with_timeout("review_decision", Duration::from_secs(86400))
-        .await?;
+<$CodeSample path="go/patterns/patterns.go" region="approval" />
 
-    match decision {
-        Some(ReviewDecision { approved: true, .. }) => {
-            ctx.execute_task(publish_document, document_id).await?;
-            Ok("approved".to_string())
-        }
-        Some(ReviewDecision { approved: false, comments }) => {
-            ctx.execute_task(notify_author, (document_id, comments)).await?;
-            Ok("rejected".to_string())
-        }
-        None => {
-            ctx.execute_task(escalate_review, document_id).await?;
-            Ok("escalated".to_string())
-        }
-    }
-}
-```
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-</TabPanel>
+<$CodeSample path="java/patterns/src/Patterns.java" region="approval" />
 
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Duration } from '@orcher/sdk';
-
-@Tasks({ taskQueue: 'docs' })
-class DocTasks {
-  @Task()
-  async submitForReview(ctx: TaskContext, docId: string): Promise<void> { /* ... */ }
-
-  @Task()
-  async publishDocument(ctx: TaskContext, docId: string): Promise<void> { /* ... */ }
-
-  @Task()
-  async notifyAuthor(ctx: TaskContext, args: { docId: string; comments: string }): Promise<void> { /* ... */ }
-
-  @Task()
-  async escalateReview(ctx: TaskContext, docId: string): Promise<void> { /* ... */ }
-}
-
-const docs = createTaskRefs(DocTasks);
-
-@Workflow()
-class DocumentReview {
-  async run(ctx: WorkflowContext, documentId: string): Promise<string> {
-    await ctx.executeTask(docs.submitForReview, documentId);
-    ctx.setState('status', 'under_review');
-
-    // Wait for reviewer decision (24 hour timeout)
-    const decision = await ctx.waitForEventWithTimeout<ReviewDecision>(
-      'review_decision',
-      Duration.fromHours(24)
-    );
-
-    if (decision?.approved) {
-      await ctx.executeTask(docs.publishDocument, documentId);
-      return 'approved';
-    } else if (decision) {
-      await ctx.executeTask(docs.notifyAuthor, { docId: documentId, comments: decision.comments });
-      return 'rejected';
-    } else {
-      await ctx.executeTask(docs.escalateReview, documentId);
-      return 'escalated';
-    }
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from datetime import timedelta
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-
-@task
-async def submit_for_review(ctx: TaskContext, doc_id: str) -> None: ...
-
-@task
-async def publish_document(ctx: TaskContext, doc_id: str) -> None: ...
-
-@task
-async def notify_author(ctx: TaskContext, args: tuple) -> None: ...
-
-@task
-async def escalate_review(ctx: TaskContext, doc_id: str) -> None: ...
-
-
-@workflow
-async def document_review(ctx: WorkflowContext, document_id: str) -> str:
-    await ctx.execute_task(submit_for_review, arg=document_id)
-    ctx.set_state("status", "under_review")
-
-    # Wait for reviewer decision (24 hour timeout)
-    decision = await ctx.wait_for_event_with_timeout(
-        "review_decision", timedelta(hours=24)
-    )
-
-    if decision is not None and decision["approved"]:
-        await ctx.execute_task(publish_document, arg=document_id)
-        return "approved"
-    elif decision is not None:
-        await ctx.execute_task(notify_author, arg=(document_id, decision["comments"]))
-        return "rejected"
-    else:
-        await ctx.execute_task(escalate_review, arg=document_id)
-        return "escalated"
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
 
----
+Send the reviewer a link to your own application, with the workflow ID in it. When the reviewer decides, your application checks that this person may do so, and [sends the event](/guides/core/events/receiving-events#send-the-event).
 
-## Pattern 2: Webhook Callback
+Decide what silence means. The TypeScript and Python examples hand it to somebody else, and the others treat it as a no. Be careful with treating it as a yes.
 
-Initiate an action with an external system (e.g., payment gateway), then wait for a webhook callback event. The webhook handler in your API sends the event to the waiting workflow.
+## Wait for a webhook
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+Some systems take a request now and call you back later. Give the other system the workflow ID as its reference, so that your webhook handler knows which workflow the answer is for:
 
-<TabPanel id="rust" label="Rust">
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-```rust
-#[task]
-pub async fn initiate_payment(_ctx: TaskContext, req: PaymentRequest) -> Result<String> { /* ... */ }
+<$CodeSample path="rust/core-workflows/src/event_patterns.rs" region="callback" />
 
-#[task]
-pub async fn send_receipt(_ctx: TaskContext, tx_id: String) -> Result<()> { /* ... */ }
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-#[workflow]
-pub async fn payment_processing(
-    ctx: WorkflowContext,
-    payment_request: PaymentRequest,
-) -> Result<PaymentResult> {
-    // Initiate payment with external gateway (returns transaction ID)
-    let transaction_id: String = ctx
-        .execute_task(initiate_payment, payment_request)
-        .await?;
+<$CodeSample path="typescript/src/core-workflows/event-patterns.ts" region="callback" />
 
-    ctx.set_state("transaction_id", &transaction_id)?;
-    ctx.set_state("status", &"pending")?;
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-    // Wait for webhook callback from payment gateway (5 min timeout)
-    let callback: PaymentCallback = ctx
-        .wait_for_event_with_timeout("payment_callback", Duration::from_secs(300))
-        .await?
-        .ok_or_else(|| anyhow::anyhow!("Payment gateway timeout"))?;
+<$CodeSample path="python/core_workflows/event_patterns.py" region="callback" />
 
-    match callback.status.as_str() {
-        "success" => {
-            ctx.set_state("status", &"completed")?;
-            ctx.execute_task(send_receipt, transaction_id).await?;
-            Ok(PaymentResult::Success(callback.transaction_id))
-        }
-        "failed" => {
-            ctx.set_state("status", &"failed")?;
-            Ok(PaymentResult::Failed(callback.error_message))
-        }
-        _ => Err(anyhow::anyhow!("Unknown payment status").into()),
-    }
-}
-```
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-</TabPanel>
+<$CodeSample path="go/firstworkflow/event_patterns.go" region="callback" />
 
-<TabPanel id="typescript" label="TypeScript">
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-```typescript
-import { Duration } from '@orcher/sdk';
+<$CodeSample path="java/core-workflows/src/EventPatterns.java" region="callback" />
 
-@Tasks({ taskQueue: 'payments' })
-class PaymentTasks {
-  @Task()
-  async initiatePayment(ctx: TaskContext, req: PaymentRequest): Promise<string> { /* ... */ }
-
-  @Task()
-  async sendReceipt(ctx: TaskContext, txId: string): Promise<void> { /* ... */ }
-}
-
-const pay = createTaskRefs(PaymentTasks);
-
-@Workflow()
-class PaymentProcessing {
-  async run(ctx: WorkflowContext, paymentRequest: PaymentRequest): Promise<PaymentResult> {
-    // Initiate payment with external gateway (returns transaction ID)
-    const transactionId = await ctx.executeTask(pay.initiatePayment, paymentRequest);
-
-    ctx.setState('transactionId', transactionId);
-    ctx.setState('status', 'pending');
-
-    // Wait for webhook callback from payment gateway (5 min timeout)
-    const callback = await ctx.waitForEventWithTimeout<PaymentCallback>(
-      'payment_callback',
-      Duration.fromMinutes(5)
-    );
-
-    if (!callback) {
-      throw new Error('Payment gateway timeout');
-    }
-
-    if (callback.status === 'success') {
-      ctx.setState('status', 'completed');
-      await ctx.executeTask(pay.sendReceipt, transactionId);
-      return { success: true, transactionId: callback.transactionId };
-    } else {
-      ctx.setState('status', 'failed');
-      return { success: false, error: callback.errorMessage };
-    }
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from datetime import timedelta
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-
-@task
-async def initiate_payment(ctx: TaskContext, req: dict) -> str: ...
-
-@task
-async def send_receipt(ctx: TaskContext, tx_id: str) -> None: ...
-
-
-@workflow
-async def payment_processing(ctx: WorkflowContext, payment_request: dict) -> dict:
-    # Initiate payment with external gateway (returns transaction ID)
-    transaction_id = await ctx.execute_task(initiate_payment, arg=payment_request)
-
-    ctx.set_state("transaction_id", transaction_id)
-    ctx.set_state("status", "pending")
-
-    # Wait for webhook callback from payment gateway (5 min timeout)
-    callback = await ctx.wait_for_event_with_timeout("payment_callback", timedelta(minutes=5))
-
-    if callback is None:
-        raise RuntimeError("Payment gateway timeout")
-
-    if callback["status"] == "success":
-        ctx.set_state("status", "completed")
-        await ctx.execute_task(send_receipt, arg=transaction_id)
-        return {"success": True, "transaction_id": callback["transaction_id"]}
-    else:
-        ctx.set_state("status", "failed")
-        return {"success": False, "error": callback["error_message"]}
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
 
----
+The handler checks the webhook's signature, reads the reference from it, and sends `payment_settled` to that workflow ID.
 
-## Pattern 3: Dynamic Workflow Control
+The webhook can't come too early. If it arrives while the workflow is still busy, the event is kept until the workflow waits for it.
 
-Use events to pause, resume, or cancel a running workflow from the outside. Each iteration checks for a control event with a very short timeout — if no event is pending, processing continues immediately.
+It can stay away, though. A webhook that never came says nothing about the payment, so ask the other system before you decide.
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+To start a workflow from a webhook, instead of answering one that waits, see [Handle a webhook](/guides/learning/backend-engineers/building-patterns#handle-a-webhook).
 
-<TabPanel id="rust" label="Rust">
+## Pause a running workflow
 
-```rust
-#[task]
-pub async fn process_item(_ctx: TaskContext, item: Item) -> Result<()> { /* ... */ }
+A workflow takes an event only when it asks for one. To let people pause a long job, look for an event between two steps:
 
-#[workflow]
-pub async fn batch_processing(
-    ctx: WorkflowContext,
-    items: Vec<Item>,
-) -> Result<BatchResult> {
-    let mut processed = 0;
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-    for item in items {
-        // Non-blocking check for control events (100ms timeout)
-        if let Some(control) = ctx
-            .wait_for_event_with_timeout::<String>("control", Duration::from_millis(100))
-            .await?
-        {
-            match control.as_str() {
-                "pause" => {
-                    ctx.set_state("status", &"paused")?;
-                    // Block until resume event
-                    ctx.wait_for_event::<String>("control").await?;
-                    ctx.set_state("status", &"running")?;
-                }
-                "cancel" => {
-                    ctx.set_state("status", &"cancelled")?;
-                    return Ok(BatchResult { processed, cancelled: true });
-                }
-                _ => {} // Unknown control — continue
-            }
-        }
+<$CodeSample path="rust/core-workflows/src/event_patterns.rs" region="control" />
 
-        ctx.execute_task(process_item, item).await?;
-        processed += 1;
-    }
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-    Ok(BatchResult { processed, cancelled: false })
-}
-```
+<$CodeSample path="typescript/src/core-workflows/event-patterns.ts" region="control" />
 
-</TabPanel>
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-<TabPanel id="typescript" label="TypeScript">
+<$CodeSample path="python/core_workflows/event_patterns.py" region="control" />
 
-```typescript
-import { Duration } from '@orcher/sdk';
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-@Tasks({ taskQueue: 'processing' })
-class ProcessingTasks {
-  @Task()
-  async processItem(ctx: TaskContext, item: Item): Promise<void> { /* ... */ }
-}
+<$CodeSample path="go/firstworkflow/event_patterns.go" region="control" />
 
-const tasks = createTaskRefs(ProcessingTasks);
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-@Workflow()
-class BatchProcessing {
-  async run(ctx: WorkflowContext, items: Item[]): Promise<BatchResult> {
-    let processed = 0;
+<$CodeSample path="java/core-workflows/src/EventPatterns.java" region="control" />
 
-    for (const item of items) {
-      // Non-blocking check for control events (100ms timeout)
-      const control = await ctx.waitForEventWithTimeout<string>('control', Duration.fromMilliseconds(100));
-
-      if (control === 'pause') {
-        ctx.setState('status', 'paused');
-        // Block until resume event
-        await ctx.waitForEvent<string>('control');
-        ctx.setState('status', 'running');
-      } else if (control === 'cancel') {
-        ctx.setState('status', 'cancelled');
-        return { processed, cancelled: true };
-      }
-
-      await ctx.executeTask(tasks.processItem, item);
-      processed++;
-    }
-
-    return { processed, cancelled: false };
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from datetime import timedelta
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-
-@task
-async def process_item(ctx: TaskContext, item: dict) -> None: ...
-
-
-@workflow
-async def batch_processing(ctx: WorkflowContext, items: list) -> dict:
-    processed = 0
-
-    for item in items:
-        # Non-blocking check for control events (100ms timeout)
-        control = await ctx.wait_for_event_with_timeout(
-            "control", timedelta(milliseconds=100)
-        )
-
-        if control == "pause":
-            ctx.set_state("status", "paused")
-            # Block until resume event
-            await ctx.wait_for_event("control")
-            ctx.set_state("status", "running")
-        elif control == "cancel":
-            ctx.set_state("status", "cancelled")
-            return {"processed": processed, "cancelled": True}
-
-        await ctx.execute_task(process_item, arg=item)
-        processed += 1
-
-    return {"processed": processed, "cancelled": False}
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
+
+Send the event `control` with the value `pause` or `resume`. The batch that is running is finished first.
+
+When no event is there, the wait passes after a tenth of a second, and the job goes on. Every such wait is recorded in the journal and adds to the running time, so look once per batch and not once per row.
+
+One event name for both commands is deliberate. With a separate `resume` event, one that somebody sent by mistake would be kept, and would end the next pause at once.
+
+To stop the job for good, you don't need an event. [Cancel the workflow](/guides/api/workflows#cancel-a-run) instead.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/events/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Troubleshooting</h3>
-      <p className="text-sm text-foreground-light">Naming conventions, timeout strategies, and common issues</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/events/sending-events" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Sending Events & Signals</h3>
-      <p className="text-sm text-foreground-light">Send events between workflows and understand event buffering</p>
-    </div>
-  </Link>
-</div>
+- [Best Practices](/guides/core/events/best-practices): names, deadlines, and what to check when an event doesn't arrive
+- [Sending Events](/guides/core/events/sending-events): send events from one workflow to another
+- [Building Patterns](/guides/learning/backend-engineers/building-patterns): payments, webhooks and background jobs
