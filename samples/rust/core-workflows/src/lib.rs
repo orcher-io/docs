@@ -8,6 +8,7 @@ pub mod patterns;
 pub mod progress;
 pub mod saga;
 pub mod status;
+pub mod trial;
 
 // [start:define]
 use orcher_sdk::prelude::*;

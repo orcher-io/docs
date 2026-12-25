@@ -66,6 +66,7 @@ content/guides/local-development/workflow-development.mdx
 content/guides/core/compatibility.mdx
 content/guides/core/guarantees.mdx
 content/guides/core/workflows/determinism.mdx
+content/guides/patterns/long-running/index.mdx
 content/guides/core/journaling/versioning.mdx
 content/guides/use-cases/ai-agents.mdx
 content/guides/core/workflows/getting-started.mdx
