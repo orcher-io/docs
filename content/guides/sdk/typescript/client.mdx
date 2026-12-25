@@ -25,6 +25,12 @@ An engine that requires authentication rejects requests without a valid API key.
 
 <$CodeSample path="typescript/src/client/connect.ts" region="api-key" />
 
+With an API key and an `http` address on another machine, `connect()` throws an
+`InvalidArgumentError`,
+because others on the network could read the key. Use an `https` address. If you trust every
+network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`
+before the program starts. Versions before 0.5.26 send the key without this check.
+
 TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the engine against
 the system trust store, with no other setting. An `http://` URL connects in plaintext, so use
 `https://` whenever the engine expects TLS. The `tls` option adds certificates: a CA
@@ -59,7 +65,7 @@ mutual TLS. Setting `tls` at all turns TLS on:
 | `workflowTaskTimeout` | none | Bounds the processing of one workflow activation |
 | `workflowIdReusePolicy` | engine default | Whether `workflowId` may be reused; see below |
 | `retryPolicy` | none | Retry a failed workflow as a fresh run (opt-in) |
-| `cronSchedule` | none | Start the workflow on a cron schedule |
+| `cronSchedule` | none | Create a schedule instead of a run ([below](#on-a-schedule)) |
 | `memo`, `searchAttributes` | | Not supported yet: passing either throws a `ClientError` |
 
 Timeouts take a `Duration` or a number of milliseconds. Prefer `Duration`, which states its
@@ -85,6 +91,12 @@ only tells you the whole thing took too long.
 ### On a Schedule
 
 <$CodeSample path="typescript/src/client/start.ts" region="cron" />
+
+This creates a [schedule](/guides/api/schedules) in the engine, and starts no run yet:
+
+- Times are in UTC. To use another time zone, create the schedule over the [HTTP API](/guides/api/schedules#create-a-schedule).
+- Each run gets an ID made from the schedule's, not the workflow ID you gave. So the handle you get back has no run to work with, and `status()` or `result()` on it fails.
+- A workflow type has one schedule for each cron expression. Starting it again with the same expression replaces the task queue and the input. For several inputs at the same times, create the schedules over the HTTP API, each with a name of its own.
 
 ### Starting a Workflow Once
 

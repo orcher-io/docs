@@ -16,18 +16,18 @@ This learning path takes you from zero to production-ready in a structured way:
 - How to start work from an API, and what a failure means
 - Which problems stay yours
 
-**Part 2: Building with Orcher** (2-3 hours)
-- Payment processing that survives crashes without charging twice
-- Webhook handling that never misses events
-- Distributed transactions without distributed transaction coordinators
-- Long-running background jobs with progress tracking
+**Part 2: Building with Orcher** (30 minutes)
+- How to take a payment without charging twice
+- How to handle a webhook that arrives more than once
+- How to undo work across services and wait for people
+- How to run a background job and show its state
 
 **Part 3: Going to Production** (15 minutes)
 - What to check before the first release
 - How to deploy a worker and release new code
 - How to find out what went wrong
 
-**Time to Complete**: 5-7 hours
+**Time to Complete**: about an hour
 **Prerequisites**: REST API experience, basic database knowledge
 **Difficulty**: Beginner to Advanced
 
@@ -231,7 +231,7 @@ The point isn't fewer boxes for their own sake — it's that the recovery logic,
 <div className="not-prose my-8 max-w-2xl mx-auto">
   {[
     { n: '01', href: '/guides/learning/backend-engineers/core-concepts', title: 'Core Concepts', body: 'What replaces your queue and status column, how to start work from an API, and which problems stay yours.', learn: 'starting work · failures · concurrency' },
-    { n: '02', href: '/guides/learning/backend-engineers/building-patterns', title: 'Building Patterns', body: 'Payment processing, webhook handling, and background jobs — real endpoints built step by step.', learn: 'payments · webhooks · jobs' },
+    { n: '02', href: '/guides/learning/backend-engineers/building-patterns', title: 'Building Patterns', body: 'How to take a payment, handle a webhook and run a background job, and what to watch out for in each.', learn: 'payments · webhooks · jobs' },
     { n: '03', href: '/guides/learning/backend-engineers/distributed-systems', title: 'Distributed Systems', body: 'How to undo work across services, wait for people, and handle a part of the system being down.', learn: 'sagas · approvals · outages' },
     { n: '04', href: '/guides/learning/backend-engineers/production', title: 'Going to Production', body: 'What to check before you go live, how to release new code, and how to find out what went wrong.', learn: 'checklist · releases · debugging' },
   ].map((s, i, arr) => (
