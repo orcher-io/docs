@@ -496,18 +496,7 @@ export const developerGuides: NavMenuConstant = {
           ],
         },
         { name: 'Saga & Compensation', url: '/guides/patterns/saga' },
-        {
-          name: 'Fan-Out/Fan-In',
-          url: '/guides/patterns/fan-out-fan-in',
-          items: [
-            { name: 'Overview', url: '/guides/patterns/fan-out-fan-in' },
-            { name: 'Rate Limiting', url: '/guides/patterns/fan-out-fan-in/rate-limiting' },
-            { name: 'Partial Failures', url: '/guides/patterns/fan-out-fan-in/partial-failures' },
-            { name: 'Dynamic Fan-Out', url: '/guides/patterns/fan-out-fan-in/dynamic' },
-            { name: 'Nested', url: '/guides/patterns/fan-out-fan-in/nested' },
-            { name: 'Best Practices', url: '/guides/patterns/fan-out-fan-in/best-practices' },
-          ],
-        },
+        { name: 'Fan-Out/Fan-In', url: '/guides/patterns/fan-out-fan-in' },
         {
           name: 'Long-Running Processes',
           url: '/guides/patterns/long-running',
