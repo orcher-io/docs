@@ -138,19 +138,26 @@ These are the ones you will see most:
 
 ## Keep it small
 
-A worker that takes over a run, after a crash or a deploy for example, first gets all the results and event values that the run has collected. Together they must fit in one message, which is 32 MiB by default. **A larger run fails** at that moment, with an error like this:
+Now and then the engine sends a worker the whole journal of a run, with all the results and event values in it. It must fit in one message, which is 32 MiB by default. **A larger run fails** at that moment, with an error like this:
 
 ```text
 the activation of workflow 01a2ae76-c009-7060-8e40-cc1426389df6 is 49.0 MiB,
 more than the 32 MiB the worker can receive.
 ```
 
-You may not notice at first, because a run that stays on the same worker can grow larger and still finish. To stay well below the limit:
+As long as the same worker keeps a run, the engine only sends what is new, so a run can be too large for a while without anyone noticing. The whole journal is sent when:
+
+- Another worker takes over the run, after a crash or a deploy for example.
+- The engine restarts.
+- The worker asks another engine node for work, if you run more than one.
+- Nothing has happened in the run for an hour.
+
+Any of these can happen to a run, so keep every run well below the limit:
 
 - **Pass addresses, not content.** Put a file or a large result in object storage and return where it is. One value can be 8 MiB at most by default.
 - **Restart a workflow that loops for a long time.** It goes on as a new run with an empty journal. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) and [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
 
-Both limits are [settings of the engine](/guides/deployment/configuration/toml-reference#limits).
+Both limits are [settings of the engine](/guides/deployment/configuration/toml-reference#limits). To allow larger messages, also set `ORCHER_MAX_MESSAGE_BYTES` in the environment of your workers.
 
 ## Keep secrets out
 
