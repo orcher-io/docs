@@ -1,5 +1,5 @@
 // Waiting for events.
-import { workflow, type Client, type WorkflowContext } from '@orcher/sdk';
+import { task, workflow, type Client, type TaskContext, type WorkflowContext } from '@orcher/sdk';
 
 // [start:wait]
 interface Decision {
@@ -42,3 +42,32 @@ export const approveLargeExpense = workflow({
   },
 });
 // [end:chain]
+
+// [start:child]
+const chargeOrder = task({
+  name: 'charge_order',
+  execute: async (_ctx: TaskContext, orderId: string): Promise<string> => `ch_${orderId}`,
+});
+
+export const prepareOrder = workflow({
+  name: 'prepare_order',
+  run: async (ctx: WorkflowContext, orderId: string): Promise<string> => {
+    // Reserve the stock here, then hold the parcel until the money is in.
+    const chargeId = await ctx.waitForEvent<string>('paid');
+    return `${orderId} sent, paid with ${chargeId}`;
+  },
+});
+
+export const sellOrder = workflow({
+  name: 'sell_order',
+  run: async (ctx: WorkflowContext, orderId: string): Promise<string> => {
+    // Starting the child doesn't wait for it, so both go on side by side.
+    const child = await ctx.startChildWorkflow<string>('prepare_order', orderId);
+
+    const chargeId = await ctx.executeTask(chargeOrder, orderId);
+    await child.sendEvent('paid', chargeId);
+
+    return child.result();
+  },
+});
+// [end:child]

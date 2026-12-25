@@ -246,10 +246,6 @@ Send events to children to change their behavior at runtime — expedite process
 
 ```rust
 // Good - Dynamic control via events
-// NOTE: sending events to (or canceling) a child from inside a workflow via the
-// child handle is not yet implemented in the Rust SDK — these methods currently
-// return an unimplemented error. Deliver control events to the child from an
-// external client, addressing it by the child's workflow id.
 child_handle.send_event("cancel", true).await?;
 child_handle.send_event("priority_changed", Priority::High).await?;
 
