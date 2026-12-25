@@ -216,7 +216,7 @@ retention_enabled = true           # Enable data retention cleanup
 retention_interval_secs = 86400    # Cleanup interval (1 day)
 
 [background_jobs.retention_days]
-workflow_executions = 90           # Keep completed workflows for 90 days
+workflow_executions = 90           # Keep ended runs for 90 days, unless their namespace has its own period
 execution_logs = 30                # Keep execution logs for 30 days
 journal_entries = 90               # Keep journal entries for 90 days
 task_executions = 90               # Keep task executions for 90 days
