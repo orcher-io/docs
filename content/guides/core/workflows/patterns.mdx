@@ -34,6 +34,11 @@ Wait for each task before you start the next. Each can use the result of the one
 <$CodeSample path="go/shapes/shapes.go" region="sequence" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="sequence" />
+
+  </TabPanel>
 </Tabs>
 
 If the worker stops after the payment, the order is still shipped and the payment isn't taken again, because its result is in the journal.
@@ -63,6 +68,11 @@ Tasks that don't need each other can run together, on different workers if you h
 <$CodeSample path="go/shapes/shapes.go" region="parallel" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="parallel" />
+
+  </TabPanel>
 </Tabs>
 
 Waiting for each call before you make the next would run them in order. For a list of tasks whose length you don't know in advance, see [Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in).
@@ -90,6 +100,11 @@ Waiting for each call before you make the next would run them in order. For a li
 <$CodeSample path="go/shapes/shapes.go" region="branch" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="branch" />
+
+  </TabPanel>
 </Tabs>
 
 This is safe to replay, because the choice depends on a task's result, and replay reads the same result from the journal. Don't base a choice on something that can change between runs of the code, such as the clock or an environment variable. [Determinism Rules](/guides/core/workflows/determinism) explains why.
@@ -115,6 +130,11 @@ This is safe to replay, because the choice depends on a task's result, and repla
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/shapes/shapes.go" region="loop" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="loop" />
 
   </TabPanel>
 </Tabs>
@@ -146,6 +166,11 @@ The engine retries a failed task by itself. The workflow sees an error only when
   <TabPanel id="go" label="Go">
 
 <$CodeSample path="go/shapes/shapes.go" region="failure" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="failure" />
 
   </TabPanel>
 </Tabs>

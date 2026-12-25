@@ -44,6 +44,11 @@ A workflow that waits for an event waits forever if nobody sends it. Say how lon
 <$CodeSample path="go/shapes/shapes.go" region="wait" />
 
   </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shapes.java" region="wait" />
+
+  </TabPanel>
 </Tabs>
 
 The three days are a timer in the engine, so they hold even if every worker restarts. In Python, a wait that runs out raises `TimeoutError`. In the other languages it returns a value that says so.
