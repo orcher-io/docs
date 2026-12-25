@@ -409,6 +409,7 @@ export const developerGuides: NavMenuConstant = {
       items: [
         { name: 'Understanding Orcher', url: '/guides/core/understanding' },
         { name: 'Guarantees', url: '/guides/core/guarantees' },
+        { name: 'Compatibility and Support', url: '/guides/core/compatibility' },
         {
           name: 'Building Workflows',
           url: '/guides/core/workflows',
