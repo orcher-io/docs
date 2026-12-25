@@ -108,41 +108,24 @@ orcher_db_health_status
 
 **Problem 1: Workflows Are Stuck**
 
-Symptoms: Workflows stay in 'running' for too long.
+A run can be `running` for days and be fine, because that status includes waiting for a timer or an event. Look at what it waits for:
 
-```sql
--- Find stuck workflows
-SELECT
-  execution_id,
-  workflow_name,
-  status,
-  claimed_by,
-  claimed_at,
-  claim_timeout_at,
-  EXTRACT(EPOCH FROM (NOW() - claimed_at)) / 60 AS running_minutes
-FROM workflow_executions
-WHERE status = 'running'
-  AND claimed_at < NOW() - INTERVAL '10 minutes'
-ORDER BY claimed_at;
+```bash
+orcher workflow get order-42 --full
+orcher workflow history order-42
 ```
 
-**Common causes:**
-- Worker crashed without releasing claim (wait for claim timeout, then auto-reclaim)
-- Task making external call that never returns (check task timeouts)
-- Deadlock between workflows (check for circular dependencies)
+`get --full` counts the tasks, timers and events the run waits for. `history` shows its last finished step.
 
-**Resolution**: If a workflow is truly stuck, release its claim:
+| What you see | What to do |
+|---|---|
+| A pending timer or event | Nothing, if the workflow is meant to wait there. If an event got lost, send it again with `orcher workflow event` |
+| A pending task that doesn't finish | Check that a worker polls the task's queue, then read that worker's log. Give the task a [time limit](/guides/core/tasks/configuration#time-limits) if it calls something that can hang |
+| Nothing pending, and no progress | Check that a worker polls the run's queue and has the workflow registered |
 
-```sql
--- Release a stuck workflow's claim (it will be picked up by another worker)
-UPDATE workflow_executions
-SET claimed_by = NULL,
-    claimed_at = NULL,
-    claim_timeout_at = NULL,
-    status = 'pending'
-WHERE execution_id = 'the-stuck-execution-id'
-  AND status = 'running';
-```
+When a worker crashes, you don't have to do anything: its claims run out, and another worker takes over the work.
+
+To end a run that can't finish, use `orcher workflow cancel`, or `orcher workflow terminate` if its code doesn't react to that. Don't change rows in the database by hand. The engine keeps the same run in several tables, and an `UPDATE` can leave them out of step.
 
 **Problem 2: High Failure Rate**
 
@@ -195,23 +178,7 @@ Since PostgreSQL is your only stateful component, backup strategy is straightfor
 - Enable point-in-time recovery (PITR) for sub-second RPO
 - Test restores quarterly
 
-**Self-Managed Backups:**
-
-```bash
-# Daily logical backup
-pg_dump -Fc -h postgres -U orcher -d orcher > backup_$(date +%Y%m%d).dump
-
-# Restore from backup
-pg_restore -h postgres -U orcher -d orcher_restored backup_20260317.dump
-```
-
-**For near-zero RPO**, use WAL archiving:
-
-```conf
-# postgresql.conf
-archive_mode = on
-archive_command = 'aws s3 cp %p s3://your-bucket/wal/%f'
-```
+**Self-managed backups:** use `pg_dump`, or continuous archiving to lose less. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades#back-up) has the commands, and says what happens to open runs after a restore.
 
 **Recovery Time Objectives (RTO):**
 
@@ -225,30 +192,16 @@ archive_command = 'aws s3 cp %p s3://your-bucket/wal/%f'
 
 ## Upgrade Strategies
 
-**Application Upgrades** (zero-downtime):
+**The engine:** update the schema first with `orcher-migrate`, then replace the engines one at a time. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) has the steps.
+
+**Your workers:** replace them with a rolling update, so that old and new workers run side by side for a while:
 
 ```bash
-# Rolling update (zero downtime)
-kubectl set image deployment/orcher-api api=your-registry.com/orcher-app:v2.0
-kubectl set image deployment/orcher-worker worker=your-registry.com/orcher-app:v2.0
-
-# Monitor the rollout
-kubectl rollout status deployment/orcher-api -n orcher
-kubectl rollout status deployment/orcher-worker -n orcher
-
-# Rollback if something goes wrong
-kubectl rollout undo deployment/orcher-api -n orcher
-kubectl rollout undo deployment/orcher-worker -n orcher
+kubectl set image deployment/order-worker worker=registry.example.com/order-worker:v2.0
+kubectl rollout status deployment/order-worker
 ```
 
-**Key principle**: Since workers are stateless, you can upgrade them independently, and old and new workers can run simultaneously. But Orcher routes work by workflow name and task queue — **not by code version** — so during a rolling deploy an in-flight workflow may be picked up and continued by _either_ an old or a new worker. That is safe only when the change is replay-compatible (it doesn't alter the step sequence of workflows already in progress). For a breaking change to workflow logic, drain in-flight executions first or register the new logic under a distinct workflow name (see [Versioning](/guides/core/journaling/versioning)).
-
-**Database Schema Migrations:**
-
-Orcher manages its own schema migrations automatically on startup. When upgrading:
-1. Deploy new application version (it runs migrations on first connect)
-2. Migrations are forward-compatible (old version can still read the schema)
-3. Never run migrations manually unless Orcher docs specifically instruct you to
+If you change a workflow's steps, give each build a version id. A run then stays with the release it started on, or moves only when the new code can replay it. Without a version id, any worker can continue any run, so new code that doesn't match a run's history can break it. See [Versioning](/guides/core/journaling/versioning).
 
 ## Common Failure Modes and Prevention
 

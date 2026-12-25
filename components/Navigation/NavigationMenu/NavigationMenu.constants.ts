@@ -666,6 +666,7 @@ export const operations: NavMenuConstant = {
             { name: 'Configuration', url: '/guides/operations/orchestrator/configuration' },
             { name: 'Deployment', url: '/guides/operations/orchestrator/deployment' },
             { name: 'High Availability', url: '/guides/operations/orchestrator/high-availability' },
+            { name: 'Upgrade, Roll Back and Restore', url: '/guides/operations/orchestrator/upgrades' },
             { name: 'Monitoring', url: '/guides/operations/orchestrator/monitoring' },
           ],
         },
