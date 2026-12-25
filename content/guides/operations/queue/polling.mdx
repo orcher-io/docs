@@ -1,7 +1,7 @@
 ---
 id: 'queue-polling'
 title: 'Polling Configuration'
-description: 'Configure pollers and dead letter queues for task dispatch'
+description: 'Configure pollers, and find tasks that keep failing'
 sidebar_label: 'Polling'
 ---
 
@@ -85,62 +85,18 @@ const worker = new Worker({
 
 ---
 
-## Dead Letter Queue
+## Tasks That Keep Failing
 
-Tasks that exceed their maximum retry count are moved to the **dead letter queue** (DLQ) in PostgreSQL. The DLQ preserves the full task payload, error details, and execution history for debugging.
+A failed task is tried again until its attempts run out, 3 in all by default ([Task Options](/guides/core/tasks/configuration#retries)). After that, the error goes to the workflow, which can handle it or fail.
 
-Tasks are retried with exponential backoff before reaching the DLQ. The retry policy is configured per-task:
+There is no queue of failed tasks. To find them, look for failed runs and the tasks in them:
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-#[task(retry = 3)]
-async fn charge_payment(ctx: TaskContext, amount: f64) -> Result<PaymentId> {
-    // Retried up to 3 times with exponential backoff
-    // After 3 failures → moved to DLQ
-    Ok(PaymentId::new("pay_123"))
-}
+```bash
+orcher workflow list -s failed
+orcher logs workflow/order-1001 --tasks
 ```
 
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-@task(name="charge_payment", retry=3)
-async def charge_payment(ctx, amount):
-    # Retried up to 3 times with exponential backoff
-    # After 3 failures → moved to DLQ
-    return {"id": "pay_123"}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-@Tasks()
-class PaymentTasks {
-  @Task({ retryPolicy: { maxAttempts: 3 } })
-  async charge(ctx, amount) {
-    // Retried up to 3 times with exponential backoff
-    // After 3 failures → moved to DLQ
-    return { id: 'pay_123' };
-  }
-}
-```
-
-</TabPanel>
-
-</Tabs>
+The `dead_letter_queue` table in the database is for the engine's own work: queue entries and timers that it could not process after several tries. It is normally empty.
 
 ---
 

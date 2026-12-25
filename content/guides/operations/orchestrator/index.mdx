@@ -131,7 +131,7 @@ Tasks flow through the system as follows:
 2. OutboxProcessor claims the outbox entry (lease-based, with expiry for crash safety)
 3. Task is dispatched to workers via the polling manager or eager dispatch
 4. Worker completes the task and reports back via gRPC
-5. On failure, tasks retry with exponential backoff, or move to the dead letter queue after max retries
+5. A failed task is tried again with a growing wait. When its attempts run out, the workflow gets the error
 
 <div className="not-prose my-8 max-w-md mx-auto">
   <div className="flex flex-col items-center">
@@ -140,7 +140,7 @@ Tasks flow through the system as follows:
       { label: 'OutboxProcessor claims entry', sub: 'Lease-based with expiry' },
       { label: 'Task dispatched to worker', sub: 'Polling or eager dispatch' },
       { label: 'Worker executes & reports', sub: 'gRPC completion' },
-      { label: 'Result journaled', sub: 'Retry on failure · DLQ after max' },
+      { label: 'Result journaled', sub: 'Retried on failure' },
     ].map((item, i, arr) => (
       <div key={i} className="flex flex-col items-center w-full">
         <div className="border bg-background px-5 py-2.5 w-full flex items-center gap-3">
