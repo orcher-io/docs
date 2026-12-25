@@ -263,7 +263,7 @@ The database is the shared foundation for all of this, so optimizing it matters 
 The engine's migrations create every index it needs, and you don't have to add any. If you suspect that one is missing, check that all migrations are applied:
 
 ```bash
-docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.17 orcher-migrate status
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.18 orcher-migrate status
 ```
 
 #### PostgreSQL Configuration for Orcher Workloads

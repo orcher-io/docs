@@ -53,7 +53,7 @@ A key has no limits until you set them on the namespace:
 | `rate_limit.<key>.tokens_per_minute` | Tokens used per minute, as your workflows and tasks report them |
 | `rate_limit.<key>.max_in_flight` | Tasks running at once |
 
-Engine 0.7.17 takes these settings only over gRPC. With [grpcurl](https://github.com/fullstorydev/grpcurl):
+The engine takes these settings only over gRPC. With [grpcurl](https://github.com/fullstorydev/grpcurl):
 
 ```bash
 git clone --depth 1 https://github.com/orcher-io/protos.git
@@ -115,7 +115,7 @@ The task has two things to tell the engine: that the provider refused the call, 
 
 - **A full minute can be used at once.** With 10 requests per minute, the first 10 tasks start together, and then one starts every 6 seconds.
 - **One task can go over the token limit.** A task starts as long as any tokens are left, even if it expects to use more. The tasks after it wait longer.
-- **`max_in_flight` isn't exact.** In a test on engine 0.7.17, a limit of 1 sometimes let 4 tasks run at once. Don't use it to protect something that breaks when two tasks run together. An [actor](/guides/core/actors)'s exclusive operations run one at a time.
+- **`max_in_flight` is exact with one engine.** With several, they can pass it by up to one task for each engine. Engines before 0.7.18 can pass it even alone. For something that breaks when two tasks run together, use an [actor](/guides/core/actors) instead: its exclusive operations run one at a time.
 - **Several engines share a limit.** Each takes an equal part of it, so the limit is used in full only when tasks reach all engines.
 
 ---
