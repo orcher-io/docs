@@ -232,7 +232,7 @@ The point isn't fewer boxes for their own sake — it's that the recovery logic,
   {[
     { n: '01', href: '/guides/learning/backend-engineers/core-concepts', title: 'Core Concepts', body: 'What durable execution really means, how automatic journaling works, and the mental-model shift from traditional backends.', learn: 'durable execution · the journal · idempotency' },
     { n: '02', href: '/guides/learning/backend-engineers/building-patterns', title: 'Building Patterns', body: 'Payment processing, webhook handling, and background jobs — real endpoints built step by step.', learn: 'payments · webhooks · jobs' },
-    { n: '03', href: '/guides/learning/backend-engineers/distributed-systems', title: 'Distributed Systems Deep Dive', body: 'CAP trade-offs, saga vs. 2PC, event sourcing, and human-in-the-loop workflows.', learn: 'consistency · sagas · event sourcing' },
+    { n: '03', href: '/guides/learning/backend-engineers/distributed-systems', title: 'Distributed Systems', body: 'How to undo work across services, wait for people, and handle a part of the system being down.', learn: 'sagas · approvals · outages' },
     { n: '04', href: '/guides/learning/backend-engineers/production', title: 'Going to Production', body: 'What to check before you go live, how to release new code, and how to find out what went wrong.', learn: 'checklist · releases · debugging' },
   ].map((s, i, arr) => (
     <div key={s.n}>
