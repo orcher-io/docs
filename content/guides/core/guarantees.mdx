@@ -5,7 +5,7 @@ description: 'What Orcher promises about your workflows and tasks, what it does 
 sidebar_label: 'Guarantees'
 ---
 
-This page states what the engine promises, what it does not, and what that asks of your code. It describes engine 0.7.18 with the current SDKs (Rust 0.18, TypeScript 0.5, Python 0.5, Go 0.1, Java 0.1).
+This page states what the engine promises, what it does not, and what that asks of your code. It describes engine 0.7.19 with the current SDKs (Rust 0.18, TypeScript 0.5, Python 0.5, Go 0.1, Java 0.1).
 
 ## In short
 
@@ -34,7 +34,7 @@ A task is where side effects go, and Orcher guarantees it is attempted until it 
 A task runs a second time when:
 
 - **It failed.** A task that returns an error is retried. By default it gets three attempts, with a growing delay between them, and then the workflow fails with the task's error. A retry policy on the task changes the number of attempts and the delays.
-- **Its worker died or stopped answering.** Workers send heartbeats for the tasks they run, and the engine keeps track of each worker process. When a worker is killed, the engine sees its connections close. If the worker hasn't reconnected within 2 seconds, the engine times out the attempts it was running and the tasks are retried on other workers, typically about 5 seconds after the crash. That is for tasks the worker asked for. In engine 0.7.18, a task it was handed in reply to a workflow step ([eager dispatch](/guides/getting-started/architecture#eager-dispatch)) waits for its heartbeat timeout instead, so it is retried up to 40 seconds after the crash. A worker that stops answering without its connections closing (behind a proxy that holds its own connections to the engine, for example) is treated as dead once it has gone unseen for 15 seconds, so its tasks are retried within about 20 seconds. The task's heartbeat timeout, 30 seconds by default, is the backstop for a task whose heartbeats stop while its worker is still alive.
+- **Its worker died or stopped answering.** Workers send heartbeats for the tasks they run, and the engine keeps track of each worker process. When a worker is killed, the engine sees its connections close. If the worker hasn't reconnected within 2 seconds, the engine times out the attempts it was running and the tasks are retried on other workers, typically about 5 seconds after the crash. That is for tasks the worker asked for. In engine 0.7.19, a task it was handed in reply to a workflow step ([eager dispatch](/guides/getting-started/architecture#eager-dispatch)) waits for its heartbeat timeout instead, so it is retried up to 40 seconds after the crash. A worker that stops answering without its connections closing (behind a proxy that holds its own connections to the engine, for example) is treated as dead once it has gone unseen for 15 seconds, so its tasks are retried within about 20 seconds. The task's heartbeat timeout, 30 seconds by default, is the backstop for a task whose heartbeats stop while its worker is still alive.
 
 In the second case the first attempt may have done its work before the worker died. The payment was taken, and then the process was killed before it could say so. The task runs again.
 
@@ -112,7 +112,7 @@ The engine, the SDKs and the CLI are versioned separately. This set is tested to
 
 | Component | Version |
 | --- | --- |
-| Engine | 0.7.18 |
+| Engine | 0.7.19 |
 | Rust SDK (`orcher-sdk` on crates.io) | 0.18.7 |
 | TypeScript SDK (`@orcher/sdk` on npm) | 0.5.26 |
 | Python SDK (`orcher-sdk` on PyPI) | 0.5.5 |

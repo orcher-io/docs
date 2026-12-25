@@ -28,13 +28,13 @@ The engine logs with the Rust `tracing` crate: structured, leveled events. Logs 
 
 ```bash
 # Development (add your usual -e DATABASE_URL=... and -p flags to each)
-docker run -e LOG_LEVEL=debug ghcr.io/orcher-io/orcher:0.7.18
+docker run -e LOG_LEVEL=debug ghcr.io/orcher-io/orcher:0.7.19
 
 # Production
-docker run -e LOG_LEVEL=info -e LOG_FORMAT=json ghcr.io/orcher-io/orcher:0.7.18
+docker run -e LOG_LEVEL=info -e LOG_FORMAT=json ghcr.io/orcher-io/orcher:0.7.19
 
 # Debugging
-docker run -e LOG_LEVEL=trace -e LOG_FORMAT=pretty ghcr.io/orcher-io/orcher:0.7.18
+docker run -e LOG_LEVEL=trace -e LOG_FORMAT=pretty ghcr.io/orcher-io/orcher:0.7.19
 ```
 
 ### Per-Crate Filtering

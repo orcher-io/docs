@@ -5,7 +5,7 @@ description: 'How many engines Kubernetes runs, and the database connections the
 sidebar_label: 'Autoscaling'
 ---
 
-With the [files of engine 0.7.18](/guides/deployment/kubernetes/manifests), Kubernetes runs between 3 and 6 engines. It adds engines when they use more than 70% of the CPU they asked for, or 80% of the memory, and takes them away slowly, one a minute at most, after 5 quiet minutes.
+With the [files of engine 0.7.19](/guides/deployment/kubernetes/manifests), Kubernetes runs between 3 and 6 engines. It adds engines when they use more than 70% of the CPU they asked for, or 80% of the memory, and takes them away slowly, one a minute at most, after 5 quiet minutes.
 
 This needs the [metrics server](https://github.com/kubernetes-sigs/metrics-server) in your cluster. `kubectl get hpa -n orcher` shows what it does. If it says `<unknown>`, there are no measurements, and the number of engines stays as it is.
 
