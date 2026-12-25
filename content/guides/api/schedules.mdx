@@ -56,7 +56,7 @@ The status code is 201. In requests, the fields inside `taskTemplate` are camelC
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | required | A unique name |
+| `name` | required | A name that no other schedule in the namespace has |
 | `cronExpression` | required | When to start, see below |
 | `taskTemplate.workflowType` | required | The workflow to start |
 | `taskTemplate.taskQueue` | `default` | The queue its workers poll |

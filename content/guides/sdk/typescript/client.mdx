@@ -96,7 +96,9 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 - Times are in UTC. To use another time zone, create the schedule over the [HTTP API](/guides/api/schedules#create-a-schedule).
 - Each run gets an ID made from the schedule's, not the workflow ID you gave. So the handle you get back has no run to work with, and `status()` or `result()` on it fails.
-- A workflow type has one schedule for each cron expression. Starting it again with the same expression replaces the task queue and the input. For several inputs at the same times, create the schedules over the HTTP API, each with a name of its own.
+- The schedule is named after the workflow ID. The same start again changes nothing, so a service can repeat it each time it comes up. A start with the same workflow ID and another expression, input or task queue fails with `WORKFLOW_ALREADY_EXISTS`. To change a schedule, use the [HTTP API](/guides/api/schedules#change-a-schedule), and change the start to match.
+- Always give a workflow ID. Without one, the SDK makes up a new one for each start, and each start then creates another schedule.
+- This is how engine 0.7.18 and later work. Older engines keep one schedule for each workflow type and expression, and a second start replaces its input and task queue.
 
 ### Starting a Workflow Once
 
