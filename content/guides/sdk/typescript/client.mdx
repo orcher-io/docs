@@ -25,6 +25,12 @@ An engine that requires authentication rejects requests without a valid API key.
 
 <$CodeSample path="typescript/src/client/connect.ts" region="api-key" />
 
+With an API key and an `http` address on another machine, `connect()` throws an
+`InvalidArgumentError`,
+because others on the network could read the key. Use an `https` address. If you trust every
+network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`
+before the program starts. Versions before 0.5.26 send the key without this check.
+
 TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the engine against
 the system trust store, with no other setting. An `http://` URL connects in plaintext, so use
 `https://` whenever the engine expects TLS. The `tls` option adds certificates: a CA
