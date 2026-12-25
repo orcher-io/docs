@@ -473,11 +473,7 @@ export const developerGuides: NavMenuConstant = {
           url: '/guides/core/error-handling',
           items: [
             { name: 'Overview', url: '/guides/core/error-handling' },
-            { name: 'Retry & Compensation', url: '/guides/core/error-handling/retry-compensation' },
-            { name: 'Resilience Patterns', url: '/guides/core/error-handling/resilience-patterns' },
             { name: 'Error Codes', url: '/guides/core/error-handling/error-codes' },
-            { name: 'Dead Letter Queue', url: '/guides/core/error-handling/dead-letter-queue' },
-            { name: 'Best Practices', url: '/guides/core/error-handling/best-practices' },
           ],
         },
       ],

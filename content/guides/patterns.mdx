@@ -66,9 +66,6 @@ pub async fn flaky_api_call(ctx: TaskContext, input: Data) -> Result<Response> {
 }
 ```
 
-**Circuit Breaker**  
-Prevent cascading failures by detecting when a service is down. See [Resilience Patterns](/guides/core/error-handling/resilience-patterns) for an implementation in each SDK.
-
 **Graceful Degradation**  
 Provide fallback responses when primary services fail.
 
@@ -428,7 +425,7 @@ Use batching and rate limiting.
   <Link href="/guides/core/error-handling" className="not-prose group">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-bold mb-2 group-hover:text-brand-600">Error Handling</h3>
-      <p className="text-sm text-scale-1100">Build resilient workflows with retry policies and circuit breakers.</p>
+      <p className="text-sm text-scale-1100">Build resilient workflows with retries, and decide what to do when a task fails for good.</p>
     </div>
   </Link>
 </div>

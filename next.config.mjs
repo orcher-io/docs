@@ -60,6 +60,12 @@ async function redirects() {
       permanent: true,
     },
     {
+      source:
+        "/guides/core/error-handling/:page(retry-compensation|resilience-patterns|dead-letter-queue|best-practices)",
+      destination: "/guides/core/error-handling",
+      permanent: true,
+    },
+    {
       source: "/guides/core/state-management/:page(basics|patterns|best-practices)",
       destination: "/guides/core/state-management",
       permanent: true,
