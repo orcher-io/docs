@@ -1,0 +1,202 @@
+---
+id: java-client
+title: Client API
+description: Connect with an API key and TLS, start workflows, handle duplicate starts, and send events, queries and updates with the Java SDK client
+sidebar_label: 'Client'
+---
+
+A `Client` starts workflows and works with them: it waits for results, sends events, asks queries and updates, cancels and lists. It is safe for use by several threads, and one is enough for a program. Close it when the program is done with it, or make it in a `try` with resources.
+
+---
+
+## Connecting
+
+<$CodeSample path="java/client/src/Clients.java" region="connect" />
+
+`build` doesn't connect. The first call does. `Client.connect(url)` is short for a client with only a `serverUrl`.
+
+| Builder method | Default | Description |
+|----------------|---------|-------------|
+| `serverUrl(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
+| `namespace(name)` | `default` | The namespace the client works in |
+| `apiKey(key)` | None | Sent with every call, and over `http` only to this machine |
+| `organizationId(id)` | None | The organization, for an engine that serves several |
+| `tls(config)` | From the URL | Certificates beyond what an `https` URL gives by itself |
+| `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded ([below](#payload-encryption)) |
+| `jsonMapper(mapper)` | The SDK's | The Jackson mapper that reads and writes payloads |
+| `connectionTimeout(duration)` | 5 seconds | How long to wait for a connection |
+
+The client doesn't take its settings from environment variables, so pass the API key in yourself.
+
+With an `apiKey` and an `http` address on another machine, the first call throws a `ClientException`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. Workers follow the same rule: `run` throws.
+
+### TLS and mutual TLS
+
+An `https://` URL connects over TLS and checks the engine's certificate against the system's authorities. Set `tls` for a private authority, or for a client certificate:
+
+<$CodeSample path="java/client/src/Clients.java" region="tls" />
+
+The methods take PEM. Set `domainName` when the name in the engine's certificate isn't the URL's host.
+
+---
+
+## Starting Workflows
+
+<$CodeSample path="java/client/src/Clients.java" region="start" />
+
+`startWorkflow` doesn't wait for the workflow. It returns a handle, whose `result` has the type that the workflow returns.
+
+| `StartWorkflowOptions` | Default | Description |
+|------------------------|---------|-------------|
+| `taskQueue(name)` | Required | The queue that the workflow's worker serves. The options start with it. |
+| `workflowId(id)` | A random UUID | Your own id for the workflow |
+| `workflowExecutionTimeout(duration)` | None | How long it may take in all, retries and restarts included |
+| `workflowRunTimeout(duration)` | None | How long one run may take |
+| `workflowTaskTimeout(duration)` | 5 minutes | How long a worker has to take it one step on |
+| `workflowIdReusePolicy(policy)` | `ALLOW_DUPLICATE` | What to do when the id has been used ([below](#duplicate-starts-and-id-reuse)) |
+| `retryPolicy(policy)` | Not retried | Runs it again when it fails ([below](#retrying-a-workflow)) |
+| `cronSchedule(schedule)` | None | Starts it again and again ([below](#cron-schedules)) |
+| `priority(n)` | 0 | Runs before waiting workflows of a lower priority |
+
+To start a workflow that runs in another program, in Java or not, declare it in an interface:
+
+<$CodeSample path="java/client/src/Clients.java" region="elsewhere" />
+
+### Duplicate starts and id reuse
+
+A workflow id names at most one open run in a namespace. Starting an id whose run is still open fails with the code `WORKFLOW_ALREADY_EXISTS` under every policy except `TERMINATE_IF_RUNNING`. The policies differ in what they allow once earlier runs have ended:
+
+| `WorkflowIdReusePolicy` | A start with an id already used |
+|-------------------------|---------------------------------|
+| `ALLOW_DUPLICATE` | Starts once the earlier run has ended, however it ended |
+| `ALLOW_DUPLICATE_FAILED_ONLY` | Starts only if the earlier run did not complete |
+| `REJECT_DUPLICATE` | Never starts an id twice |
+| `TERMINATE_IF_RUNNING` | Ends the open run, if there is one, and starts |
+
+To make a start idempotent, take the workflow id from your own data and use the run that has it when it is taken:
+
+<$CodeSample path="java/client/src/Clients.java" region="start-once" />
+
+### Retrying a workflow
+
+A workflow that fails is not retried by default; recover inside it, with task retries and compensation. With a retry policy, it runs again as a new run with its own history:
+
+<$CodeSample path="java/client/src/Clients.java" region="retry" />
+
+### Cron schedules
+
+<$CodeSample path="java/client/src/Clients.java" region="cron" />
+
+The start creates a schedule and runs nothing yet. The schedule starts a run at each of its times, which are in UTC.
+
+- The runs have ids of their own, made from the schedule's id and the time, and not the `workflowId` you gave. So a call through the returned handle, such as `status()`, says that the workflow isn't found.
+- As of engine 0.7.17, a workflow has one schedule for each cron expression. Starting it again with the same expression replaces the first start's input and task queue, whatever the `workflowId`, and also when the first start was in another namespace. To run it at the same times with several inputs, [create the schedules yourself](/guides/api/schedules#create-a-schedule), each with a name of its own.
+- [Schedules](/guides/api/schedules) covers how to see their runs, and how to list, pause and delete them.
+
+---
+
+## Workflow Handles
+
+`getWorkflowHandle` makes a handle for a workflow that was started before, or elsewhere. Give it the type that the workflow returns. It makes no call, so an unknown id shows up on the first call through the handle.
+
+<$CodeSample path="java/client/src/Clients.java" region="handle" />
+
+The handle works with the latest run of the id. `handle.forRun(runId)` is a handle for one run.
+
+### Waiting for a result
+
+`result()` waits for as long as the workflow takes. With a duration, only the waiting stops when it is over:
+
+<$CodeSample path="java/client/src/Clients.java" region="deadline" />
+
+### Stopping a workflow
+
+<$CodeSample path="java/client/src/Clients.java" region="stop" />
+
+`cancel` asks the workflow to cancel, and lets it clean up ([Cancellation](/guides/sdk/java/workflows#cancellation)). `terminate` gives it no chance to.
+
+### Resetting a workflow
+
+`reset` runs a workflow again from an entry of its history: what came up to that entry is kept, and what came after is not. It returns the id of the new run. Find the entry's number with `orcher workflow history <workflow-id>`.
+
+<$CodeSample path="java/client/src/Clients.java" region="reset" />
+
+---
+
+## Reading a Stream
+
+A stream has the values that a workflow's tasks write as they go ([Tasks](/guides/sdk/java/tasks#streams-and-model-usage)). Read them as they are written:
+
+<$CodeSample path="java/client/src/Clients.java" region="stream" />
+
+The stream ends when the run does. To go on later from where a reader stopped, keep `nextOffset()` and give it to `fromOffset` on a new reader.
+
+Streams need engine 0.7.15 or later.
+
+---
+
+## Listing Workflows
+
+<$CodeSample path="java/client/src/Clients.java" region="list" />
+
+`searchWorkflows(query, options)` takes a query in the engine's search syntax instead of filters.
+
+<Admonition type="note">
+
+Listing several statuses at once and choosing an `order` need engine 0.7.16 or later. An older engine uses only the first status, and lists by start time, the latest first.
+
+</Admonition>
+
+---
+
+## Errors
+
+<$CodeSample path="java/client/src/Clients.java" region="errors" />
+
+- A `ClientException` is a call that failed, such as one the engine refused or that didn't reach it. `code` says why, and `isRetryable` whether the same call can succeed later.
+- A `WorkflowException` is a `ClientException` about the workflow: it failed, was cancelled or terminated or timed out, doesn't exist, or its id is taken.
+- When the calling thread is interrupted, the code is `INTERRUPTED`, and the thread stays interrupted.
+
+---
+
+## Payload Encryption
+
+Give clients and workers the same key, and they encrypt every payload with AES-256-GCM before it leaves the process. The engine never has the key:
+
+<$CodeSample path="java/client/src/Clients.java" region="encryption" />
+
+`Encryption.generateKey()` makes a key of 32 bytes. Names, ids and error messages are not encrypted. To change the key, give the new one another `keyId` and add the old one with `decryptionKey(id, key)`. [Payload Encryption](/guides/security/payload-encryption) covers what is encrypted, and compression.
+
+---
+
+## Client Reference
+
+| Method | Description |
+|--------|-------------|
+| `startWorkflow(workflow, input, options)` | Start a workflow and get a handle |
+| `getWorkflowHandle(type, id)` | A handle for an existing workflow |
+| `listWorkflows(options)` / `searchWorkflows(query, options)` | List runs, a page at a time |
+| `actor(type, key)` | An actor to call |
+| `close()` | End the connection, once the running calls have ended |
+
+### WorkflowHandle
+
+| Method | Description |
+|--------|-------------|
+| `workflowId()` / `runId()` | The workflow's id; the run's, or empty for the latest |
+| `forRun(runId)` | A handle for one run |
+| `result()` / `result(timeout)` | Wait for the result |
+| `status()` / `describe()` | Where the workflow is; its details |
+| `sendEvent(name, value)` | Send an event |
+| `query(query, args)` / `update(update, args)` | Ask a query or an update |
+| `cancel()` / `cancel(cleanupTimeout)` / `terminate(reason)` | Stop the workflow |
+| `reset(eventId, reason)` | Run it again from an entry of its history |
+| `stream(name)` | Read what its tasks write |
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/java/workflows): taking events, answering queries and updates
+- [Worker](/guides/sdk/java/worker): connecting workers to the same engine and namespace
+- [Testing](/guides/sdk/java/testing): running workflows without an engine

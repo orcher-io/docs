@@ -11,8 +11,11 @@
 
   <!-- A program each: names of tasks and workflows are unique within one. -->
   <modules>
+    <module>client</module>
     <module>orders</module>
     <module>tasks</module>
+    <module>testing</module>
+    <module>worker</module>
     <module>workflows</module>
   </modules>
 
@@ -32,6 +35,7 @@
 
   <build>
     <sourceDirectory>src</sourceDirectory>
+    <testSourceDirectory>test</testSourceDirectory>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -51,6 +55,11 @@
             <arg>-Werror</arg>
           </compilerArgs>
         </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.4</version>
       </plugin>
     </plugins>
   </build>

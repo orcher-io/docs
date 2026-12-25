@@ -1,0 +1,112 @@
+---
+id: java-worker
+title: Worker Configuration
+description: Configure and run the Java SDK worker — what it runs, concurrency, versioning, graceful shutdown, interceptors and plugins
+sidebar_label: 'Worker'
+---
+
+A `Worker` takes work from one task queue in one namespace, runs the workflows, tasks and actors that the program defines, and reports their results.
+
+---
+
+## Creating and Running a Worker
+
+<$CodeSample path="java/worker/src/Main.java" region="main" />
+
+`build` checks the settings and the definitions, and its exception names everything that is wrong with them, such as a missing task queue. `run` takes work until the program is told to stop, `shutdown` is called or its thread is interrupted. It throws a `ClientException` when the worker can't start.
+
+### What it runs
+
+A worker runs everything the program defines, its libraries included. The annotation processor lists the definitions when the code compiles, so there is nothing to register but the objects of [tasks with dependencies](/guides/sdk/java/tasks#tasks-with-dependencies).
+
+To run several workers in one program, name the classes whose definitions each of them runs:
+
+<$CodeSample path="java/worker/src/Workers.java" region="several" />
+
+---
+
+## Configuration
+
+| Builder method | Default | Description |
+|----------------|---------|-------------|
+| `taskQueue(name)` | Required | The queue the worker takes its work from |
+| `serverUrl(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
+| `namespace(name)` | `default` | The namespace whose work it runs |
+| `apiKey(key)` | None | Sent with every call, and [over `http` only to this machine](/guides/sdk/java/client#connecting) |
+| `organizationId(id)` | None | The organization, for an engine that serves several |
+| `tls(config)` | From the URL | Certificates, as for the [client](/guides/sdk/java/client#tls-and-mutual-tls) |
+| `versionId(id)` | `ORCHER_VERSION_ID` | The release this code belongs to ([below](#versioning-releases)) |
+| `identity(name)` | From the host's name and the process id | The worker's name as the engine shows it |
+| `maxConcurrentWorkflows(n)` | 100 | Workflows run at once. One that waits is not running. |
+| `maxConcurrentTasks(n)` | 100 | Tasks run at once |
+| `maxConcurrentActorOperations(n)` | 100 | Actor operations run at once |
+| `workflowPollerCount(n)`, `taskPollerCount(n)`, `actorPollerCount(n)` | 4 each | Requests for work held open at once |
+| `maxSessions(n)` | 10 | Sessions held at once |
+| `maxLiveRuns(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
+| `shutdownGraceTime(duration)` | 30 seconds | How long a stopping worker lets running work finish |
+| `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded; must match the [client](/guides/sdk/java/client#payload-encryption) |
+| `jsonMapper(mapper)` | The SDK's | The Jackson mapper that reads and writes payloads; must match the client |
+| `definitions(classes...)` | All | Limits the worker to what these classes define |
+| `interceptor(interceptor)` / `plugin(plugin)` | None | [Below](#interceptors) |
+
+<$CodeSample path="java/worker/src/Workers.java" region="tuning" />
+
+The worker logs with `System.Logger`, under the name `io.orcher.Worker`. Without a logging library that takes it over, it goes to `java.util.logging`.
+
+### Keeping runs in memory
+
+By default a workflow's code is replayed from the start each time it goes on. With `maxLiveRuns`, that many waiting runs keep their code in memory and go on from where they were. It saves work for runs with a long history, and costs the memory that their code holds. A run that isn't in memory is replayed as before, so nothing depends on it.
+
+### Versioning releases
+
+`versionId` names the release that a worker runs, such as a git commit or an image tag. A run stays with its release, or [moves to the queue's current release](/guides/core/journaling/versioning#moving-open-runs) when that code can replay it. Set it on every worker of a queue or on none; see [Versioning](/guides/core/journaling/versioning).
+
+---
+
+## Graceful Shutdown
+
+`run` handles Ctrl+C and `SIGTERM` by itself, so a container needs no code for them. The worker takes no more work and lets what is running finish within `shutdownGraceTime`. After that, the threads of the tasks still running are interrupted, and `run` returns.
+
+`shutdown()` stops a worker from elsewhere in the program, and waits until it has stopped. A worker runs once: build another to start again.
+
+A task that a killed worker was running is retried on another worker. [Guarantees](/guides/core/guarantees#tasks-run-at-least-once) says how soon.
+
+---
+
+## Scaling
+
+Run more processes of the same worker, with the same namespace and task queue, to run more work at once. Raise `maxConcurrentTasks` when a process has CPU and memory to spare, and add processes when it doesn't. Tasks run on virtual threads, so a waiting one costs little.
+
+To keep some work apart, such as GPU tasks, put it in workflows with a task queue of their own, and run a separate worker for that queue. A workflow can start one as a child with `taskQueue`.
+
+---
+
+## Interceptors
+
+An interceptor wraps what the worker runs, for logging, tracing or access checks. Override the methods you need:
+
+<$CodeSample path="java/worker/src/Workers.java" region="interceptor" />
+
+- `task` wraps each attempt of a task, `workflow` a workflow's method, and `operation` an operation on an actor.
+- The first interceptor added is outermost.
+- `workflow` runs again on every replay, so it must be as deterministic as a workflow. Use `ctx.isReplaying()` to log or count something once.
+- One interceptor serves everything the worker runs at the same time, so it must allow that.
+
+---
+
+## Plugins
+
+A plugin packs tasks and interceptors together with the settings they need, such as access to a model. Its library declares the tasks in an interface, for workflows to call, and `setup` gives this worker the code:
+
+<$CodeSample path="java/worker/src/Workers.java" region="plugin" />
+
+The options chained in `setup` become the task's defaults for workflows on this worker. Two workers in one program can have the same plugin with different settings.
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/java/workflows): the workflow context
+- [Tasks](/guides/sdk/java/tasks): retries, heartbeats and cancellation
+- [Client](/guides/sdk/java/client): starting workflows
+- [Workers](/guides/operations/workers): running workers in operation
