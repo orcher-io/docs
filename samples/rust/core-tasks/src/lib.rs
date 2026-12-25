@@ -2,6 +2,7 @@
 
 pub mod configure;
 pub mod idempotent;
+pub mod limits;
 pub mod receipts;
 
 // [start:define]

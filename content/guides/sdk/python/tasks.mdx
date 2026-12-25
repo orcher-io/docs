@@ -90,6 +90,10 @@ A failure's type is the exception's class name (`CardDeclined`, not `payments.Ca
 
 When a task fails for good, the workflow's `execute_task` call raises [`TaskError`](/guides/sdk/python/workflows#when-a-task-fails).
 
+### Rate limits
+
+To keep calls within a provider's limits, chain `.rate_limit(key, cost=...)` on the call in the workflow. In the task, raise `RateLimitedError(retry_after, message)` from `orcher.errors` when the provider refuses, and use `ctx.record_rate_limit_use(tokens)` to report the tokens that were used. [Rate Limits](/guides/core/tasks/rate-limits) shows a full example and how to set the limits.
+
 ### Attempts
 
 `ctx.attempt` counts from 1, and `ctx.is_retry` is `True` from the second attempt on:
@@ -150,6 +154,8 @@ The engine accepts a single payload (one input, result or event) of up to **8 Mi
 | `ctx.is_retry` | `True` when `attempt > 1` |
 | `ctx.heartbeat_timeout` | The heartbeat timeout this attempt runs under, or `None` |
 | `ctx.start_to_close_timeout` | How long this attempt may run, or `None` |
+| `ctx.rate_limit` | The rate limit the workflow asked for, or `None` |
+| `ctx.record_rate_limit_use(used)` | Correct the expected cost to what was used |
 | `ctx.logger` | A `logging.LoggerAdapter` carrying `task_id`, `task_type`, `workflow_id` and `attempt` |
 | `ctx.info` | `TaskInfo`: `task_id`, `task_type`, `workflow_id`, `run_id`, `task_queue`, `namespace`, `attempt`, `scheduled_at`, `started_at`, `heartbeat_timeout`, `start_to_close_timeout` |
 

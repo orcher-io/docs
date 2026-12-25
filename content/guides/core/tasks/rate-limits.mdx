@@ -1,0 +1,117 @@
+---
+id: 'tasks-rate-limits'
+title: 'Rate Limits'
+description: "Keep tasks within a provider's limits: share requests and tokens per minute between workflows, and wait when the provider says so."
+sidebar_label: 'Rate Limits'
+---
+
+A model provider or another API allows only so many calls per minute. Your workflows run on many workers, so no single worker knows how much is left. The engine does: give each call a **key**, set limits for that key, and tasks wait in their queue until there is room. A waiting task doesn't take up a worker.
+
+This needs engine 0.7.15 or later, and Rust SDK 0.18.7, TypeScript SDK 0.5.26, Python SDK 0.5.5 or Go SDK 0.1.1.
+
+## Give the call a key
+
+The workflow names the key when it calls the task, and says how many tokens it expects the call to use:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/limits.rs" region="call" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/limits.ts" region="call" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/limits.py" region="call" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/limits.go" region="limit-call" />
+
+  </TabPanel>
+</Tabs>
+
+The key is any name you choose, such as `openai` or `openai/gpt-4o`. Every workflow in the same [namespace](/guides/api/namespaces) that uses the key shares its limits. If you limit only the number of calls, the expected use can be 0.
+
+## Set the limits
+
+A key has no limits until you set them on the namespace:
+
+| Setting | Limits |
+| --- | --- |
+| `rate_limit.<key>.requests_per_minute` | Tasks started per minute |
+| `rate_limit.<key>.tokens_per_minute` | Tokens used per minute, as your workflows and tasks report them |
+| `rate_limit.<key>.max_in_flight` | Tasks running at once |
+
+Engine 0.7.17 takes these settings only over gRPC. With [grpcurl](https://github.com/fullstorydev/grpcurl):
+
+```bash
+git clone --depth 1 https://github.com/orcher-io/protos.git
+
+grpcurl -plaintext -import-path protos/proto -proto namespace_service.proto \
+  -d '{
+    "name": "default",
+    "data": {
+      "rate_limit.openai.requests_per_minute": "500",
+      "rate_limit.openai.tokens_per_minute": "200000"
+    }
+  }' \
+  localhost:50051 orcher.v1.NamespaceService/UpdateNamespace
+```
+
+For an engine with TLS and API keys, leave out `-plaintext` and add `-H "authorization: Bearer $ORCHER_API_KEY"`. The key needs the `namespaces:manage` scope.
+
+- Values are strings. A value that isn't a number above 0 is ignored.
+- Each call **replaces all the settings** of the namespace, so always send the full list. The answer shows what is set now.
+- The engines pick up a change within about 5 seconds.
+
+## What the task does
+
+The task has two things to tell the engine: that the provider refused the call, and how many tokens the call really used.
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-tasks/src/limits.rs" region="task" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/limits.ts" region="task" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/limits.py" region="task" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/limits.go" region="limit-task" />
+
+  </TabPanel>
+</Tabs>
+
+**When the provider refuses a call**, usually with status 429, return the rate limit error with the time the provider asked for. No task with the same key starts until that time has passed. Then the task runs again, and the refused attempt doesn't count towards its maximum attempts. This works for a key without limits too.
+
+**When a call succeeds**, record the tokens it used. The engine took the expected number from the limit when the task started, and now corrects it. If the task records nothing, the expected number stands.
+
+## What to expect
+
+- **A full minute can be used at once.** With 10 requests per minute, the first 10 tasks start together, and then one starts every 6 seconds.
+- **One task can go over the token limit.** A task starts as long as any tokens are left, even if it expects to use more. The tasks after it wait longer.
+- **`max_in_flight` isn't exact.** In a test on engine 0.7.17, a limit of 1 sometimes let 4 tasks run at once. Don't use it to protect something that breaks when two tasks run together. An [actor](/guides/core/actors)'s exclusive operations run one at a time.
+- **Several engines share a limit.** Each takes an equal part of it, so the limit is used in full only when tasks reach all engines.
+
+---
+
+## Next Steps
+
+- [Task Configuration](/guides/core/tasks/configuration): retries, time limits and priority
+- [Idempotency](/guides/core/tasks/idempotency): make a repeated call safe
+- [Namespaces](/guides/api/namespaces): separate teams or environments, each with their own limits
