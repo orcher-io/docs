@@ -133,11 +133,6 @@ pub async fn order_orchestrator(
     if expedite.unwrap_or(false) {
         println!("Expedite requested - notifying child workflow");
 
-        // NOTE: sending events to a child from inside a workflow via the child
-        // handle is not yet implemented in the Rust SDK
-        // (`ChildWorkflowHandle::send_event` returns an unimplemented error).
-        // Deliver the event to the child from an external client instead,
-        // addressing it by the child's workflow id.
         child_handle.send_event("expedite", true).await?;
     }
 
@@ -245,9 +240,6 @@ class OrderOrchestrator {
     if (expedite) {
       console.log('Expedite requested - notifying child workflow');
 
-      // NOTE: ChildWorkflowHandle.sendEvent is not yet implemented in the TS
-      // SDK (it throws). Deliver the event to the child from an external client
-      // instead, addressing it by the child's workflow id.
       await childHandle.sendEvent('expedite', true);
     }
 

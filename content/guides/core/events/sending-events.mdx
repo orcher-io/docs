@@ -1,232 +1,67 @@
 ---
 id: 'events-sending'
-title: 'Sending Events & Signals'
-description: 'Learn how to send events between workflows and understand event buffering in Orcher.'
+title: 'Sending Events'
+description: 'Send events from a client, from a workflow to its child, and to any other workflow.'
 sidebar_label: 'Sending'
 ---
 
-## Workflow-to-Workflow Signals
+You can send an event to a running workflow from three places:
 
-Workflows coordinate by forwarding events to other workflows. In Python, a workflow can send an event to a child via `child_handle.send_event()` (Rust exposes the same on its child handle). In all languages, external systems and API handlers send events through the client-side workflow handle's `send_event()` / `sendEvent()`. This enables coordination patterns where a parent workflow controls child execution, or sibling workflows notify each other of progress.
+| From | How |
+| --- | --- |
+| Your application | A client, with the workflow ID. See [Send the event](/guides/core/events/receiving-events#send-the-event). |
+| A workflow, to a child it started | The child's handle, as shown below |
+| A workflow, to any other workflow | A task that uses a client, as described below |
 
-> **Note:** In the TypeScript SDK, child-handle event forwarding (`childHandle.sendEvent(...)`) is not yet implemented. Forward events to children via the client handle instead, or use Rust/Python for in-workflow child signaling.
+## From a parent to its child
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+Starting a child gives you a handle, and the handle sends events. Here the parent takes the payment while the child prepares the parcel, and tells the child once the money is in:
 
-<TabPanel id="rust" label="Rust">
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use std::time::Duration;
+<$CodeSample path="rust/core-workflows/src/events.rs" region="child" />
 
-#[task]
-pub async fn expedited_fulfillment(_ctx: TaskContext, order_id: String) -> Result<()> { /* ... */ }
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-#[task]
-pub async fn standard_fulfillment(_ctx: TaskContext, order_id: String) -> Result<()> { /* ... */ }
+<$CodeSample path="typescript/src/core-workflows/events.ts" region="child" />
 
-// Child workflow that can be expedited via event
-#[workflow]
-pub async fn fulfillment_workflow(
-    ctx: WorkflowContext,
-    order_id: String,
-) -> Result<FulfillmentResult> {
-    // Check for expedite event (5 minute window)
-    let expedite: Option<bool> = ctx
-        .wait_for_event_with_timeout("expedite", Duration::from_secs(300))
-        .await?;
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-    if expedite.unwrap_or(false) {
-        ctx.execute_task(expedited_fulfillment, order_id).await?;
-    } else {
-        ctx.execute_task(standard_fulfillment, order_id).await?;
-    }
+<$CodeSample path="python/core_workflows/events.py" region="child" />
 
-    Ok(FulfillmentResult { completed: true })
-}
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-// Parent workflow that controls the child
-#[workflow]
-pub async fn parent_workflow(
-    ctx: WorkflowContext,
-    order_id: String,
-) -> Result<ParentResult> {
-    // Start child workflow
-    let child_handle = ctx
-        .start_child_workflow("fulfillment_workflow", order_id.clone())
-        .await?;
+<$CodeSample path="go/firstworkflow/events.go" region="child" />
 
-    // Wait for an external expedite request (1 minute window)
-    let expedite: Option<bool> = ctx
-        .wait_for_event_with_timeout("expedite_request", Duration::from_secs(60))
-        .await?;
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-    if expedite.unwrap_or(false) {
-        // Forward the expedite signal to the child workflow
-        child_handle.send_event("expedite", true).await?;
-    }
+<$CodeSample path="java/core-workflows/src/Sales.java" region="child" />
 
-    // Wait for child to complete
-    let result = child_handle.result::<FulfillmentResult>().await?;
-
-    Ok(ParentResult {
-        order_id,
-        expedited: expedite.unwrap_or(false),
-        child_completed: result.completed,
-    })
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, Tasks, Task, WorkflowContext, TaskContext, Duration, createTaskRefs } from '@orcher/sdk';
-
-@Tasks({ taskQueue: 'fulfillment' })
-class FulfillmentTasks {
-  @Task()
-  async expeditedFulfillment(ctx: TaskContext, orderId: string): Promise<void> { /* ... */ }
-
-  @Task()
-  async standardFulfillment(ctx: TaskContext, orderId: string): Promise<void> { /* ... */ }
-}
-
-const tasks = createTaskRefs(FulfillmentTasks);
-
-// Child workflow that can be expedited via event
-@Workflow()
-class FulfillmentWorkflow {
-  async run(ctx: WorkflowContext, orderId: string): Promise<FulfillmentResult> {
-    // Check for expedite event (5 minute window)
-    const expedite = await ctx.waitForEventWithTimeout<boolean>('expedite', Duration.fromMinutes(5));
-
-    if (expedite) {
-      await ctx.executeTask(tasks.expeditedFulfillment, orderId);
-    } else {
-      await ctx.executeTask(tasks.standardFulfillment, orderId);
-    }
-
-    return { completed: true };
-  }
-}
-
-// Parent workflow that controls the child
-@Workflow()
-class ParentWorkflow {
-  async run(ctx: WorkflowContext, orderId: string): Promise<ParentResult> {
-    // Start child workflow
-    const childHandle = await ctx.startChildWorkflow('fulfillmentWorkflow', orderId);
-
-    // Wait for an external expedite request (1 minute window)
-    const expedite = await ctx.waitForEventWithTimeout<boolean>('expedite_request', Duration.fromMinutes(1));
-
-    if (expedite) {
-      // NOTE: child-handle event forwarding is not yet implemented in the
-      // TypeScript SDK (childHandle.sendEvent throws "not implemented").
-      // Forward events to the child via the client handle instead, or use
-      // the Rust/Python SDK for in-workflow child signaling.
-    }
-
-    // Wait for child to complete
-    const result = await childHandle.result<FulfillmentResult>();
-
-    return {
-      orderId,
-      expedited: expedite || false,
-      childCompleted: result.completed,
-    };
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from datetime import timedelta
-from dataclasses import dataclass
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-
-@dataclass
-class FulfillmentResult:
-    completed: bool
-
-
-@dataclass
-class ParentResult:
-    order_id: str
-    expedited: bool
-    child_completed: bool
-
-
-@task
-async def expedited_fulfillment(ctx: TaskContext, order_id: str) -> None:
-    ...
-
-@task
-async def standard_fulfillment(ctx: TaskContext, order_id: str) -> None:
-    ...
-
-
-# Child workflow that can be expedited via event
-@workflow
-async def fulfillment_workflow(ctx: WorkflowContext, order_id: str) -> FulfillmentResult:
-    # Check for expedite event (5 minute window)
-    expedite = await ctx.wait_for_event_with_timeout("expedite", timedelta(minutes=5))
-
-    if expedite:
-        await ctx.execute_task(expedited_fulfillment, arg=order_id)
-    else:
-        await ctx.execute_task(standard_fulfillment, arg=order_id)
-
-    return FulfillmentResult(completed=True)
-
-
-# Parent workflow that controls the child
-@workflow
-async def parent_workflow(ctx: WorkflowContext, order_id: str) -> ParentResult:
-    # Start child workflow
-    child_handle = await ctx.start_child_workflow("fulfillment_workflow", args=(order_id,))
-
-    # Wait for an external expedite request (1 minute window)
-    expedite = await ctx.wait_for_event_with_timeout(
-        "expedite_request", timedelta(minutes=1)
-    )
-
-    if expedite:
-        # Forward the expedite signal to the child workflow
-        await child_handle.send_event("expedite", True)
-
-    # Wait for child to complete
-    result = await child_handle.result()
-
-    return ParentResult(
-        order_id=order_id,
-        expedited=bool(expedite),
-        child_completed=result["completed"],
-    )
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
 
----
+The send is recorded in the parent's journal, so a replay doesn't send the event again.
 
-## Event Buffering
+The parent isn't told whether the event arrived. If the child has already finished, the event does nothing and the parent goes on. When the parent has to know, let it wait for the child's result.
 
-Events are automatically buffered if they arrive before the workflow calls `wait_for_event()`. This means the order of "send" and "wait" doesn't matter — the event is never lost. On replay, buffered events are replayed from the journal.
+A child has no handle to its parent. It reports back with its result, or in the way that the next section describes.
+
+## To any other workflow
+
+Use a client in a task, and send the event there as your application would. The task fails if the workflow doesn't exist or has finished, so you see it when an event has nowhere to go.
+
+A task can run more than once, and each send is one event. If the task's worker stops right after sending, the other workflow gets the event twice. Put an ID in the event's value, so that the receiver can skip one it has seen.
+
+In Python, a workflow can also call `ctx.send_event(workflow_id, name, data)`. Like the send to a child, it is journaled and says nothing when the event has nowhere to go.
+
+## Before or after the wait
+
+An event may arrive before the workflow waits for it. It is kept in the journal, and each wait takes the oldest event of its name:
 
 <StepsDiagram
   label="Three orderings of sending an event and waiting for it: the event first, the wait first, and two events of the same name"
@@ -234,24 +69,24 @@ Events are automatically buffered if they arrive before the workflow calls `wait
     {
       title: 'Event before the wait',
       steps: [
-        { title: 'Client sends "approve"', note: 'kept in the journal' },
-        { title: 'wait_for_event()', note: 'returns at once', code: true, accent: true },
+        { title: 'A client sends "approve"', note: 'kept in the journal' },
+        { title: 'The workflow waits', note: 'goes on at once', accent: true },
       ],
     },
     {
       title: 'Event after the wait',
       steps: [
-        { title: 'wait_for_event()', note: 'the workflow suspends', code: true },
-        { title: 'Client sends "approve"', note: 'the workflow resumes', accent: true },
+        { title: 'The workflow waits', note: 'it holds no worker' },
+        { title: 'A client sends "approve"', note: 'the workflow resumes', accent: true },
       ],
     },
     {
       title: 'Two events, one name',
       steps: [
-        { title: 'Client sends event 1', note: 'kept' },
-        { title: 'Client sends event 2', note: 'kept' },
-        { title: 'wait_for_event()', note: 'returns event 1', code: true, accent: true },
-        { title: 'wait_for_event()', note: 'returns event 2', code: true, accent: true },
+        { title: 'A client sends event 1', note: 'kept' },
+        { title: 'A client sends event 2', note: 'kept' },
+        { title: 'The workflow waits', note: 'gets event 1', accent: true },
+        { title: 'The workflow waits', note: 'gets event 2', accent: true },
       ],
     },
   ]}
@@ -261,18 +96,6 @@ Events are automatically buffered if they arrive before the workflow calls `wait
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/events/receiving-events" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Receiving Events</h3>
-      <p className="text-sm text-foreground-light">Wait for events, use timeouts, and handle multi-step approval chains</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/events/patterns" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Event Patterns</h3>
-      <p className="text-sm text-foreground-light">Human approval, webhook callbacks, and dynamic workflow control</p>
-    </div>
-  </Link>
-</div>
+- [Receiving Events](/guides/core/events/receiving-events): wait for events, with or without a deadline
+- [Event Patterns](/guides/core/events/patterns): approvals, webhooks and control of a running workflow
+- [Parent-Child Orchestration](/guides/patterns/parent-child): split work over several workflows
