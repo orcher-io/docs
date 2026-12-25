@@ -70,8 +70,7 @@ spec:
 ### When to Scale
 
 **Scale up when:**
-- Ready work waits longer and longer (`orcher_tasks_oldest_ready_seconds`)
-- Task latency exceeds your SLA (`orcher_schedule_to_start_seconds`)
+- Ready work waits longer and longer, or longer than you accept (`orcher_tasks_oldest_ready_seconds`)
 - CPU usage is above 70% across workers
 
 **Scale down when:**

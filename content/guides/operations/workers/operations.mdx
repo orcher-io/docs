@@ -49,7 +49,6 @@ orcher queue stats orders
 | Metric | What It Tells You |
 |--------|------------------|
 | `orcher_tasks_oldest_ready_seconds` | How long the oldest ready task has waited. If it grows, workers can't keep up |
-| `orcher_schedule_to_start_seconds` | Time until a worker picks up a task, by queue |
 | `orcher_task_duration_seconds` | How long tasks take — watch for regressions |
 | `orcher_poll_success_total` | Polls that returned work — low ratio means workers are idle |
 | `orcher_poll_timeout_total` | Polls that timed out — high count is normal when idle |
@@ -60,12 +59,16 @@ orcher queue stats orders
 
 ### Worker Can't Connect
 
-```bash
-# Verify orchestrator is running and reachable
-grpcurl -plaintext localhost:50051 list
+Run this where the worker runs, with the worker's server URL:
 
-# Common mistake: using the REST port (8080) instead of the gRPC port (50051)
+```bash
+orcher namespace list --server http://localhost:50051
 ```
+
+- `Cannot reach the ORCHER orchestrator` means that nothing answers at that address. Check that the engine runs, and that no firewall or network policy is in between.
+- `mapped from HTTP status code 404` means that the address is the REST port (8080). Workers use the gRPC port (50051).
+
+If the engine asks for API keys, set the worker's key in `ORCHER_API_KEY` first.
 
 ### Tasks Not Being Picked Up
 
