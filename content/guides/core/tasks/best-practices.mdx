@@ -53,6 +53,7 @@ A worker runs many tasks at once. Heavy computing, or a library that waits witho
 - **TypeScript:** move heavy computing to a worker thread.
 - **Python:** write the task as a [plain function](/guides/sdk/python/tasks), without `async`, and the worker runs it in a thread. That page also covers heavy computing.
 - **Go:** nothing to do, because each task has its own goroutine.
+- **Java:** each task has its own [virtual thread](/guides/sdk/java/tasks#defining-a-task), so waiting is fine. Move heavy computing to a thread pool of your own, because virtual threads share a few threads of the machine.
 
 ---
 

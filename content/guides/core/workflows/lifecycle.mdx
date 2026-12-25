@@ -52,7 +52,7 @@ A final status never changes. After the last two, the same workflow ID goes on i
 
 - **Failure:** a failed workflow isn't started again unless you start it with a retry policy. With one, the engine starts a new run for each attempt, and the runs before the last show `RESTARTED_FRESH`. Most workflows don't need this, because each [task is retried](/guides/core/tasks/configuration) by itself.
 - **Time limits:** a run has none unless you set one. The engine can take a few seconds to notice that a limit has passed.
-- **Restarting fresh:** a workflow that runs for a very long time does this itself, to keep its journal short. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows) and [Go](/guides/sdk/go/workflows).
+- **Restarting fresh:** a workflow that runs for a very long time does this itself, to keep its journal short. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) and [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
 
 ## Check on a run
 

@@ -121,7 +121,7 @@ This is safe to replay, because the choice depends on a task's result, and repla
 
 Each task has its own entry in the journal. If a worker stops at the 50th order of 100, the workflow continues there.
 
-Every step makes the journal longer, and replay reads all of it. A workflow that loops for a very long time should start over with an empty journal now and then: see [Rust](/guides/sdk/rust/workflows#restarting-with-a-fresh-history), [TypeScript](/guides/sdk/typescript/workflows#restarting-with-a-fresh-journal), [Python](/guides/sdk/python/workflows#restart-with-fresh-history) or [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history).
+Every step makes the journal longer, and replay reads all of it. A workflow that loops for a very long time should start over with an empty journal now and then: see [Rust](/guides/sdk/rust/workflows#restarting-with-a-fresh-history), [TypeScript](/guides/sdk/typescript/workflows#restarting-with-a-fresh-journal), [Python](/guides/sdk/python/workflows#restart-with-fresh-history), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) or [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
 
 ## Handle a task that fails
 
