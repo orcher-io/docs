@@ -1,0 +1,77 @@
+---
+id: 'compatibility'
+title: 'Compatibility and Support'
+description: 'Which engine and SDK versions work together, how long a version gets fixes, and what an upgrade may change'
+sidebar_label: 'Compatibility and Support'
+---
+
+This page says what you can rely on when you upgrade Orcher.
+
+<Admonition type="note" title="These rules start with 1.0">
+
+Orcher isn't at 1.0 yet, and no component promises these rules today. They are here so that you can plan with them. The engine reaches 1.0 first, and each SDK follows when it's ready. Until then, see [Before 1.0](#before-10).
+
+</Admonition>
+
+## In short
+
+| | From 1.0 |
+| --- | --- |
+| Old SDK with a new engine | An engine accepts every SDK release of the last 12 months |
+| New SDK with an old engine | An SDK works with the current engine minor and the two before it |
+| Runs that are open while you upgrade | They continue and finish |
+| Upgrade the engine | One minor version at a time |
+| Go back | To the previous minor version, without restoring a backup |
+| Fixes for the previous minor version | Security and data loss, for 6 months |
+| Removing something | Only in a new major version, after at least two minor versions and 6 months of notice |
+
+For example, when engine 1.4 is the newest, a new SDK release works with engines 1.2, 1.3 and 1.4. An SDK that you installed 11 months ago still works with 1.4.
+
+## Version numbers
+
+The engine, the SDKs and the CLI follow [semantic versioning](https://semver.org), each with its own number:
+
+- **A patch**, such as 1.4.1 to 1.4.2, fixes problems. It's always safe to install.
+- **A minor**, such as 1.4 to 1.5, adds features. Your code keeps working.
+- **A major**, such as 1 to 2, may remove what was deprecated.
+
+Each SDK's guide will say which engine versions it supports.
+
+## The API
+
+Within a major version, the gRPC and REST APIs get no breaking change. Something that will be removed is first marked as deprecated and listed in [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md). It then keeps working for at least two minor versions and at least 6 months, and goes away only in the next major version.
+
+## Open runs
+
+A run can start on one version and finish on a newer one, of the engine and of the SDK, as long as the two work together by the rules above.
+
+This is about new versions of Orcher. When you change your own workflow's code, use [versioning](/guides/core/journaling/versioning).
+
+## Upgrade and go back
+
+Upgrade the engine one minor version at a time: from 1.2 to 1.3, then to 1.4. The previous minor version always runs on the new version's database schema, so you can put it back without restoring a backup.
+
+[Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) has the steps.
+
+## Fixes
+
+The newest minor version gets all fixes. When a new minor version comes out, the one before it gets fixes for security problems and data loss for 6 more months.
+
+## What the rules don't cover
+
+- **Experimental features.** They are labelled as experimental in the docs and in the API. They can change or go away in any release until the label is removed.
+- **`sdk-core`.** This is the library that the SDKs are built on. Its Rust API can change at any time, so build on an SDK instead.
+
+## Before 1.0
+
+Today, any release can contain breaking changes.
+
+- **Use versions that are tested together.** [Guarantees](/guides/core/guarantees#releases-and-upgrades) lists the current set. Other combinations are not tested.
+- **Read [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md) before each engine upgrade.** It names what changed and what you have to do.
+- **Run the latest release.** Fixes go only into the next one.
+
+## Next steps
+
+- [Guarantees](/guides/core/guarantees): what the engine promises about your workflows
+- [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades): move the engine to a new version
+- [Versioning](/guides/core/journaling/versioning): change workflow code while runs are open
