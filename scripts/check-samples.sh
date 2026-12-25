@@ -13,7 +13,7 @@
 #   ts      tsc --noEmit over samples/typescript
 #   python  compileall + mypy (strict) over each samples/python/<topic>/
 #   go      go vet and go test over the samples/go module
-#   java    mvn compile over samples/java (warnings are errors)
+#   java    mvn test over samples/java (warnings are errors)
 #   cli     every `orcher ...` line in a shell block names a real subcommand
 #           and real flags (scripts/check-fences.mjs --cli)
 #
@@ -186,18 +186,20 @@ go_samples() {
 # --- java ------------------------------------------------------------------
 java_samples() {
   need mvn java SKIP_JAVA
-  local version page="$ROOT/content/guides/sdk/java/index.mdx" log attempt
+  local version wrong log attempt pages="$ROOT/content/guides/sdk/java"
   version="$(sed -n 's|.*<orcher.version>\(.*\)</orcher.version>.*|\1|p' "$SAMPLES/java/pom.xml")"
   echo "io.orcher:orcher-sdk $version"
   # The installation steps name the version that the samples are checked with.
-  if [ "$(grep -cE "(orcher-(sdk|processor):|<version>)$version\b" "$page")" -ne 4 ]; then
-    echo "check-samples: $page doesn't install $version, which samples/java/pom.xml uses" >&2
+  wrong="$(grep -rnE '(io\.orcher:orcher-[a-z]+:|<version>)[0-9]' "$pages" | grep -vF "$version" || true)"
+  if [ -n "$wrong" ]; then
+    echo "check-samples: these lines don't install $version, which samples/java/pom.xml uses:" >&2
+    echo "$wrong" >&2
     return 1
   fi
   log="$(mktemp)"
   for attempt in 1 2 3; do
     if mvn --batch-mode --no-transfer-progress --update-snapshots --quiet \
-      --file "$SAMPLES/java/pom.xml" clean compile 2>&1 | tee "$log"; then
+      --file "$SAMPLES/java/pom.xml" clean test 2>&1 | tee "$log"; then
       rm -f "$log"
       return 0
     fi

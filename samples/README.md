@@ -10,7 +10,7 @@ here as a real source file and is compiled against the **published** SDKs by
 | TypeScript | `@orcher/sdk` 0.5 (npm)                  | `tsc --noEmit` over `typescript/`     |
 | Python     | `orcher-sdk` 0.5 (PyPI)                  | `compileall` + `mypy --strict` per `python/<topic>/` |
 | Go         | `github.com/orcher-io/sdk-go` 0.1        | `gofmt`, `go vet` and `go test` over the `go/` module |
-| Java       | `io.orcher:orcher-sdk` 0.1 (Maven Central) | `mvn compile` over `java/`, warnings are errors |
+| Java       | `io.orcher:orcher-sdk` 0.1 (Maven Central) | `mvn test` over `java/`, warnings are errors |
 | CLI        | `orcher` (the CLI on `PATH`, or `$ORCHER_CLI`) | every `orcher ...` line in a shell block must be a real subcommand with real flags |
 
 ## Adding a sample to a page
@@ -27,7 +27,8 @@ here as a real source file and is compiled against the **published** SDKs by
      (`from tasks import charge`), as in a user's project.
    - Go: `go/<topic>/<file>.go`, a package of the `shop` module per topic, so
      names don't clash across topics. Programs go in `go/cmd/<name>/main.go`.
-   - Java: `java/<topic>/src/<Class>.java` in the package `shop`. Each topic is a
+   - Java: `java/<topic>/src/<Class>.java` in the package `shop`, and tests in
+     `java/<topic>/test/`. Each topic is a
      Maven module, listed in `java/pom.xml`, because the names of tasks and
      workflows are unique within a program.
 
@@ -127,7 +128,7 @@ space; the Rust target is the big one. `rust/Cargo.lock` and
 bump the SDK versions deliberately (`cargo update -p orcher-sdk`,
 `npm install @orcher/sdk@latest`, `requirements.txt`,
 `go get github.com/orcher-io/sdk-go@latest`, `orcher.version` in `java/pom.xml`
-and in the Java guide's installation steps).
+and in the steps of the Java guide's overview and testing pages).
 
 `typescript/` is an npm project, not part of the site's pnpm workspace, and
 its `.npmrc` pins the `@orcher` scope to the public npm registry so the check

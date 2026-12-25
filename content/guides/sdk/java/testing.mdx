@@ -1,0 +1,106 @@
+---
+id: java-testing
+title: Testing
+description: Test Java SDK workflows in memory with orcher-testing — mocked tasks, events, a clock that moves by itself, and tasks and actors on their own
+sidebar_label: 'Testing'
+---
+
+`io.orcher:orcher-testing` runs workflows in memory, with no engine and no worker. Tasks are given their answers, and the clock moves by itself, so a workflow that waits for days is tested in milliseconds. It works with any test framework. The examples use JUnit.
+
+Add it for tests, with the version of `orcher-sdk`:
+
+```kotlin
+testImplementation("io.orcher:orcher-testing:0.1.0")
+```
+
+```xml
+<dependency>
+  <groupId>io.orcher</groupId>
+  <artifactId>orcher-testing</artifactId>
+  <version>0.1.0</version>
+  <scope>test</scope>
+</dependency>
+```
+
+The examples test this workflow, which refunds an order and asks for approval first when the amount is large:
+
+<$CodeSample path="java/testing/src/Refunds.java" region="workflow" />
+
+---
+
+## Testing a Workflow
+
+<$CodeSample path="java/testing/test/RefundsTest.java" region="mocked" />
+
+`executeWorkflow` runs a workflow to its end and returns its result. The workflow's code runs again from its start at every step, as it may on a worker, so code that isn't deterministic fails its test.
+
+---
+
+## Mocking Tasks
+
+`env.mockTask(task)` says what a task answers. The compiler checks the answer against the task's types. A task with no mock fails the workflow's call.
+
+| Method | The task |
+|--------|----------|
+| `returns(value)` | Returns this on every call |
+| `returnsSequence(values...)` | Returns the next value on each call, and fails after the last |
+| `withFn(answer)` | Returns what a function makes of its input |
+| `failsWith(exception)` | Fails every call |
+| `after(duration)` | Answers this much later on the clock |
+
+A failure is retried as the task's retry policy says, and then reaches the workflow, so you can test how the workflow handles it:
+
+<$CodeSample path="java/testing/test/RefundsTest.java" region="failure" />
+
+The mock also sees the calls: `callCount()` is how many times the task ran, and `calls()` the input of each time. `env.mockChildWorkflow(workflow)` does for a child workflow what `mockTask` does for a task; a child with no mock runs its own code.
+
+---
+
+## Events, Queries and Updates
+
+`startWorkflow` runs a workflow until it waits, and returns a handle to work with it:
+
+<$CodeSample path="java/testing/test/RefundsTest.java" region="events" />
+
+The handle also has `update`, `cancel`, `terminate`, `status` and `getState`.
+
+---
+
+## Time
+
+The environment has a clock of its own. When everything in the workflow waits for the clock, `executeWorkflow` and `result` move it on:
+
+<$CodeSample path="java/testing/test/RefundsTest.java" region="time" />
+
+`env.advanceTime(duration)` moves the clock yourself, after `startWorkflow`, to look at the workflow part of the way. `env.setCurrentTime(time)` sets it before a workflow that reads the time starts.
+
+---
+
+## Testing a Task
+
+A task is a method, so call it. `TestTaskContext` is the context to call it with, and sees what the task did with it:
+
+<$CodeSample path="java/testing/test/RefundsTest.java" region="task" />
+
+`ctx.cancel()` cancels the task and interrupts its thread, `heartbeatDetails(type)` reads its progress, `streamValues(name, type)` what it wrote to a stream, and `usage()` the tokens it recorded.
+
+---
+
+## Actors
+
+`TestActor.of(object, key)` is one actor in memory, which keeps its state between operations:
+
+<$CodeSample path="java/testing/test/RefundsTest.java" region="actor" />
+
+---
+
+## What It Doesn't Cover
+
+Nothing goes through an engine or over the network, so a test doesn't show that a worker is connected, serves the right queue or has the options you meant. For that, run a worker and a client against a [local engine](/guides/local-development/getting-started), in one test or in a program of their own.
+
+---
+
+## Next Steps
+
+- [Workflows](/guides/sdk/java/workflows): the behavior under test
+- [Tasks](/guides/sdk/java/tasks): retries and errors
