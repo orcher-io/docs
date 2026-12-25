@@ -495,18 +495,7 @@ export const developerGuides: NavMenuConstant = {
             { name: 'Best Practices', url: '/guides/patterns/parent-child/best-practices' },
           ],
         },
-        {
-          name: 'Saga & Compensation',
-          url: '/guides/patterns/saga',
-          items: [
-            { name: 'Overview', url: '/guides/patterns/saga' },
-            { name: 'Coordinator Pattern', url: '/guides/patterns/saga/coordinator' },
-            { name: 'Parallel Saga', url: '/guides/patterns/saga/parallel' },
-            { name: 'Forward Recovery', url: '/guides/patterns/saga/forward-recovery' },
-            { name: 'Event-Driven', url: '/guides/patterns/saga/event-driven' },
-            { name: 'Best Practices', url: '/guides/patterns/saga/best-practices' },
-          ],
-        },
+        { name: 'Saga & Compensation', url: '/guides/patterns/saga' },
         {
           name: 'Fan-Out/Fan-In',
           url: '/guides/patterns/fan-out-fan-in',
