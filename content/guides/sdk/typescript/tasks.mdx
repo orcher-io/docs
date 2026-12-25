@@ -109,6 +109,10 @@ Or mark one error as final, whatever the policy says, by setting `nonRetryable: 
 
 <$CodeSample path="typescript/src/tasks/functional.ts" region="mark-final" />
 
+### Rate limits
+
+To keep calls within a provider's limits, chain `.rateLimit(key, cost)` on the call in the workflow. In the task, throw `new RateLimitedError(milliseconds, message)` when the provider refuses, and use `ctx.recordRateLimitUse(tokens)` to report the tokens that were used. [Rate Limits](/guides/core/tasks/rate-limits) shows a full example and how to set the limits.
+
 ### Idempotency
 
 Tasks run at least once: an attempt can do its work and then fail to report it, and run again.
@@ -168,6 +172,8 @@ Or wait on the cancellation token, for example to abort a request in flight:
 | `ctx.heartbeatWithDetails(details)` | The same, with JSON-serializable progress details |
 | `ctx.isCancelled()` | Whether the engine has asked the attempt to stop |
 | `ctx.cancellationToken()` | A token with `isCancelled` and `waitForCancellation()` |
+| `ctx.rateLimit()` | The rate limit the workflow asked for, or `undefined` |
+| `ctx.recordRateLimitUse(used)` | Correct the expected cost to what was used |
 | `ctx.logger()` | A logger that prefixes each line with the task's metadata |
 | `ctx.taskId()` / `ctx.runId()` | The task's id and its run's id |
 

@@ -67,6 +67,10 @@ Retry policies and timeouts are looked up by task name on the worker that runs t
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="foreign-errors" />
 
+### Rate limits
+
+To keep calls within a provider's limits, chain `.rate_limit(key, cost)` on the call in the workflow. In the task, return `TaskError::rate_limited(retry_after, message)` when the provider refuses, and use `ctx.record_rate_limit_use(tokens)` to report the tokens that were used. [Rate Limits](/guides/core/tasks/rate-limits) shows a full example and how to set the limits.
+
 ---
 
 ## Task Groups
@@ -148,6 +152,8 @@ A task's input and result are each limited by the engine to 8 MiB by default. A 
 | `attempt()` / `is_retry()` | Attempt number from 1; whether this is a retry |
 | `workflow_id()` / `run_id()` / `task_id()` | Identifiers; `task_id()` is stable across attempts |
 | `heartbeat_timeout()` | The heartbeat timeout this attempt was given |
+| `rate_limit()` | The rate limit the workflow asked for, if any |
+| `record_rate_limit_use(used)` | Correct the expected cost to what was used |
 | `logger()` | The task's identifiers, for structured logging |
 
 ---

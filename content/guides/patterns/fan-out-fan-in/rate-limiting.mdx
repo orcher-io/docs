@@ -7,6 +7,8 @@ sidebar_label: 'Rate Limiting'
 
 ## Fan-Out with Rate Limiting
 
+This page limits how many tasks **one workflow** runs at once. To share a provider's limit between all workflows, use [Rate Limits](/guides/core/tasks/rate-limits).
+
 When calling external APIs or databases, unbounded parallelism can overwhelm downstream systems — triggering rate limits, connection pool exhaustion, or service degradation. Rate-limited fan-out processes items in fixed-size batches, waiting for each batch to complete before starting the next. This gives you predictable resource usage while still benefiting from parallelism within each batch.
 
 <div className="not-prose my-8 max-w-sm mx-auto">
