@@ -1,7 +1,7 @@
 ---
 id: 'quickstart'
 title: 'Quickstart'
-description: 'Your first crash-proof workflow in five minutes, in Python, TypeScript, Rust or Go.'
+description: 'Your first crash-proof workflow in five minutes, in Python, TypeScript, Rust, Go or Java.'
 ---
 
 Start an Orcher engine on your machine, run a workflow, then crash its worker halfway through and watch the workflow finish anyway. Everything here comes from the public [quickstart repository](https://github.com/orcher-io/quickstart).
@@ -19,7 +19,7 @@ The engine records every step as it finishes, and keeps the timer itself, so no 
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) with Compose v2
-- For the language you pick: Python 3.11 or later, Node.js 22 or later, stable Rust, or Go 1.27 or later
+- For the language you pick: Python 3.11 or later, Node.js 22 or later, stable Rust, Go 1.27 or later, or Java 21 or later with [Maven](https://maven.apache.org/install.html)
 
 ## 1. Start the engine
 
@@ -63,7 +63,7 @@ pip install -r requirements.txt
 python worker.py
 ```
 
-The workflow and its tasks, from [`python/worker.py`](https://github.com/orcher-io/quickstart/blob/5f6f1fc14917c3662fcf065cc105ce3a2597cb65/python/worker.py):
+The workflow and its tasks, from [`python/worker.py`](https://github.com/orcher-io/quickstart/blob/3e1894063e7f42ce85166d123c02cf45889f0336/python/worker.py):
 
 <$CodeSample path="python/quickstart/worker.py" region="workflow" />
 
@@ -78,7 +78,7 @@ npm run build
 npm run worker
 ```
 
-The workflow and its tasks, from [`typescript/src/worker.ts`](https://github.com/orcher-io/quickstart/blob/5f6f1fc14917c3662fcf065cc105ce3a2597cb65/typescript/src/worker.ts):
+The workflow and its tasks, from [`typescript/src/worker.ts`](https://github.com/orcher-io/quickstart/blob/3e1894063e7f42ce85166d123c02cf45889f0336/typescript/src/worker.ts):
 
 <$CodeSample path="typescript/src/quickstart/worker.ts" region="workflow" />
 
@@ -91,7 +91,7 @@ cd rust
 cargo run --bin worker
 ```
 
-The workflow and its tasks, from [`rust/src/bin/worker.rs`](https://github.com/orcher-io/quickstart/blob/5f6f1fc14917c3662fcf065cc105ce3a2597cb65/rust/src/bin/worker.rs):
+The workflow and its tasks, from [`rust/src/bin/worker.rs`](https://github.com/orcher-io/quickstart/blob/3e1894063e7f42ce85166d123c02cf45889f0336/rust/src/bin/worker.rs):
 
 <$CodeSample path="rust/quickstart/src/bin/worker.rs" region="workflow" />
 
@@ -104,9 +104,22 @@ cd go
 go run ./worker
 ```
 
-The workflow and its tasks, from [`go/order/order.go`](https://github.com/orcher-io/quickstart/blob/5f6f1fc14917c3662fcf065cc105ce3a2597cb65/go/order/order.go):
+The workflow and its tasks, from [`go/order/order.go`](https://github.com/orcher-io/quickstart/blob/3e1894063e7f42ce85166d123c02cf45889f0336/go/order/order.go):
 
 <$CodeSample path="go/quickstart/main.go" region="workflow" />
+
+</TabPanel>
+
+<TabPanel id="java" label="Java">
+
+```bash
+cd java
+mvn -q compile exec:java@worker
+```
+
+The workflow and its tasks, from [`Orders.java`](https://github.com/orcher-io/quickstart/blob/3e1894063e7f42ce85166d123c02cf45889f0336/java/src/main/java/quickstart/Orders.java):
+
+<$CodeSample path="java/quickstart/src/Orders.java" region="workflow" />
 
 </TabPanel>
 
@@ -117,10 +130,11 @@ The workflow and its tasks, from [`go/order/order.go`](https://github.com/orcher
 In a second terminal, in the same directory, start an order and wait for it:
 
 ```bash
-python start.py                # Python
-npm run start-workflow         # TypeScript
-cargo run --bin start          # Rust
-go run ./start                 # Go
+python start.py                 # Python
+npm run start-workflow          # TypeScript
+cargo run --bin start           # Rust
+go run ./start                  # Go
+mvn -q compile exec:java@start  # Java
 ```
 
 The worker prints `charged order-…`, then `shipped order-…` ten seconds later, and the starter prints the workflow's result:
@@ -137,13 +151,13 @@ result: charged order-3f9c1a7e, then shipped order-3f9c1a7e
 3. The starter keeps waiting: the order is safe in the engine, not in the worker. Start the worker again, as in step 2.
 4. The new worker prints `shipped order-…` once the ten seconds are up, and the starter prints the result. It never prints `charged` again: the charge already happened, so the workflow resumes after it.
 
-[`scripts/kill-and-resume.sh`](https://github.com/orcher-io/quickstart/blob/5f6f1fc14917c3662fcf065cc105ce3a2597cb65/scripts/kill-and-resume.sh) does the same with `kill -9`, and fails unless the order was charged exactly once and shipped by the second worker:
+[`scripts/kill-and-resume.sh`](https://github.com/orcher-io/quickstart/blob/3e1894063e7f42ce85166d123c02cf45889f0336/scripts/kill-and-resume.sh) does the same with `kill -9`, and fails unless the order was charged exactly once and shipped by the second worker:
 
 ```bash
-scripts/kill-and-resume.sh python    # or typescript, rust, or go
+scripts/kill-and-resume.sh python    # or typescript, rust, go, or java
 ```
 
-It runs the examples from their directories, so install them first, as in step 2 (for Rust, `cargo build --bins`; for Go, `mkdir -p bin && go build -o bin/ ./...`; for Python, set `PYTHON` to your virtualenv's interpreter if it isn't active).
+It runs the examples from their directories, so install them first, as in step 2 (for Rust, `cargo build --bins`; for Go, `mkdir -p bin && go build -o bin/ ./...`; for Java, `mvn package`; for Python, set `PYTHON` to your virtualenv's interpreter if it isn't active).
 
 When you're done, `docker compose down -v` stops the engine and deletes its data.
 
