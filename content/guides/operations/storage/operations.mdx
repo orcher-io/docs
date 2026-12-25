@@ -116,7 +116,15 @@ task_executions = 90
 outbox_queue = 7
 ```
 
-A run's age counts from the moment it ended, and an open run keeps its whole history however old it is. Runs that were completed, failed or cancelled are deleted. In engine 0.7.17, the rows of runs that ended another way, such as terminated ones, stay.
+A run's age counts from the moment it ended, however it ended. An open run keeps its whole history, however old it is.
+
+To keep the runs of one namespace for a longer or shorter time than the engine's `workflow_executions`, [set a period on the namespace](/guides/api/namespaces#how-long-runs-are-kept).
+
+<Admonition type="caution" title="When you upgrade to engine 0.7.18">
+
+Older engines deleted only the runs that were completed, failed or cancelled, and kept the terminated, timed-out, reset and restarted ones. The first clean-up on 0.7.18 deletes those too, as soon as they are past the period. It runs when the engine starts, so if you need them, copy them or raise the limit before you upgrade.
+
+</Admonition>
 
 Don't delete journal rows yourself. An open run needs its whole journal to continue after a restart. If you must keep finished runs for longer, for an audit for example, raise the limits or copy the rows to another database before they expire.
 
