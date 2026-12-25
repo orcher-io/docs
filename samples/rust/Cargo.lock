@@ -1732,6 +1732,7 @@ dependencies = [
 name = "sample-core-workflows"
 version = "0.0.0"
 dependencies = [
+ "futures",
  "orcher-sdk",
  "serde",
  "tokio",

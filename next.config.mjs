@@ -76,6 +76,12 @@ async function redirects() {
       destination: "/guides/patterns/saga",
       permanent: true,
     },
+    {
+      source:
+        "/guides/patterns/fan-out-fan-in/:page(best-practices|dynamic|nested|partial-failures|rate-limiting)",
+      destination: "/guides/patterns/fan-out-fan-in",
+      permanent: true,
+    },
   ];
   return basePath
     ? [
