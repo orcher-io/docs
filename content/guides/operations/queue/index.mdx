@@ -35,7 +35,7 @@ Workers poll for work using gRPC long-polling. They call `poll_workflow_executio
 
 ### Eager Dispatch
 
-When a task completes, the orchestrator can return the **next task** directly in the completion response. This skips the poll round-trip entirely for sequential workflows. The SDK automatically injects eager tasks into the worker's task channel.
+When a worker reports a workflow step that schedules tasks on the run's own queue, the engine can hand it those tasks in the reply, as many as the worker has free slots for. The worker then doesn't have to poll for them. See [Eager Dispatch](/guides/getting-started/architecture#eager-dispatch).
 
 ---
 

@@ -14,124 +14,9 @@ Orcher has three parts. The engine coordinates runs and keeps no state of its ow
 - **Workers** — Your processes. They call in to the engine and wait for work on a long poll; the engine never calls them. A worker runs your workflow code and your task code.
 - **PostgreSQL** — Holds all state. Because nothing lives in the engine, it can be stopped, restarted or replaced at any time and every run carries on.
 
-## Code-First Design
+## Workflows Are Code
 
-Unlike configuration-driven orchestrators that require YAML or DSL definitions, Orcher workflows are written as regular async functions decorated with macros (Rust) or decorators (TypeScript/Python). This means your workflows live in the same codebase as your application, benefit from compile-time type checking, and can be tested with standard unit testing frameworks.
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-
-#[task]
-async fn validate_order(ctx: TaskContext, order: Order) -> Result<ValidatedOrder> {
-    // Validate the order
-    Ok(ValidatedOrder { /* ... */ })
-}
-
-#[task]
-async fn process_payment(ctx: TaskContext, order: ValidatedOrder) -> Result<Payment> {
-    // Charge the customer
-    Ok(Payment { /* ... */ })
-}
-
-#[task]
-async fn ship_order(ctx: TaskContext, payment: Payment) -> Result<Shipment> {
-    // Create shipment
-    Ok(Shipment { /* ... */ })
-}
-
-#[workflow]
-async fn order_workflow(ctx: WorkflowContext, order: Order) -> Result<OrderResult> {
-    let validated = ctx.execute_task(validate_order, order).await?;
-    let payment = ctx.execute_task(process_payment, validated).await?;
-    let shipped = ctx.execute_task(ship_order, payment).await?;
-    Ok(OrderResult { shipped })
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, Tasks, Task, TaskContext, WorkflowContext, createTaskRefs } from '@orcher/sdk';
-
-@Tasks()
-class OrderTasks {
-  @Task()
-  async validateOrder(ctx: TaskContext, order: Order): Promise<ValidatedOrder> {
-    // Validate the order
-    return { /* ... */ };
-  }
-
-  @Task()
-  async processPayment(ctx: TaskContext, order: ValidatedOrder): Promise<Payment> {
-    // Charge the customer
-    return { /* ... */ };
-  }
-
-  @Task()
-  async shipOrder(ctx: TaskContext, payment: Payment): Promise<Shipment> {
-    // Create shipment
-    return { /* ... */ };
-  }
-}
-
-const tasks = createTaskRefs(OrderTasks);
-
-@Workflow({ name: 'order_workflow', version: '1.0.0' })
-class OrderWorkflow {
-  async run(ctx: WorkflowContext, order: Order): Promise<OrderResult> {
-    const validated = await ctx.executeTask(tasks.validateOrder, order);
-    const payment = await ctx.executeTask(tasks.processPayment, validated);
-    const shipped = await ctx.executeTask(tasks.shipOrder, payment);
-    return { shipped };
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-@task(name="validate_order")
-async def validate_order(ctx: TaskContext, order: Order) -> ValidatedOrder:
-    # Validate the order
-    return ValidatedOrder(...)
-
-@task(name="process_payment")
-async def process_payment(ctx: TaskContext, order: ValidatedOrder) -> Payment:
-    # Charge the customer
-    return Payment(...)
-
-@task(name="ship_order")
-async def ship_order(ctx: TaskContext, payment: Payment) -> Shipment:
-    # Create shipment
-    return Shipment(...)
-
-@workflow(name="order_workflow", version="1.0.0")
-async def order_workflow(ctx: WorkflowContext, order: Order) -> OrderResult:
-    validated = await ctx.execute_task(validate_order, order=order)
-    payment = await ctx.execute_task(process_payment, order=validated)
-    shipped = await ctx.execute_task(ship_order, payment=payment)
-    return OrderResult(shipped=shipped)
-```
-
-</TabPanel>
-
-</Tabs>
+A workflow is an ordinary function in your own codebase, and so are its tasks. There is no YAML and no separate language. You review, version and test them like the rest of your application. [Understanding Orcher](/guides/core/understanding#how-it-looks-in-code) shows a workflow with two tasks in each SDK.
 
 ## Your Code Runs in Your Workers
 
@@ -145,28 +30,39 @@ You write no checkpointing code. When a task completes, its result and the journ
 
 Tasks run at least once: a task whose worker died part way runs again. Only one result is recorded. [Guarantees](/guides/core/guarantees) sets out exactly what is promised.
 
-## Typed Workflows and Tasks
+## What Is Checked Before the Code Runs
 
-In Rust, a workflow refers to its tasks through typed references, so calling a task that does not exist, or passing it the wrong input type, is a compile error. In TypeScript, task references created with `createTaskRefs` are typed in the same way. Python has no such check before the code runs.
+How much is checked depends on the language:
+
+| SDK | A task that doesn't exist | A wrong input type |
+| --- | --- | --- |
+| Go, Java | The code doesn't compile | The code doesn't compile |
+| TypeScript | The type check fails | The type check fails |
+| Rust | The code doesn't compile | The task fails when it runs |
+| Python | Your editor or linter shows it | The task fails when it runs |
+
+This holds when a workflow calls a task by its definition, as the guides do. A task called by its name as text is only looked up when the workflow runs.
 
 ## Eager Dispatch
 
-When a task completes and the same workflow has its next task ready, the engine can hand that task back in its reply to the completion, saving the worker a separate poll for it.
+When a workflow reaches a task, its worker reports that to the engine. If the worker has room for the task, the engine hands it over in the reply, so the worker doesn't have to poll for it.
 
 ```
-Without:  complete task → poll → receive next task
-Eager:    complete task → receive next task
+Without:  report the step → poll → receive the task
+Eager:    report the step → receive the task
 ```
 
-The worker takes the task under a short claim. If it does not start the task within 10 seconds, the engine puts the task back for any worker to poll; a task with a heartbeat or a timeout of its own is recovered by that instead. Eager dispatch only saves a round trip; it never lets a task run that would not otherwise have run.
+This happens by itself for tasks on the task queue that the run is on. Tasks beyond the worker's free slots, and tasks on other queues, are polled for as usual.
+
+If the reply gets lost, the task doesn't. Its heartbeats stay away, so the attempt times out and the task is handed out again. The [heartbeat timeout](/guides/core/tasks/configuration) is 30 seconds unless you set another one.
 
 ## Events
 
-A workflow can wait for a named event with `wait_for_event`, and resume when one is sent to it. Events are kept in the journal, so an event is not lost if a worker stops, and an event sent before the workflow waits is kept until it does.
+A workflow can [wait for a named event](/guides/core/events/receiving-events), and resume when one is sent to it. Events are kept in the journal, so an event is not lost if a worker stops, and an event sent before the workflow waits is kept until it does.
 
 - **From outside** — Your application or a webhook handler sends an event through the gRPC API or a workflow handle in any SDK.
-- **Between workflows** — A workflow sends an event to another through that workflow's handle.
-- **With a deadline** — `wait_for_event_with_timeout` returns nothing if no event arrives in time, so the workflow can escalate or fall back.
+- **Between workflows** — A workflow can send an event to a child workflow that it started.
+- **With a deadline** — A wait can have a time limit. If no event arrives in time, the workflow goes on and can escalate or fall back.
 
 ## Scaling
 

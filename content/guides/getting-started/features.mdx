@@ -18,7 +18,7 @@ Every step of a workflow is journaled before the workflow moves on. If a worker 
 
 The engine is written in Rust. Workers are your own processes: they connect to the engine over gRPC, poll for tasks and report each result back.
 
-- **Eager Dispatch** — A worker that completes a step can be handed its next task in the same response, saving a poll round trip
+- **Eager Dispatch** — When a workflow reaches a task, its worker can be handed that task in the engine's reply, which saves a poll
 - **One Dependency** — The engine needs PostgreSQL and nothing else: no message broker and no separate scheduler
 
 ## Typed SDKs

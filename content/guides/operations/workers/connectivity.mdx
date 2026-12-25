@@ -50,11 +50,11 @@ When all slots are occupied by in-flight handlers, pollers block on send — nat
 
 ### Eager Dispatch
 
-When a task completes, the orchestrator can return the **next task** in the completion response, skipping the poll round-trip entirely. For sequential workflows this saves a poll round trip per step. The SDK automatically injects eager tasks into the task channel.
+When a worker reports a workflow step that schedules tasks, the engine can hand it those tasks in the reply, so it doesn't have to poll for them. For a workflow whose tasks run one after another, this saves one poll per task. There is nothing to configure. It happens when:
+1. The worker has free task slots
+2. The tasks are on the task queue that the run is on
 
-Eager dispatch is transparent — no configuration needed. It engages when:
-1. The completing worker has capacity for another task
-2. There are scheduled tasks for the same workflow on the same queue
+[Architecture](/guides/getting-started/architecture#eager-dispatch) says what happens when the reply is lost.
 
 ---
 
