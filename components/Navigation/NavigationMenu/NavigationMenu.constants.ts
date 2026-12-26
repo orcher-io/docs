@@ -660,12 +660,7 @@ export const operations: NavMenuConstant = {
         {
           name: 'Debugging Workflows',
           url: '/guides/observability/debugging',
-          items: [
-            { name: 'Overview', url: '/guides/observability/debugging' },
-            { name: 'Viewing Logs', url: '/guides/observability/debugging/logs' },
-            { name: 'Replay', url: '/guides/observability/debugging/replay' },
-            { name: 'Scenarios', url: '/guides/observability/debugging/scenarios' },
-          ],
+          items: [{ name: 'Overview', url: '/guides/observability/debugging' }],
         },
       ],
     },
