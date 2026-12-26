@@ -40,7 +40,8 @@ spec:
       app: orchestrator
   podMetricsEndpoints:
     - port: metrics
-      interval: 10s
+      interval: 15s
+      scrapeTimeout: 15s # the engine needs 10 seconds when its database is down
       path: /metrics
 ```
 
