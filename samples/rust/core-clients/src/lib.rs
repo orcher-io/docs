@@ -1,55 +1,6 @@
-//! Code outside a workflow that drives one: starting it, sending it events,
-//! querying it, and serving actors.
+//! Code outside a workflow: serving actors, shown in content/guides/core/actors.
 
-use orcher_sdk::client::StartWorkflowOptions;
 use orcher_sdk::prelude::*;
-
-// [start:start-parent]
-#[derive(Serialize, Deserialize)]
-pub struct OrderData {
-    pub id: String,
-    pub customer_id: String,
-    pub items: Vec<String>,
-    pub total: f64,
-}
-
-pub async fn start_parent(client: &Client) -> Result<()> {
-    let order = OrderData {
-        id: "ord-123".to_string(),
-        customer_id: "cust-456".to_string(),
-        items: vec!["item-1".to_string(), "item-2".to_string()],
-        total: 99.99,
-    };
-
-    let handle = client
-        .start_workflow_with_options(
-            "process_order",
-            order,
-            StartWorkflowOptions::new("orders").with_workflow_id("ord-123"),
-        )
-        .await?;
-    println!("Order processing started: {}", handle.id());
-
-    let result: serde_json::Value = handle.result().await?;
-    println!("Order result: {result}");
-    Ok(())
-}
-// [end:start-parent]
-
-// [start:tree]
-/// Prints the state of a parent and of the children it started. The caller
-/// knows the children's ids because it chose them when it started them.
-pub async fn print_tree(client: &Client, parent_id: &str, child_ids: &[String]) -> Result<()> {
-    let parent = client.get_workflow_handle(parent_id).await?;
-    println!("{parent_id}: {:?}", parent.status().await?);
-
-    for child_id in child_ids {
-        let child = client.get_workflow_handle(child_id.as_str()).await?;
-        println!("  {child_id}: {:?}", child.status().await?);
-    }
-    Ok(())
-}
-// [end:tree]
 
 // [start:actor-worker]
 #[actor(name = "ShoppingCart")]

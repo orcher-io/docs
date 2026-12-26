@@ -440,19 +440,7 @@ export const developerGuides: NavMenuConstant = {
       name: 'Developer Patterns',
       items: [
         { name: 'Overview', url: '/guides/patterns' },
-        {
-          name: 'Parent-Child Orchestration',
-          url: '/guides/patterns/parent-child',
-          items: [
-            { name: 'Overview', url: '/guides/patterns/parent-child' },
-            { name: 'Dynamic Spawning', url: '/guides/patterns/parent-child/dynamic-spawning' },
-            { name: 'Event Coordination', url: '/guides/patterns/parent-child/event-coordination' },
-            { name: 'Hierarchical', url: '/guides/patterns/parent-child/hierarchical' },
-            { name: 'Error Handling', url: '/guides/patterns/parent-child/error-handling' },
-            { name: 'Map-Reduce', url: '/guides/patterns/parent-child/map-reduce' },
-            { name: 'Best Practices', url: '/guides/patterns/parent-child/best-practices' },
-          ],
-        },
+        { name: 'Parent-Child Orchestration', url: '/guides/patterns/parent-child' },
         { name: 'Saga & Compensation', url: '/guides/patterns/saga' },
         { name: 'Fan-Out/Fan-In', url: '/guides/patterns/fan-out-fan-in' },
         {

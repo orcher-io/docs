@@ -105,3 +105,4 @@ content/guides/patterns/saga/index.mdx
 content/guides/learning/data-engineers/index.mdx
 content/guides/learning/data-engineers/etl-pipelines.mdx
 content/guides/learning/data-engineers/production.mdx
+content/guides/patterns/parent-child/index.mdx

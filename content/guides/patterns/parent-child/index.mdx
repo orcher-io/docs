@@ -1,362 +1,241 @@
 ---
 id: 'parent-child'
 title: 'Parent-Child Orchestration'
-description: 'Master the parent-child workflow pattern for composing complex distributed systems with Orcher'
-sidebar_label: 'Overview'
+description: 'Let one workflow start others, talk to them while they run, and collect their results'
+sidebar_label: 'Parent-Child Orchestration'
 ---
 
-Parent-child orchestration is a hierarchical pattern where a parent workflow spawns and manages one or more child workflows. Each child runs independently with its own execution context, state, and lifecycle, while the parent coordinates their overall behavior. This pattern lets you build complex systems from simple, reusable building blocks — different teams can own different child workflows, each child has isolated error handling, and you can run hundreds of children in parallel. Use parent-child orchestration when you need to break down complexity, coordinate multiple services, process items in parallel, or enable independent versioning of workflow components.
+A storm closes an airport. 60 flights are cancelled, and 9,000 passengers need help. Each of them has to hear about it, get an offer for another flight, and have time to answer. Some want their money back. Some can't be reached at all, and a person has to call them.
 
-<div className="not-prose my-8 max-w-md mx-auto">
-  <div className="flex flex-col items-center">
-    {/* Parent */}
-    <div className="border bg-surface-100 px-5 py-2.5 text-center w-full">
-      <div className="text-xs font-medium text-foreground">Parent Workflow</div>
-      <div className="text-[10px] text-foreground-muted mt-0.5">coordinates · aggregates · manages lifecycle</div>
-    </div>
-    <div className="w-px h-3 bg-border-strong" />
-    <div className="text-[10px] font-mono uppercase tracking-wider text-foreground-muted mb-1">spawn children</div>
-    {/* Fan-out to children */}
-    <div className="relative w-full">
-      <div className="absolute top-0 h-px bg-border-strong" style={{ left: 'calc(16.6% - 0.30rem)', right: 'calc(16.6% - 0.30rem)' }} />
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { name: 'Child A', detail: 'validate' },
-          { name: 'Child B', detail: 'process' },
-          { name: 'Child C', detail: 'notify' },
-        ].map((child) => (
-          <div key={child.name} className="flex flex-col items-center">
-            <div className="w-px h-4 bg-border-strong" />
-            <div className="border border-dashed bg-background w-full py-3 px-2 text-center">
-              <div className="text-[10px] font-medium text-foreground">{child.name}</div>
-              <div className="text-[9px] text-foreground-muted mt-0.5">{child.detail}</div>
-              <div className="mt-2 border bg-surface-75 py-1 mx-1">
-                <div className="text-[8px] text-foreground-muted">own journal</div>
-              </div>
-              <div className="mt-1 border bg-surface-75 py-1 mx-1">
-                <div className="text-[8px] text-foreground-muted">own retries</div>
-              </div>
-            </div>
-            <div className="w-px h-4 bg-border-strong" />
-          </div>
-        ))}
-      </div>
-      <div className="absolute bottom-0 h-px bg-border-strong" style={{ left: 'calc(16.6% - 0.30rem)', right: 'calc(16.6% - 0.30rem)' }} />
-    </div>
-    <div className="text-[10px] font-mono uppercase tracking-wider text-foreground-muted mt-1">collect results</div>
-    <div className="w-px h-3 bg-border-strong" />
-    {/* Parent aggregates */}
-    <div className="border bg-surface-100 px-5 py-2 text-center w-full">
-      <div className="text-xs font-medium text-foreground">Aggregate & Complete</div>
-    </div>
-  </div>
-</div>
+You could write this as one very large workflow. It is easier to give each flight and each passenger a workflow of their own. A workflow that starts others is the **parent**, and the ones that it starts are its **children**.
+
+<StepsDiagram
+  label="The airport workflow starts one workflow per flight, and each of those starts one workflow per passenger"
+  columns={[
+    {
+      title: 'The airport, once',
+      steps: [
+        { title: 'Start all flights', accent: true },
+        { title: 'Wait for them' },
+        { title: 'Add up the reports' },
+      ],
+    },
+    {
+      title: 'Each flight',
+      steps: [
+        { title: 'Start all passengers', accent: true },
+        { title: 'Find another plane' },
+        { title: 'Tell the passengers' },
+        { title: 'Wait and report' },
+      ],
+    },
+    {
+      title: 'Each passenger',
+      steps: [
+        { title: 'Send a text' },
+        { title: 'Wait for the plane' },
+        { title: 'Offer a seat' },
+        { title: 'Wait for the answer' },
+        { title: 'Book or pay back' },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-## Basic Parent-Child Communication
+## The passenger
 
-The simplest parent-child pattern spawns a child workflow, passes input data, and waits for the result. The parent calls `start_child_workflow` (or `startChildWorkflow` in TypeScript) with the child's name and input, receiving a handle that can be awaited for the child's return value. This decouples the parent from the child's internal implementation — the parent only needs to know the child's name and its input/output types.
+Start with the smallest part. This workflow helps one passenger, and knows nothing about the others:
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-<TabPanel id="rust" label="Rust">
+<$CodeSample path="rust/core-workflows/src/flights.rs" region="passenger" />
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use serde::{Deserialize, Serialize};
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-// Child workflow - validates an order
-#[workflow(name = "validate_order", version = "1.0.0")]
-pub async fn validate_order(
-    ctx: WorkflowContext,
-    order: OrderData,
-) -> Result<ValidationResult> {
-    println!("Validating order {}", order.id);
+<$CodeSample path="typescript/src/core-workflows/flights.ts" region="passenger" />
 
-    // Validate customer
-    let customer = ctx.execute_task(check_customer, order.customer_id).await?;
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-    // Validate inventory
-    let inventory = ctx.execute_task(check_inventory, order.items.clone()).await?;
+<$CodeSample path="python/core_workflows/flights.py" region="passenger" />
 
-    // Validate pricing
-    let pricing = ctx.execute_task(check_pricing, order.total).await?;
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-    Ok(ValidationResult {
-        valid: customer.valid && inventory.available && pricing.correct,
-        errors: vec![],
-    })
-}
+<$CodeSample path="go/firstworkflow/flights.go" region="passenger" />
 
-// Parent workflow - orchestrates order processing
-#[workflow(name = "process_order", version = "1.0.0")]
-pub async fn process_order(
-    ctx: WorkflowContext,
-    order: OrderData,
-) -> Result<OrderResult> {
-    println!("Processing order {}", order.id);
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-    // Start validation child workflow
-    let validation_handle = ctx
-        .start_child_workflow("validate_order", order.clone())
-        .await?;
+<$CodeSample path="java/core-workflows/src/Flights.java" region="passenger" />
 
-    println!("Validation workflow started: {}", validation_handle.id());
-
-    // Wait for validation result
-    let validation = validation_handle.result::<ValidationResult>().await?;
-
-    if !validation.valid {
-        return Ok(OrderResult::rejected(order.id, validation.errors));
-    }
-
-    // Continue with payment processing
-    let payment = ctx.execute_task(process_payment, order.total).await?;
-
-    Ok(OrderResult::success(order.id, payment.transaction_id))
-}
-```
-
-**Start the parent workflow:**
-
-<$CodeSample path="rust/core-clients/src/lib.rs" region="start-parent" />
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import {
-  Workflow, Tasks, Task, WorkflowContext, TaskContext, createTaskRefs
-} from '@orcher/sdk';
-
-interface OrderData {
-  id: string;
-  customerId: string;
-  items: string[];
-  total: number;
-}
-
-interface ValidationResult {
-  valid: boolean;
-  errors: string[];
-}
-
-interface OrderResult {
-  orderId: string;
-  status: 'success' | 'rejected';
-  transactionId?: string;
-  errors?: string[];
-}
-
-// Tasks used by the child workflow
-@Tasks()
-class ValidationTasks {
-  @Task({ name: 'checkCustomer' })
-  async checkCustomer(ctx: TaskContext, customerId: string): Promise<CustomerCheck> { /* ... */ }
-
-  @Task({ name: 'checkInventory' })
-  async checkInventory(ctx: TaskContext, items: string[]): Promise<InventoryCheck> { /* ... */ }
-
-  @Task({ name: 'checkPricing' })
-  async checkPricing(ctx: TaskContext, total: number): Promise<PricingCheck> { /* ... */ }
-
-  @Task({ name: 'processPayment' })
-  async processPayment(ctx: TaskContext, amount: number): Promise<PaymentResult> { /* ... */ }
-}
-
-const tasks = createTaskRefs(ValidationTasks);
-
-// Child workflow - validates an order
-@Workflow()
-class ValidateOrder {
-  async run(ctx: WorkflowContext, order: OrderData): Promise<ValidationResult> {
-    console.log(`Validating order ${order.id}`);
-
-    const customer = await ctx.executeTask(tasks.checkCustomer, order.customerId);
-    const inventory = await ctx.executeTask(tasks.checkInventory, order.items);
-    const pricing = await ctx.executeTask(tasks.checkPricing, order.total);
-
-    return {
-      valid: customer.valid && inventory.available && pricing.correct,
-      errors: [],
-    };
-  }
-}
-
-// Parent workflow - orchestrates order processing
-@Workflow()
-class ProcessOrder {
-  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
-    console.log(`Processing order ${order.id}`);
-
-    // Start validation child workflow
-    const validationHandle = await ctx.startChildWorkflow(
-      'validate_order',
-      order,
-    );
-
-    console.log(`Validation workflow started: ${validationHandle.id}`);
-
-    // Wait for validation result
-    const validation = await validationHandle.result<ValidationResult>();
-
-    if (!validation.valid) {
-      return {
-        orderId: order.id,
-        status: 'rejected',
-        errors: validation.errors,
-      };
-    }
-
-    // Continue with payment processing
-    const payment = await ctx.executeTask(tasks.processPayment, order.total);
-
-    return {
-      orderId: order.id,
-      status: 'success',
-      transactionId: payment.transactionId,
-    };
-  }
-}
-```
-
-**Start the parent workflow:**
-
-<$CodeSample path="typescript/src/core-clients/clients.ts" region="start-parent" />
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-# Tasks used by the child workflow
-@task(name="check_customer")
-async def check_customer(ctx: TaskContext, customer_id: str) -> dict:
-    # ... validate customer
-    return {"valid": True}
-
-@task(name="check_inventory")
-async def check_inventory(ctx: TaskContext, items: list[str]) -> dict:
-    # ... check stock levels
-    return {"available": True}
-
-@task(name="check_pricing")
-async def check_pricing(ctx: TaskContext, total: float) -> dict:
-    # ... verify pricing
-    return {"correct": True}
-
-@task(name="process_payment")
-async def process_payment(ctx: TaskContext, amount: float) -> dict:
-    # ... charge payment
-    return {"transaction_id": "txn-789"}
-
-# Child workflow - validates an order
-@workflow(name="validate_order", version="1.0.0")
-async def validate_order(ctx: WorkflowContext, order: dict) -> dict:
-    print(f"Validating order {order['id']}")
-
-    customer = await ctx.execute_task(check_customer, customer_id=order["customer_id"])
-    inventory = await ctx.execute_task(check_inventory, items=order["items"])
-    pricing = await ctx.execute_task(check_pricing, total=order["total"])
-
-    return {
-        "valid": customer["valid"] and inventory["available"] and pricing["correct"],
-        "errors": [],
-    }
-
-# Parent workflow - orchestrates order processing
-@workflow(name="process_order", version="1.0.0")
-async def process_order(ctx: WorkflowContext, order: dict) -> dict:
-    print(f"Processing order {order['id']}")
-
-    # Start validation child workflow
-    validation_handle = await ctx.start_child_workflow("validate_order", args=(order,))
-
-    print(f"Validation workflow started: {validation_handle.workflow_id}")
-
-    # Wait for validation result
-    validation = await validation_handle.result()
-
-    if not validation["valid"]:
-        return {
-            "order_id": order["id"],
-            "status": "rejected",
-            "errors": validation["errors"],
-        }
-
-    # Continue with payment processing
-    payment = await ctx.execute_task(process_payment, amount=order["total"])
-
-    return {
-        "order_id": order["id"],
-        "status": "success",
-        "transaction_id": payment["transaction_id"],
-    }
-```
-
-**Start the parent workflow:**
-
-<$CodeSample path="python/core_clients/clients.py" region="start-parent" />
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
+
+It waits for two events. The new flight comes from its parent, and the answer comes from the passenger. Read more about [waiting for events](/guides/core/events/receiving-events).
+
+---
+
+## The flight
+
+This workflow is the parent of the passengers on one flight:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/flights.rs" region="flight" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/flights.ts" region="flight" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/flights.py" region="flight" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/flights.go" region="flight" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Flights.java" region="flight" />
+
+  </TabPanel>
+</Tabs>
+
+- **The passengers don't wait for each other.** Starting a child gives you a handle right away, while the child goes on by itself.
+- **The parent talks to its children.** Everyone gets the first text at once. The new flight follows as soon as there is one, as an event through the handle.
+- **One passenger can't stop the rest.** Waiting for a child that failed gives you an error. The workflow catches it and puts the booking on a list for the service desk. Without that, a single wrong phone number would stop the help for the whole flight.
+- **Each child has an ID that you know.** The passenger workflow uses the booking number, so the airline's app knows where to send the answer.
+
+---
+
+## The airport
+
+A child can have children too. This workflow starts one for each flight, and adds up their reports:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/flights.rs" region="airport" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/flights.ts" region="airport" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/flights.py" region="airport" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/flights.go" region="airport" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Flights.java" region="airport" />
+
+  </TabPanel>
+</Tabs>
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/flights.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/flights.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/flights.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/flights.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Flights.java). Each of its flights has one booking without a phone number, so you can see a failed child in the report.
+
+---
+
+## Help one passenger by hand
+
+Every child is a normal workflow, so you can look at it, send it an event or cancel it on its own. Bob calls the service desk and wants his money back:
+
+```bash
+orcher workflow get OR12-bob
+orcher workflow event OR12-bob answer --payload '"refund"'
+```
+
+And this shows all the passengers who are still waiting:
+
+```bash
+orcher workflow list --type help_passenger --status running --limit 500
+```
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| A worker crashes while it helps 300 passengers | Another worker goes on with all of them. No finished step runs again. |
+| A worker crashes while it books a seat | Only that task runs again. Send the booking number along, so that the [seat is booked once](/guides/core/tasks/idempotency). |
+| A passenger can't be reached | That child fails, and its booking is in the report. The others go on. |
+| A passenger doesn't answer | After three hours the child books the seat. |
+| Someone cancels one passenger's workflow | The parent gets the same error as for a failed child, so the booking is in the report. |
+| No plane can be found, and the flight's workflow fails | Its passengers' workflows are cancelled, and the flight is in the airport's report. The other flights go on. |
+
+---
+
+## When the parent ends first
+
+A child that still runs when its parent ends is asked to cancel. That goes for a parent that completes, fails or is cancelled. You can choose something else with the child's **orphan policy**:
+
+| Policy | What happens to the child |
+| --- | --- |
+| Cancel (the default) | It is asked to cancel, and can still clean up. |
+| Terminate | It ends at once. |
+| Abandon | It keeps running on its own. |
+
+Choose abandon for work that has to be finished whatever happens to the parent. See how in [Rust](/guides/sdk/rust/workflows#child-workflows), [TypeScript](/guides/sdk/typescript/workflows#child-workflows), [Python](/guides/sdk/python/workflows#child-workflows), [Go](/guides/sdk/go/workflows#child-workflows) and [Java](/guides/sdk/java/workflows#child-workflows).
+
+---
+
+## A task or a child workflow?
+
+Most steps should be tasks. A child workflow costs more: it has a run and a [journal](/guides/core/journaling) of its own.
+
+| Use a task when | Use a child workflow when |
+| --- | --- |
+| It is one call to another system. | It has several steps, and each should be retried on its own. |
+| It takes seconds or minutes. | It waits for people or events, perhaps for days. |
+| Nobody needs to look at it alone. | You want to find it, cancel it or send it an event. |
+| Your own team's workers run it. | [Another team](/guides/use-cases/distributed-systems) owns it and runs it on its own workers. |
+
+---
+
+## Thousands of children
+
+Everything that a parent does with its children goes into the parent's journal. In our test, a flight with 300 passengers had about 1,200 entries, which is four for each child. The airport's own journal had only four entries for that flight, because the passengers are not in it.
+
+So when a list is very long, put a layer in between, as the flights do here. Each parent then has a few hundred children and a small journal. Two or three layers are enough for almost everything, and more make it hard to see what is going on.
+
+All the children start at once, and that can be too much for the systems they call. Put a [rate limit](/guides/core/tasks/rate-limits) on the task that calls the system. It counts for all the children together.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-4 mt-8">
-  <Link href="/guides/patterns/parent-child/dynamic-spawning" className="no-underline">
+<div className="grid md:grid-cols-2 gap-6 mt-8">
+  <Link href="/guides/patterns/fan-out-fan-in" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Dynamic Spawning</h3>
-      <p className="text-sm text-foreground-light">Spawn child workflows dynamically based on runtime data for fan-out patterns</p>
+      <h3 className="text-lg font-semibold mb-2">Fan-Out/Fan-In</h3>
+      <p className="text-sm text-foreground-light">Run one task for each item, without child workflows</p>
     </div>
   </Link>
 
-  <Link href="/guides/patterns/parent-child/event-coordination" className="no-underline">
+  <Link href="/guides/patterns/long-running" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Event Coordination</h3>
-      <p className="text-sm text-foreground-light">Send events between parent and child workflows for runtime control</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/parent-child/hierarchical" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Hierarchical Workflows</h3>
-      <p className="text-sm text-foreground-light">Build multi-level orchestration hierarchies for complex business processes</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/parent-child/error-handling" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Error Handling & Monitoring</h3>
-      <p className="text-sm text-foreground-light">Strategies for handling child failures and monitoring execution trees</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/parent-child/map-reduce" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Map-Reduce Pattern</h3>
-      <p className="text-sm text-foreground-light">Split large datasets into batches, process in parallel, and aggregate results</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/parent-child/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Performance</h3>
-      <p className="text-sm text-foreground-light">Guidelines for designing efficient parent-child hierarchies</p>
+      <h3 className="text-lg font-semibold mb-2">Long-Running Processes</h3>
+      <p className="text-sm text-foreground-light">Wait for people for days or months, and remind them</p>
     </div>
   </Link>
 </div>
