@@ -5,32 +5,38 @@ description: 'Undo the finished steps when a later one fails'
 sidebar_label: 'Saga & Compensation'
 ---
 
-You book a hotel, and then the flight turns out to be full. Now someone has to cancel the hotel. A **saga** does that for you: each step comes with a task that undoes it, called its **compensation**. When a step fails for good, the compensations run, newest first.
+A customer buys a lamp and a table on a marketplace. They come from two sellers, so one order means holding the money, reserving stock at each seller, and booking a courier for each parcel. Then the table turns out to be sold out.
+
+Now everything before it has to be undone: the lamp's courier, the lamp's stock, and the money on hold. These are all different companies, so no database transaction can do it for you. A **saga** can: each step comes with a task that undoes it, called its **compensation**. When a step fails for good, the compensations run, newest first.
 
 <StepsDiagram
-  label="A saga: on the left the hotel and the flight are booked; on the right the flight fails, and the flight and the hotel are cancelled"
+  label="A marketplace order: on the left the money is held, both sellers reserve stock and get a courier, and the money is taken; on the right the second seller is sold out, and the earlier steps are undone, newest first"
   caption="When a step fails for good, the steps are undone, newest first."
   columns={[
     {
       title: 'All goes well',
       steps: [
-        { title: 'Book hotel', mark: 'done' },
-        { title: 'Book flight', mark: 'done' },
+        { title: 'Hold the money', mark: 'done' },
+        { title: 'Lamp: stock and courier', mark: 'done' },
+        { title: 'Table: stock and courier', mark: 'done' },
+        { title: 'Take the money', mark: 'done' },
       ],
-      end: 'Done',
+      end: 'Ordered',
     },
     {
-      title: 'The flight is full',
+      title: 'The table is sold out',
       failure: true,
       steps: [
-        { title: 'Book hotel', mark: 'done' },
-        { title: 'Book flight', mark: 'failed', failed: true },
+        { title: 'Hold the money', mark: 'done' },
+        { title: 'Lamp: stock and courier', mark: 'done' },
+        { title: 'Table: reserve stock', mark: 'failed', failed: true },
       ],
       undo: {
         label: 'compensate, newest first',
         steps: [
-          { n: 2, title: 'Cancel flight', mark: 'undone' },
-          { n: 1, title: 'Cancel hotel', mark: 'undone' },
+          { n: 3, title: 'Table: release stock', mark: 'undone' },
+          { n: 2, title: 'Lamp: courier and stock', mark: 'undone' },
+          { n: 1, title: 'Cancel the payment', mark: 'undone' },
         ],
       },
       end: 'Rolled back',
@@ -40,9 +46,9 @@ You book a hotel, and then the flight turns out to be full. Now someone has to c
 
 ---
 
-## Book a trip
+## The order as one workflow
 
-Each SDK has a `Saga` that keeps the list of compensations:
+Each SDK has a `Saga` that keeps the list of compensations. The list grows with the order, so two sellers or twenty makes no difference:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -67,25 +73,67 @@ Each SDK has a `Saga` that keeps the list of compensations:
   </TabPanel>
   <TabPanel id="java" label="Java">
 
-<$CodeSample path="java/core-workflows/src/Trips.java" region="saga" />
+<$CodeSample path="java/core-workflows/src/MarketplaceOrders.java" region="saga" />
 
   </TabPanel>
 </Tabs>
 
-Start it with any trip ID and both bookings are made. Start it with the ID `full` and the flight fails three times. Then the flight and the hotel are cancelled, and the workflow fails with the flight's error.
+The steps and their compensations are ordinary [tasks](/guides/core/tasks). This is the pair for the stock:
 
-Bookings and compensations are ordinary tasks. They are retried, and if the worker crashes halfway through, another one carries on where it stopped.
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/saga.rs" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/saga.ts" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/saga.py" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/saga.go" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/MarketplaceOrders.java" region="stock" />
+
+  </TabPanel>
+</Tabs>
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/saga.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/saga.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/saga.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/saga.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/MarketplaceOrders.java). Add a seller named `sold-out` to see an order fail. Everything is undone, and the workflow fails with that step's error.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| A seller's system is down for a few seconds | It tries again. Nothing is undone unless all attempts fail. |
+| The last seller is sold out | It undoes every earlier step, newest first. |
+| The bank refuses to pay at the end | It cancels every courier, releases all stock and cancels the payment. |
+| The worker crashes halfway through, or while it undoes steps | Another worker carries on where it stopped. |
+| The customer cancels the order | [Cancel the workflow](#what-if-someone-cancels-the-workflow). It undoes what was done so far. |
 
 ---
 
 ## Why add the compensation first?
 
-The flight failed, and the example cancels it all the same. That is on purpose. A booking can time out **after** the airline has saved it. Your task has failed, but the seat is taken. If you add the compensation only after the step succeeds, nobody gives that seat back.
+The table was sold out, and the example releases its stock all the same. That is on purpose. A request can time out **after** the seller has reserved the items. Your task has failed, but the table is set aside. If you add the compensation only after the step succeeds, nobody puts that table back on sale.
+
+The payment works the same way. Taking the money can time out after the bank has done it. So `cancel_payment` looks up the payment first. It releases the money if it is on hold, and refunds it if it was taken.
 
 This works when two things are true:
 
-- **You choose the ID.** Send your trip ID along with the booking, and cancel by that ID. You don't need the airline's answer to undo it.
-- **Cancelling nothing is fine.** If there is no booking with that ID, the task succeeds.
+- **You choose the ID.** Send your order ID along with the reservation, and release by that ID. You don't need the seller's answer to undo it.
+- **Undoing nothing is fine.** If nothing is reserved for that ID, the task succeeds.
 
 If a service only lets you cancel with an ID that it gives you, add the compensation after the step, with that ID. The saga section in each SDK's guide has an example: [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
 
@@ -101,16 +149,15 @@ It is retried like any task, so give it many attempts. The example uses 20. When
 
 The compensations run too, and the run ends as cancelled. Terminating a workflow is different: it stops at once, and nothing is undone. So cancel a saga, and don't terminate it.
 
-A task that is running when you cancel isn't stopped at once. The flight can be cancelled first and booked a moment later. If you run the booking service yourself, let it remember cancelled trip IDs and refuse a late booking for them.
+A task that is running when you cancel isn't stopped at once. A courier can be cancelled first and booked a moment later. If you run the courier service yourself, let it remember cancelled order IDs and refuse a late booking for them.
 
 ---
 
 ## Good habits
 
-- **Put steps that you can't undo last**, such as sending an email.
+- **Put the steps that are hardest to undo last.** The example takes the money at the end, and an email to the customer would come after that.
 - **Make compensations [safe to repeat](/guides/core/tasks/idempotency).** A retry can run one twice.
-- **Undo in your own terms.** You can't take back a payment, but you can refund it.
-- **Expect others to see the state in between.** For a moment, there is a hotel and no flight. If that is a problem, reserve everything first and confirm at the end.
+- **Expect others to see the state in between.** For a moment, the lamp is reserved and the table isn't. That is why the example holds and reserves first, and takes the money at the end.
 - **If you run steps at the same time**, wait for all of them to end before you undo any.
 - **Don't use a saga where trying again is enough.** If the step will work once the service is back, give it more attempts instead.
 
