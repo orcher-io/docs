@@ -59,3 +59,19 @@ def compressed(current: bytes) -> Client:
     )
     # [end:compression]
     return client
+
+
+def strict(key: bytes) -> tuple[Client, Worker]:
+    # [start:reject]
+    encryption = Encryption(key=key, reject_unencrypted=True)
+
+    client = Client(ClientConfig(server_url="http://localhost:50051", encryption=encryption))
+    worker = (
+        Worker.builder()
+        .server_url("http://localhost:50051")
+        .task_queue("orders")
+        .encryption(encryption)
+        .build()
+    )
+    # [end:reject]
+    return client, worker
