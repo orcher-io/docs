@@ -70,7 +70,7 @@ Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samp
 | A worker crashes in the middle of a charge | Only that task runs again. Send the invoice ID along, so that the [card is charged once](/guides/core/tasks/idempotency). |
 | The payment service is down for a minute | Each task tries again on its own, after a longer pause each time. |
 | The finance team is on holiday | The workflow waits, for days if it has to. It doesn't take up a worker. |
-| Someone starts the same month twice | Use the month as the workflow ID. The second start is [refused](/guides/core/workflows/best-practices#take-the-workflow-id-from-your-own-data). |
+| Someone starts the same month twice | The second start is refused, if you use the month as the workflow ID and [never let an ID run twice](/guides/core/workflows/best-practices#take-the-workflow-id-from-your-own-data). |
 
 ---
 
