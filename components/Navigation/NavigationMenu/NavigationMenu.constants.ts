@@ -318,16 +318,8 @@ export const gettingstarted: NavMenuConstant = {
           url: '/guides/use-cases/background-tasks',
         },
         {
-          name: 'Event Processing & Actors',
+          name: 'Event Processing',
           url: '/guides/use-cases/event-driven',
-          items: [
-            { name: 'Overview', url: '/guides/use-cases/event-driven' },
-            { name: 'Order Processing', url: '/guides/use-cases/event-driven/order-processing' },
-            { name: 'Stateful Actors', url: '/guides/use-cases/event-driven/stateful-actors' },
-            { name: 'Stream Aggregation', url: '/guides/use-cases/event-driven/stream-aggregation' },
-            { name: 'Pattern Detection', url: '/guides/use-cases/event-driven/pattern-detection' },
-            { name: 'Best Practices', url: '/guides/use-cases/event-driven/best-practices' },
-          ],
         },
         { name: 'AI Agents', url: '/guides/use-cases/ai-agents' },
       ],
