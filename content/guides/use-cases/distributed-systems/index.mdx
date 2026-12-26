@@ -112,7 +112,7 @@ What happens inside a visit is the business of the technicians. They can change 
 
 The order gives the visit an ID made from the office, such as `berlin-visit`. The technician's app uses this ID to [send the event](/guides/core/events/receiving-events#send-the-event) `visited`.
 
-Here is the full file with all teams in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/office.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/office.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/office.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/office.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Offices.java).
+Here is the full file, with all teams and the example further down, in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/office.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/office.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/office.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/office.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Offices.java).
 
 ---
 
@@ -121,6 +121,46 @@ Here is the full file with all teams in [Rust](https://github.com/orcher-io/docs
 The teams don't have to use the same language. We ran this example with the order in Python and the network, the warehouse, the technicians and billing in Go.
 
 In Rust, TypeScript and Python, a child workflow is started by its name, so there is nothing more to do. In Go and Java, you first describe the other team's workflow, with its name and types but without code. The guides for [Go](/guides/sdk/go/workflows#tasks-on-other-workers) and [Java](/guides/sdk/java/workflows#tasks-on-other-workers) show how.
+
+---
+
+## All places or none
+
+Sometimes the same work has to be done in several places, and only counts if it worked in all of them. The billing team has a new version of its system, which runs in Europe, America and Asia. If one region stays on the old version, customers get different prices. So either all three get the new version, or none:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/office.rs" region="release" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/office.ts" region="release" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/office.py" region="release" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/office.go" region="release" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Offices.java" region="release" />
+
+  </TabPanel>
+</Tabs>
+
+- **All regions finish before the workflow decides.** It doesn't undo a region while another one is still installing.
+- **The region that failed goes back too.** Nobody knows how far it got.
+- **The way back must be safe to repeat.** After a crash, a region can be asked twice to go back to the old version.
+
+[Data Pipelines](/guides/use-cases/data-processing) loads many shops at the same time too, but makes the other choice: one shop that fails doesn't stop the others.
 
 ---
 
