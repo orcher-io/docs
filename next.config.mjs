@@ -71,6 +71,22 @@ async function redirects() {
       permanent: true,
     },
     {
+      source: "/guides/patterns/long-running/approvals",
+      destination: "/guides/core/events/patterns",
+      permanent: true,
+    },
+    {
+      source: "/guides/patterns/long-running/recurring-tasks",
+      destination: "/guides/api/schedules",
+      permanent: true,
+    },
+    {
+      source:
+        "/guides/patterns/long-running/:page(best-practices|order-fulfillment|trial-management)",
+      destination: "/guides/patterns/long-running",
+      permanent: true,
+    },
+    {
       source:
         "/guides/patterns/saga/:page(coordinator|parallel|forward-recovery|event-driven|best-practices)",
       destination: "/guides/patterns/saga",

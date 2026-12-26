@@ -500,14 +500,6 @@ export const developerGuides: NavMenuConstant = {
         {
           name: 'Long-Running Processes',
           url: '/guides/patterns/long-running',
-          items: [
-            { name: 'Overview', url: '/guides/patterns/long-running' },
-            { name: 'Approvals', url: '/guides/patterns/long-running/approvals' },
-            { name: 'Trial Management', url: '/guides/patterns/long-running/trial-management' },
-            { name: 'Order Fulfillment', url: '/guides/patterns/long-running/order-fulfillment' },
-            { name: 'Recurring Tasks', url: '/guides/patterns/long-running/recurring-tasks' },
-            { name: 'Best Practices', url: '/guides/patterns/long-running/best-practices' },
-          ],
         },
       ],
     },
