@@ -98,9 +98,9 @@ export const cancelFlight = workflow({
     const bookings = await ctx.executeTask(listBookings, flight);
     const children = [];
     for (const booking of bookings) {
-      const child = await ctx.startChildWorkflow<string>('help_passenger', booking, {
-        workflowId: booking,
-      });
+      const child = await ctx
+        .startChildWorkflow<string>('help_passenger', booking)
+        .workflowId(booking);
       children.push({ booking, child });
     }
 
@@ -133,9 +133,9 @@ export const closeAirport = workflow({
     // Start a child for each flight. Each of them starts its own children.
     const children = [];
     for (const flight of flights) {
-      const child = await ctx.startChildWorkflow<Report>('cancel_flight', flight, {
-        workflowId: `cancel-${flight}`,
-      });
+      const child = await ctx
+        .startChildWorkflow<Report>('cancel_flight', flight)
+        .workflowId(`cancel-${flight}`);
       children.push({ flight, child });
     }
 
