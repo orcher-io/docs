@@ -591,7 +591,7 @@ export const operations: NavMenuConstant = {
           items: [
             { name: 'What the Engine Does', url: '/guides/operations/orchestrator' },
             { name: 'Configuration', url: '/guides/operations/orchestrator/configuration' },
-            { name: 'Deployment', url: '/guides/operations/orchestrator/deployment' },
+            { name: 'Without Docker', url: '/guides/operations/orchestrator/deployment' },
             { name: 'High Availability', url: '/guides/operations/orchestrator/high-availability' },
             { name: 'Upgrade, Roll Back and Restore', url: '/guides/operations/orchestrator/upgrades' },
             { name: 'Keep the Engine Healthy', url: '/guides/operations/orchestrator/monitoring' },

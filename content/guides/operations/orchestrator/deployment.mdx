@@ -1,85 +1,104 @@
 ---
 id: orchestrator-deployment
-title: Orchestrator Deployment
-description: Start and deploy the Orcher orchestrator server using development mode, Docker Compose, or systemd
+title: Run the Engine Without Docker
+description: 'Install the engine on a Linux server with systemd, turn on API keys, and let it start again by itself'
+sidebar_label: 'Without Docker'
 ---
 
-## Development
+A factory makes medicine. Each batch goes through mixing, a quality test that takes two days, packing, and a signature from a pharmacist. A workflow guides every batch through that.
+
+The rules of the factory are strict: everything runs on their own servers, and nobody may install Docker there. The night shift has no IT staff, so the engine must come back by itself after a crash or a power cut.
+
+Linux has a tool for that. It's called **systemd**, and nearly every Linux server has it already. It starts programs, watches them, and starts them again.
+
+If you can use Docker, take [the Docker page](/guides/deployment/docker) instead. It's less work.
+
+---
+
+## What you need
+
+- A Linux server, not older than Debian 10, Ubuntu 20.04 or Red Hat 8.
+- A [PostgreSQL database](/guides/operations/storage), version 14 or newer. It can be on the same server or on another one.
+- Another computer that does have Docker, for a minute.
+
+---
+
+## 1. Get the program
+
+The engine is published as a Docker image. The programs in it also run without Docker. On the other computer, copy them out:
 
 ```bash
-# Start the orchestrator: gRPC on 127.0.0.1:50051, REST API on 127.0.0.1:8080
-DATABASE_URL=postgresql://orcher:orcher@localhost:5432/orcher ./target/release/orchestrator
-
-# Or use the CLI
-orcher server start --foreground
+docker create --platform linux/amd64 --name orcher-files ghcr.io/orcher-io/orcher:0.7.19
+docker cp orcher-files:/usr/local/bin/orchestrator .     # the engine
+docker cp orcher-files:/usr/local/bin/orcher-migrate .   # prepares the database
+docker cp orcher-files:/usr/share/orcher/ui ./ui         # the dashboard
+docker rm orcher-files
 ```
 
-## Docker Compose
+For a server with an ARM processor, use `linux/arm64`.
 
-A Compose file for the full stack. The orchestrator serves both gRPC (`50051`) and the REST API (`8080`), so it is the only Orcher service:
+No Docker anywhere? [Build it from source](https://github.com/orcher-io/orcher#readme).
 
-```yaml
-services:
-  postgres:
-    image: postgres:15
-    environment:
-      POSTGRES_DB: orcher
-      POSTGRES_USER: orcher
-      POSTGRES_PASSWORD: orcher
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U orcher"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+---
 
-  orchestrator:
-    image: ghcr.io/orcher-io/orcher
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://orcher:orcher@postgres:5432/orcher
-      LOG_LEVEL: info
-      # The image listens on 0.0.0.0, which requires authentication.
-      # For a local, unauthenticated stack only; configure [security] for production.
-      ORCHER_INSECURE: "true"
-    ports:
-      - "127.0.0.1:50051:50051"
-      - "127.0.0.1:8080:8080"
-```
+## 2. Install it
+
+Copy the files to the server, and run this next to them:
 
 ```bash
-docker compose up -d --wait
+sudo install -m 0755 orchestrator orcher-migrate /usr/local/bin/
+sudo mkdir -p /usr/share/orcher && sudo cp -r ui /usr/share/orcher/
 
-# View logs
-docker compose logs -f orchestrator
+# A user of its own, which can't log in
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin orcher
+sudo install -d -m 0750 -g orcher /etc/orcher
 ```
 
-The image has its own health check, so `--wait` returns once the engine is ready. To run several engines, see [High Availability](/guides/operations/orchestrator/high-availability).
+Now two small files. The first one asks everybody for an [API key](/guides/api/authentication). Save it as `/etc/orcher/engine.toml`:
 
-## Using systemd
+```toml
+[security]
+auth_mode = "api-key"
+```
 
-Create `/etc/systemd/system/orcher-orchestrator.service`:
+The second one says where the database is. Save it as `/etc/orcher/engine.env`:
+
+```bash
+DATABASE_URL=postgresql://orcher:PASSWORD@db.example.com:5432/orcher?sslmode=require
+ORCHER_ORCHESTRATOR_CONFIG=/etc/orcher/engine.toml
+ORCHER_PG_MAX_CONNECTIONS=20
+```
+
+It has a password in it, so only the engine may read it:
+
+```bash
+sudo chown root:orcher /etc/orcher/engine.*
+sudo chmod 0640 /etc/orcher/engine.*
+```
+
+---
+
+## 3. Start it with systemd
+
+This file tells systemd how to run the engine. Save it as `/etc/systemd/system/orcher.service`:
 
 ```ini
 [Unit]
-Description=Orcher Orchestrator Server
-After=network.target postgresql.service
+Description=Orcher engine
+Wants=network-online.target
+After=network-online.target postgresql.service
 
 [Service]
-Type=simple
 User=orcher
-Group=orcher
-EnvironmentFile=/etc/orcher/orchestrator.env
+EnvironmentFile=/etc/orcher/engine.env
+# Brings the database up to date first
+ExecStartPre=/usr/local/bin/orcher-migrate run
 ExecStart=/usr/local/bin/orchestrator
+# Starts it again, 5 seconds after it stops by itself
 Restart=always
 RestartSec=5
-StandardOutput=journal
-StandardError=journal
-SyslogIdentifier=orcher-orchestrator
 
+# The engine writes no files, so it gets no right to
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
@@ -89,18 +108,66 @@ ProtectHome=true
 WantedBy=multi-user.target
 ```
 
+Start it, now and after every reboot:
+
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable orcher-orchestrator
-sudo systemctl start orcher-orchestrator
-sudo journalctl -u orcher-orchestrator -f
+sudo systemctl enable --now orcher
 ```
+
+Check that it works:
+
+```bash
+curl http://localhost:8080/health/ready   # ready
+sudo journalctl -u orcher -f              # its log
+```
+
+---
+
+## 4. Make the first API key
+
+```bash
+sudo sh -c 'set -a; . /etc/orcher/engine.env; orchestrator api-key create --name admin --scope "*"'
+```
+
+It shows the key once, so store it somewhere safe. Use it to [make smaller keys](/guides/api/authentication#create-a-key) for your workers.
+
+---
+
+## 5. Let other machines in
+
+For now, the engine answers only programs on its own server. The machines in the factory can't reach it yet.
+
+Put a web server such as nginx in front of it, on the same server, and let it do the encryption. API keys must not travel unencrypted. [This nginx example](/guides/operations/orchestrator/high-availability#load-balancer-configuration-nginx) passes on both ports, `50051` for workers and `8080` for the dashboard. Add your certificate to it.
+
+---
+
+## Move to a new version
+
+1. Read [what changes](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md), and [back up the database](/guides/operations/orchestrator/upgrades#back-up).
+2. Get the new files, as in step 1, and install them, as at the start of step 2.
+3. Run `sudo systemctl restart orcher`.
+
+Open workflows go on where they were. You can do this in the middle of a batch.
+
+---
+
+## What can go wrong
+
+We tried the first three with systemd on Ubuntu 24.04:
+
+| What happens | What you see |
+| --- | --- |
+| **The engine crashes at night.** | systemd starts it again after 5 seconds, and the batches go on. |
+| **The server starts before the database does.** | The engine can't start yet. systemd tries again until the database answers. |
+| **You run `systemctl stop orcher`.** | The engine finishes the calls it is working on, and stops. It stays off until you start it, or until the next reboot. |
+| **The server itself breaks.** | Nothing on it can help. The batches are safe in the database, but they wait until an engine runs again. If that's too long, [run engines on several servers](/guides/operations/orchestrator/high-availability). |
+| **The engine doesn't start.** | Read the last lines of the log. [This list](/guides/operations/orchestrator/monitoring#the-engine-doesnt-start) says what they mean. |
 
 ---
 
 ## Next Steps
 
-- [Orchestrator Overview](/guides/operations/orchestrator) — Architecture and components
-- [Configuration](/guides/operations/orchestrator/configuration) — Environment variables and database connection
-- [High Availability](/guides/operations/orchestrator/high-availability) — Multi-instance deployment and load balancing
-- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): health checks, memory, restarts, and help when it does not start
+- [Run your workers](/guides/operations/workers): they can use systemd too
+- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): health checks and memory
+- [Settings](/guides/operations/orchestrator/configuration): what else you can put in `engine.env`
