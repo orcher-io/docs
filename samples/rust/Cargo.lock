@@ -1726,6 +1726,7 @@ dependencies = [
  "orcher-sdk",
  "serde",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
