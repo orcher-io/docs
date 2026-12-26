@@ -1,58 +1,201 @@
 ---
 id: 'debugging'
-title: 'Debugging Workflows'
-description: 'Inspect workflow executions, view journals, query logs, and troubleshoot failures with the Orcher CLI'
+title: 'Find Out What Happened to a Run'
+description: 'Four customers ask where their order is. How to find the answer for each of them with the CLI, and what to do next'
 sidebar_label: 'Debugging Workflows'
 ---
 
-Orcher provides CLI tools and database-backed logs for debugging workflow executions. You can inspect execution state, view the event-sourced journal, stream real-time logs, query task execution details, and understand replay behavior — all without modifying your workflow code.
+A web shop sells thousands of orders a day. Each order is one workflow run: take the money, reserve the item in the warehouse, pack it, and wait until the carrier has picked it up. This morning four customers write to support, and all four ask the same thing: "Where is my order?"
 
-- **Inspect a run** — `orcher workflow get` shows a run's status, input, result and what it is waiting on
-- **View logs** — `orcher logs` streams text logs, journal entries, or task execution details
-- **Workflow history** — `orcher workflow history` shows the event-sourced journal for replay analysis
-- **Execution management** — Cancel, terminate, or send events to running workflows
+There are four different answers. This page finds each of them. You don't have to search through the log files of your servers, because Orcher keeps a record of every run: what it did, when, and what went wrong.
+
+The shop uses the order number as the workflow ID, so support can find a run by the number that the customer gives them. Do the same with your own IDs.
 
 ---
 
-## Inspecting Executions
-
-### Get One Execution
-
-`orcher workflow get` (aliases: `describe`, `info`) shows a run's status and timing. `--full` adds its input and pending work:
+## Two commands answer most questions
 
 ```bash
-orcher workflow get my-workflow-id --full
+orcher workflow get order-42 --full    # how is the run doing, and what does it wait for?
+orcher workflow tasks order-42         # which tasks ran, and how did each try end?
 ```
 
-To see the tasks it ran, with their status, attempts and time taken:
+If your server asks for a key, [set up the CLI](/guides/sdk/cli) first. In the dashboard, open **Executions** and click the run to see the same.
+
+| What `get` shows | What it means | Go to |
+| --- | --- | --- |
+| `RUNNING`, with a pending timer, event or task | The run waits for that. | [Order 42](#order-42-it-waits-and-that-is-right) |
+| `FAILED`, with an error | A task gave up, or the workflow stopped with an error. | [Order 45](#order-45-a-task-gave-up) |
+| `RUNNING`, but it has no start time and no tasks | No worker has taken the run. | [Order 44](#order-44-nobody-took-it) |
+| `RUNNING  blocked` | The code was changed, and no longer fits this run. | [Order 41](#order-41-a-release-blocked-it) |
+
+---
+
+## Order 42: it waits, and that is right
+
+```text
+  Status:       RUNNING
+  Pending Tasks:  0
+  Pending Timers: 1
+  Pending Events: 0
+```
+
+```text
+ TASK ID | TYPE          | STATUS      | ATTEMPT | STARTED  | DURATION
+---------+---------------+-------------+---------+----------+----------
+ task-0  | charge_card   | ● Completed | 1       | just now | 16ms
+ task-1  | reserve_stock | ● Completed | 1       | just now | 12ms
+ task-2  | pack          | ● Completed | 1       | just now | 11ms
+```
+
+The money is taken and the parcel is packed. The workflow now waits up to five days for the carrier to say `picked_up`. A wait with a time limit is shown as a timer, as it is here.
+
+So Orcher is fine, and the question is for the carrier: did they send the message? If the parcel has left and the message got lost, send it yourself:
 
 ```bash
-orcher workflow tasks my-workflow-id
+orcher workflow event order-42 picked_up
 ```
 
-### List Workflow Executions
+If a **task** is pending instead, `orcher workflow tasks` shows whether it failed before and is about to be tried again, with the error of each try:
 
-Filter and list executions:
+```text
+ task-1  | reserve_stock | ✗ Failed    | 1       | just now | 17ms
+ task-1  | reserve_stock | ✗ Failed    | 2       | just now | 22ms
+ task-1  | reserve_stock | ◐ Scheduled | 3       | —        | —
+  task-1 └─ the warehouse does not answer
+```
+
+Here the warehouse system is down. When it's back, the next try works and the order goes on. You don't have to do anything in Orcher.
+
+---
+
+## Order 45: a task gave up
+
+```text
+  Status:       FAILED
+
+Error:
+  [TASK_EXECUTION_FAILED] Task 'pack' failed after 2 attempts: the size of this item is missing
+```
+
+The error names the task and says why. No number of tries can help here, because the item has no size in the catalogue. Someone has to fill it in.
+
+A failed run doesn't go on by itself. After the repair, start it again under the same ID, with the same input:
 
 ```bash
-# List all executions
-orcher workflow list
-
-# Filter by status
-orcher workflow list --status running
-orcher workflow list --status failed
-
-# Filter by workflow type
-orcher workflow list --type order-processing
+orcher workflow start sell_order --task-queue orders --id order-45 --input '"order-45"'
 ```
+
+<Admonition type="caution">
+
+This is a new run, and it starts from the first step. `charge_card` runs again too. The customer pays only once if the task gives the payment provider an [idempotency key](/guides/core/tasks/idempotency) that is the same in both runs, such as the order number. Check that before you start anything again.
+
+</Admonition>
+
+Is it only this order? List the runs that failed:
+
+```bash
+orcher workflow list --status failed --type sell_order
+```
+
+---
+
+## Order 44: nobody took it
+
+```text
+  Status:       RUNNING
+
+Execution Details
+--------------------------------------------------
+  Task Queue:   order
+  Namespace:    default
+```
+
+There is no start time, and `orcher workflow tasks` shows an empty table. The run is saved, but no worker has picked it up. Ask who works on its task queue:
+
+```bash
+curl "http://localhost:8080/api/v1/task-queues/order?namespace=default"
+```
+
+```json
+{
+  "taskQueue": "order",
+  "namespace": "default",
+  "pollers": [],
+  "backlog": {
+    "workflowActivations": { "waiting": 1, "capped": false, "oldestSubmittedAt": "2026-12-26T12:25:09.190513Z" },
+    "tasks": { "waiting": 0, "capped": false, "oldestCreatedAt": null }
+  }
+}
+```
+
+`pollers` is empty: no worker asks for work here. Usually it's one of these:
+
+- **The name is wrong.** That is the case here. The run went to `order`, and the workers serve `orders`. Cancel the run, correct the name in the code that starts it, and start it again.
+- **The namespace is different.** The worker and the run have to be in the same one.
+- **The workers are down.** Start them, and the run goes on. Nothing is lost.
+
+---
+
+## Order 41: a release blocked it
+
+```text
+  Status:       RUNNING  blocked: non-deterministic: task type at task-0
+
+Blocked
+  Workers refuse this run: their code does not replay its history. It stays open and is retried until code that replays it takes it.
+  Diverges at:  step task-0 (journal entry 2), task type
+  History has:  task "task-0" of type "charge_card"
+  Code issues:  task "task-0" of type "pack"
+```
+
+The order was open while the team released a new version. The old code charged the card first. The new code packs first.
+
+To go on with a run, a worker goes through the workflow code from the top, and takes the results of finished steps from the [journal](/guides/core/journaling). Here the journal says "first `charge_card`", and the code says "first `pack`". The worker can't know what is right, so it stops before it does harm.
+
+The run isn't lost. Go back to the code that it started with, and it goes on within seconds. Then release the change in a way that [open runs can live with](/guides/core/journaling/versioning#changing-code-that-open-runs-depend-on). `orcher workflow list` shows how many runs are blocked.
+
+---
+
+## When the two commands are not enough
+
+**What happened, in which order?** The history has a line for each thing that the engine recorded. [What the entries mean](/guides/core/journaling#what-the-entries-mean) explains them.
+
+```bash
+orcher workflow history order-45
+```
+
+**What did the engine say about it?** Its log for the run has the message of every failed try:
+
+```bash
+orcher logs workflow/order-45
+orcher logs workflow/order-45 --follow    # keep printing while it runs
+```
+
+**What did my own code say?** The lines that your tasks log stay with your workers. Put the workflow ID in each line, so that you can search for it. Log from tasks, because the workflow function [runs many times](/guides/core/workflows/best-practices#log-from-tasks).
+
+**Why is it slow?** Look at `DURATION` in `orcher workflow tasks`:
+
+- One task takes long: look at the system that it calls.
+- All tasks are fast, but the history shows a long time between `TASK_SCHEDULED` and `TASK_COMPLETED`: the tasks wait for a free worker. [Add workers](/guides/operations/workers/scaling).
+- Many tasks run one after the other, and don't need each other: [run them at the same time](/guides/patterns/fan-out-fan-in).
+
+---
+
+## End a run that you don't want
+
+```bash
+orcher workflow cancel order-44       # the workflow can still clean up
+orcher workflow terminate order-44    # it stops at once, without cleaning up
+```
+
+Try `cancel` first. An order that has already been paid needs its money back, and only the workflow knows that.
 
 ---
 
 ## Next Steps
 
-- [Viewing Logs](/guides/observability/debugging/logs) — Text logs, journal entries, task execution details, and workflow history
-- [Understanding Replay](/guides/observability/debugging/replay) — How deterministic replay works and how to debug it
-- [Scenarios & Management](/guides/observability/debugging/scenarios) — Managing running workflows, common debugging scenarios, and CLI reference
-- [Logging](/guides/observability/logging) — Configure structured logging formats
-- [Metrics](/guides/observability/metrics) — Monitor performance with Prometheus
-- [Tracing](/guides/observability/tracing) — OpenTelemetry spans from the Python SDK
+- [Debugging on your own machine](/guides/local-development/debugging-workflows): the same, with the logs of a local engine and worker
+- [Operating in Production](/guides/learning/platform-engineers/operating): when an alert says that many runs have a problem
+- [Error Handling](/guides/core/error-handling): decide what a workflow does when a task gives up
+- [Metrics](/guides/observability/metrics) and [Logging](/guides/observability/logging): watch the engine itself
