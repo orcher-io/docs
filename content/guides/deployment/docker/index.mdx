@@ -30,7 +30,7 @@ services:
       retries: 30
 
   orcher:
-    image: ghcr.io/orcher-io/orcher:0.7.19
+    image: ghcr.io/orcher-io/orcher:0.7.20
     environment:
       DATABASE_URL: postgresql://orcher:orcher@postgres:5432/orcher
       # Authentication is off, so publish the ports on this machine only.
@@ -73,7 +73,7 @@ docker compose down -v   # delete the data too
 
 ## Image tags
 
-Each release is published under its full version (`0.7.19`), its minor version (`0.7`) and `latest`. Use the full version, so that you decide when to upgrade.
+Each release is published under its full version (`0.7.20`), its minor version (`0.7`) and `latest`. Use the full version, so that you decide when to upgrade.
 
 ## Next steps
 
