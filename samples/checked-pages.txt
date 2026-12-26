@@ -101,3 +101,4 @@ content/guides/core/events/receiving-events.mdx
 content/guides/core/events/sending-events.mdx
 content/guides/patterns/fan-out-fan-in/index.mdx
 content/guides/patterns/saga/index.mdx
+content/guides/patterns/parent-child/index.mdx

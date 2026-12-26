@@ -5,6 +5,7 @@ pub mod errors;
 pub mod event_patterns;
 pub mod events;
 pub mod fan_out;
+pub mod flights;
 pub mod hiring;
 pub mod nightly_sales;
 pub mod patterns;

@@ -51,6 +51,12 @@ async function redirects() {
   const moved = [
     {
       source:
+        "/guides/patterns/parent-child/:page(best-practices|dynamic-spawning|error-handling|event-coordination|hierarchical|map-reduce)",
+      destination: "/guides/patterns/parent-child",
+      permanent: true,
+    },
+    {
+      source:
         "/guides/use-cases/event-driven/:page(best-practices|order-processing|pattern-detection|stream-aggregation)",
       destination: "/guides/use-cases/event-driven",
       permanent: true,
