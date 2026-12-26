@@ -34,7 +34,7 @@ checked when the class is defined.
 Both forms register the workflow under its name, which is the `workflowType` clients start it
 by. A workflow takes one input: an object, an array, or a single string, number or boolean.
 
-The other `workflow()` and `@Workflow()` options (`version`, `description`, `timeout`,
+The other `workflow()` and `@Workflow()` options (`description`, `timeout`,
 `cronSchedule`) are recorded but have no effect on how the workflow runs. Set timeouts and
 schedules when you start the workflow; see [Client](/guides/sdk/typescript/client#starting-workflows).
 
@@ -253,7 +253,7 @@ set a different `workflowType`, `taskQueue` or `timeout` for the new run.
 | `ctx.startChildWorkflow<T>(type, input)` | Start a child workflow; returns a handle |
 | `ctx.createSession()` | Pin tasks to one worker; see [Sessions](/guides/sdk/typescript/sessions) |
 | `ctx.registerQueryHandler(name, handler)` | Answer client queries |
-| `ctx.registerUpdateHandler(name, handler)` | Answer client updates. What a handler changes is gone when the workflow goes on, so send an [event](#events) to change what the workflow does |
+| `ctx.registerUpdateHandler(name, handler)` | Accept an update from a client. Changes that a handler makes are kept when the workflow goes on, from version 0.7.0. In older versions they are lost |
 | `ctx.setState(key, value)` / `ctx.getState(key)` | Named values for the current run of the code |
 | `ctx.random` | Deterministic random values |
 | `ctx.time` | The workflow's clock |
