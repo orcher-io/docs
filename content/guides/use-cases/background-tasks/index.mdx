@@ -1,31 +1,28 @@
 ---
 id: 'background-tasks'
 title: 'Background Jobs'
-description: 'Answer the user at once, and do the slow work afterwards'
+description: 'Run work that takes hours or days, waits for people, and survives crashes'
 sidebar_label: 'Background Jobs'
 ---
 
-A user uploads a photo. It needs a thumbnail, but the user shouldn't have to wait for that. So your website stores the photo, starts a **workflow** for the rest, and answers right away.
+Someone uploads a video course to your website. Before students can watch it, a lot has to happen: a model checks it for forbidden content, and a person looks at the unclear cases. It is converted into three sizes, which takes hours. Another company writes the subtitles. Only then does it go online.
 
-You don't need a separate job queue for this. The engine keeps the job in its database until a worker takes it, tries failed steps again, and remembers which steps are done.
+That is hard to build with a job queue. The work takes days, runs on many machines, and waits for people and for other companies. You would need a table that says how far each video is, and a job that looks for the ones that got stuck.
+
+With Orcher, you write it as one function, from top to bottom. The engine keeps track of every video.
 
 <StepsDiagram
-  label="Your website stores the photo, starts the workflow and answers the user; a worker then makes the thumbnail and shows the photo"
-  caption="The website and the worker don't have to be up at the same time."
+  label="A video is checked, reviewed by a person if the check is unsure, converted into three sizes at the same time, given subtitles by another company, and published"
+  caption="The whole way takes between a few hours and a few days."
   columns={[
     {
-      title: 'Your website',
+      title: 'From upload to published',
       steps: [
-        { title: 'Store the photo' },
-        { title: 'Start the workflow', accent: true },
-        { title: 'Answer the user' },
-      ],
-    },
-    {
-      title: 'A worker, afterwards',
-      steps: [
-        { title: 'Make the thumbnail' },
-        { title: 'Show the photo' },
+        { title: 'Check the content', note: 'seconds' },
+        { title: 'A person reviews it', note: 'only if unsure, up to 2 days', accent: true },
+        { title: 'Convert to 3 sizes', note: 'at the same time, hours' },
+        { title: 'Wait for the subtitles', note: 'another company, up to 1 day', accent: true },
+        { title: 'Publish', note: 'seconds' },
       ],
     },
   ]}
@@ -33,77 +30,132 @@ You don't need a separate job queue for this. The engine keeps the job in its da
 
 ---
 
-## Write the job
+## The workflow
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
 
-<$CodeSample path="rust/core-workflows/src/photos.rs" region="job" />
+<$CodeSample path="rust/core-workflows/src/videos.rs" region="job" />
 
   </TabPanel>
   <TabPanel id="typescript" label="TypeScript">
 
-<$CodeSample path="typescript/src/core-workflows/photos.ts" region="job" />
+<$CodeSample path="typescript/src/core-workflows/videos.ts" region="job" />
 
   </TabPanel>
   <TabPanel id="python" label="Python">
 
-<$CodeSample path="python/core_workflows/photos.py" region="job" />
+<$CodeSample path="python/core_workflows/videos.py" region="job" />
 
   </TabPanel>
   <TabPanel id="go" label="Go">
 
-<$CodeSample path="go/firstworkflow/photos.go" region="job" />
+<$CodeSample path="go/firstworkflow/videos.go" region="job" />
 
   </TabPanel>
   <TabPanel id="java" label="Java">
 
-<$CodeSample path="java/core-workflows/src/Photos.java" region="job" />
+<$CodeSample path="java/core-workflows/src/Videos.java" region="job" />
 
   </TabPanel>
 </Tabs>
 
-If the worker crashes after the thumbnail is made, another one goes on with the next step.
+Read it like a list of steps. Each task runs on one of your workers, and a wait can last for days without keeping a worker busy.
+
+- **The review:** your review page sends the event `review` with true or false when someone has decided. If nobody does in two days, the video is rejected.
+- **The subtitles:** the other company calls your webhook, and your webhook sends the event `subtitles` with the address of the file. If nothing comes in a day, the video goes online without them.
+
+[Receiving Events](/guides/core/events/receiving-events#send-the-event) shows how to send an event.
 
 ---
 
-## Start it and move on
+## The slow step
+
+The tasks are ordinary functions. This one converts a video, so it may take up to three hours, and it gets five attempts:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
 
-<$CodeSample path="rust/core-workflows/src/photos.rs" region="start" />
+<$CodeSample path="rust/core-workflows/src/videos.rs" region="convert" />
 
   </TabPanel>
   <TabPanel id="typescript" label="TypeScript">
 
-<$CodeSample path="typescript/src/core-workflows/photos.ts" region="start" />
+<$CodeSample path="typescript/src/core-workflows/videos.ts" region="convert" />
 
   </TabPanel>
   <TabPanel id="python" label="Python">
 
-<$CodeSample path="python/core_workflows/photos.py" region="start" />
+<$CodeSample path="python/core_workflows/videos.py" region="convert" />
 
   </TabPanel>
   <TabPanel id="go" label="Go">
 
-<$CodeSample path="go/firstworkflow/photos.go" region="start" />
+<$CodeSample path="go/firstworkflow/videos.go" region="convert" />
 
   </TabPanel>
   <TabPanel id="java" label="Java">
 
-<$CodeSample path="java/core-workflows/src/Photos.java" region="start" />
+<$CodeSample path="java/core-workflows/src/Videos.java" region="convert" />
+
+  </TabPanel>
+</Tabs>
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/videos.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/videos.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/videos.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/videos.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Videos.java).
+
+---
+
+## What can go wrong
+
+Over a few days, something always does. The workflow above already handles all of this:
+
+| What happens | What Orcher does |
+| --- | --- |
+| A machine crashes while it converts one size | It converts that size again on another machine. The sizes that are done stay done. |
+| You deploy while a hundred videos are on their way | Each one goes on where it was. If you change the workflow itself, read [Versioning](/guides/core/journaling/versioning) first. |
+| The subtitle company's API is down for ten minutes | It tries again, each time after a longer pause. |
+| Nobody reviews the video over the weekend | The wait ends after two days, and your code decides what happens. |
+| The size 1080p fails five times | The workflow fails with that error, and nothing is published. Once you have fixed the cause, you can [go on from there](/guides/core/error-handling#when-a-workflow-has-failed). |
+
+---
+
+## Start it from your website
+
+The user shouldn't wait for any of this. Store the video, start the workflow, and answer right away:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/videos.rs" region="start" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/videos.ts" region="start" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/videos.py" region="start" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/videos.go" region="start" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Videos.java" region="start" />
 
   </TabPanel>
 </Tabs>
 
 The call returns as soon as the engine has stored the job. If no worker is running, the job waits until one is.
 
-- **Store the photo first.** The job can start at once, and then it must find it.
-- **The workflow ID prevents doubles.** While a photo is being processed, a second start with the same ID is refused with an "already exists" error. For your website, that means all is well.
-- **If the start fails for another reason**, tell the user that the upload didn't work, so that they try again.
+The workflow ID comes from the video's ID. If the browser sends the same upload twice, the second start is refused with an "already exists" error, and the video is still processed once.
 
-To show the user how far it is, let the last task write to your own database, as here. You can also [ask the engine](/guides/core/workflows/lifecycle#check-on-a-run) with the workflow ID.
+To show the user how far it is, let the tasks write to your own database, or [ask the engine](/guides/core/workflows/lifecycle#check-on-a-run) with the workflow ID.
 
 ---
 
@@ -115,7 +167,7 @@ To show the user how far it is, let the last task write to your own database, as
 | Sends an email to every customer | [Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in), with a [rate limit](/guides/core/tasks/rate-limits) for your mail provider |
 | Sends a reminder in three days | [Long-Running Processes](/guides/patterns/long-running) |
 | Calls a service that is often down | [Retries](/guides/core/tasks/configuration#retries) |
-| Takes hours, such as converting a video | [Long tasks](/guides/core/tasks/configuration#long-tasks) |
+| Reports how far a long task has got | [Long tasks](/guides/core/tasks/configuration#long-tasks) |
 
 ---
 
@@ -123,7 +175,7 @@ To show the user how far it is, let the last task write to your own database, as
 
 - **Pass the ID of a file, not the file.** Inputs and results are kept in the [journal](/guides/core/journaling#keep-it-small), which should stay small.
 - **Make every task [safe to repeat](/guides/core/tasks/idempotency).** A crash can run one twice.
-- **Give heavy jobs their own task queue and workers.** Then a pile of videos doesn't hold up the photos.
+- **Give heavy jobs their own task queue and workers.** Then a pile of videos doesn't hold up your emails.
 
 ---
 

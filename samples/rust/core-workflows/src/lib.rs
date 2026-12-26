@@ -6,11 +6,11 @@ pub mod event_patterns;
 pub mod events;
 pub mod fan_out;
 pub mod patterns;
-pub mod photos;
 pub mod progress;
 pub mod saga;
 pub mod status;
 pub mod trial;
+pub mod videos;
 
 // [start:define]
 use orcher_sdk::prelude::*;
