@@ -26,7 +26,7 @@ async def import_products(ctx: WorkflowContext, product_ids: list[str]) -> int:
 
 # [start:ask]
 async def show_progress(client: Client, workflow_id: str) -> None:
-    handle = await client.get_workflow(workflow_id)
+    handle = client.get_workflow_handle(workflow_id)
     progress: Any = await handle.query("progress")
     print(f"{progress['done']} of {progress['total']}")
 # [end:ask]

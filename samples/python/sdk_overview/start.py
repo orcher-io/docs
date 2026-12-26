@@ -3,6 +3,7 @@
 # [start:client]
 import asyncio
 import os
+from datetime import timedelta
 
 from orcher import Client, ClientConfig
 
@@ -24,7 +25,7 @@ async def main() -> None:
         )
 
         print(f"Started workflow: {handle.workflow_id}")
-        result = await handle.result(timeout=60.0)
+        result = await handle.result(timeout=timedelta(minutes=1))
         print("Order completed:", result)
 
 

@@ -39,7 +39,9 @@ async def main() -> None:
             if err.code != ErrorCode.WORKFLOW_ALREADY_EXISTS:
                 raise
             # Started before: attach to the run that holds the id instead.
-            handle = await client.get_workflow("order-123", run_id=err.run_id)
+            handle = client.get_workflow_handle("order-123")
+            if err.run_id:
+                handle = handle.for_run(err.run_id)
         result = await handle.result()
         # [end:reuse]
         print(result)
