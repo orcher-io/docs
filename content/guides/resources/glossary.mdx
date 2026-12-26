@@ -118,9 +118,9 @@ A caller-supplied identifier used to deduplicate — for example, to ensure that
 
 Restarting a workflow with a clean journal while preserving its identity, so a long- or infinitely-running workflow doesn't accumulate unbounded history.
 
-### Workflow version
+### Version ID
 
-A label identifying the version of a workflow's code, recorded with each execution. Useful for observability — knowing which code produced a given run.
+A name for one release of your code, such as a commit hash, that you give to a worker. The engine records which release each run belongs to, so that open runs can [stay on the code they started with](/guides/core/journaling/versioning).
 
 ## Platform & infrastructure
 

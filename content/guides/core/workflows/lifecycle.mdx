@@ -114,7 +114,7 @@ When you ask an SDK for one earlier run by its run ID, a run that was reset is s
 
 An open run goes on with whatever code your workers have. If a new version asks for different steps, runs that started on the old one stop making progress until code that matches is back.
 
-The `version` you can set on a workflow is only a label. It doesn't choose which code a run gets. To release a change safely, use [workflow versioning](/guides/core/journaling/versioning). It keeps open runs on the code they started with, and tells you before a release if it would break one.
+To release a change safely, use [workflow versioning](/guides/core/journaling/versioning). It keeps open runs on the code they started with, and tells you before a release if it would break one.
 
 ---
 

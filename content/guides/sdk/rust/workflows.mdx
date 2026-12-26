@@ -115,8 +115,8 @@ A workflow that returns an error fails. It is not retried unless it was started 
 <$CodeSample path="rust/sdk-workflows/src/lib.rs" region="queries" />
 
 - A **query** handler is a synchronous `Fn() -> R` that takes no arguments. Clients call it with `handle.query(name, ())`. It reads; it should not change state.
-- An **update** handler is an async `Fn(I) -> Future<Output = Result<R>>`. Clients call it with `handle.update(name, args)` and wait for its result, which is journaled.
-- Every workflow also answers the built-in queries `workflow_id`, `workflow_type`, `run_id`, `is_replaying`, `attempt`, `version`, `namespace`, `task_queue` and `workflow_info` (all of these as one JSON object).
+- An **update** handler is an async `Fn(I) -> Future<Output = Result<R>>`. Clients call it with `handle.update(name, args)` and wait for its result, which is journaled. What the handler changes in the state is kept, also after a replay.
+- Every workflow also answers the built-in queries `workflow_id`, `workflow_type`, `run_id`, `is_replaying`, `attempt`, `namespace`, `task_queue` and `workflow_info` (all of these as one JSON object).
 
 ---
 
@@ -145,7 +145,6 @@ To change a workflow safely:
 
 - Let in-flight runs finish before deploying an incompatible change, or run the new code under a new workflow type (`#[workflow(name = "process_order_v2")]`) beside the old one.
 - Tag each worker with the code release it runs (`WorkerBuilder::version_id`), which the server records on each execution.
-- `ctx.version()` is a metadata label only. Don't branch on it.
 
 See [Determinism](/guides/core/workflows/determinism) for the concepts.
 
@@ -195,7 +194,6 @@ Each payload, a workflow or task input or result, an event or an update, is limi
 | `restart_fresh()` / `restart_fresh_with(input, options)` | End the run and start a fresh one |
 | `workflow_id()`, `run_id()`, `workflow_type()`, `namespace()`, `task_queue()`, `attempt()` | Metadata |
 | `is_replaying()` | Whether the activation is replaying journaled steps |
-| `version()` | Metadata label; don't branch on it |
 
 ---
 
