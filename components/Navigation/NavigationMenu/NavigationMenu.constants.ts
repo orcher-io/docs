@@ -615,8 +615,6 @@ export const operations: NavMenuConstant = {
           url: '/guides/operations/storage',
           items: [
             { name: 'Overview', url: '/guides/operations/storage' },
-            { name: 'Caching & Schema', url: '/guides/operations/storage/caching' },
-            { name: 'Operations', url: '/guides/operations/storage/operations' },
           ],
         },
       ],

@@ -93,9 +93,9 @@ Changing `data` this way needs engine 0.7.19.
 
 ## How long runs are kept
 
-The engine deletes a run some time after it ends, 90 days [by default](/guides/operations/storage/operations#automatic-clean-up). `retentionDays` gives a namespace its own period instead, shorter or longer. Open runs are never deleted.
+The engine deletes a run some time after it ends, 90 days [by default](/guides/operations/storage#automatic-clean-up). `retentionDays` gives a namespace its own period instead, shorter or longer. Open runs are never deleted.
 
-- **The whole run goes together.** Its journal and its task records, which hold the inputs and results, are deleted with it. Before engine 0.7.19, they stayed until the engine's own `journal_entries` and `task_executions` limits.
+- **The whole run goes together.** Its journal and its task records, which hold the inputs and results, are deleted with it, except for [one table in engine 0.7.20](/guides/operations/storage#automatic-clean-up). Before engine 0.7.19, they stayed until the engine's own `journal_entries` and `task_executions` limits.
 - **The longest period is 36,500 days.** The engine refuses more.
 - **To go back to the engine's period**, set `retentionDays` to 0. The answer then has no `retentionDays`.
 - **`retentionPeriodDays` is an older field.** The engine still returns it, but ignores it when you create a namespace. Read and set `retentionDays`.

@@ -391,7 +391,7 @@ const HomePage = () => (
               id="operations-api"
               links={[
                 { title: 'Orchestrator', href: '/guides/operations/orchestrator' },
-                { title: 'Storage & Caching', href: '/guides/operations/storage' },
+                { title: 'Database', href: '/guides/operations/storage' },
                 { title: 'Queue System', href: '/guides/operations/queue' },
                 { title: 'REST API', href: '/guides/api' },
               ]}

@@ -28,7 +28,7 @@ orcher logs workflow/return-1001 --since 2h      # the last two hours
 orcher logs workflow/return-1001 --follow        # keep printing
 ```
 
-`--since` also takes a point in time, such as `2026-12-26T12:30:00Z`. These lines are kept for [30 days](/guides/operations/storage/operations#automatic-clean-up).
+`--since` also takes a point in time, such as `2026-12-26T12:30:00Z`. These lines are kept for [30 days](/guides/operations/storage#automatic-clean-up).
 
 The log of a run says **that** the refund task ran. What the payment service answered is only in the lines that your own code writes.
 

@@ -1,106 +1,208 @@
 ---
 id: 'storage'
-title: 'Storage'
-description: 'Configure PostgreSQL as the primary data store for the Orcher orchestrator'
+title: 'The Database: Size, Clean-up and Connections'
+description: 'What Orcher keeps in PostgreSQL, how fast it grows, how to keep the disk from filling up, and what to do when the database is slow or down'
+sidebar_label: 'Storage Setup'
 ---
 
-Orcher uses **PostgreSQL** as its durable, ACID-compliant primary data store. All workflow state, task execution records, journal entries, timers, and queue data live in PostgreSQL. It is the only external dependency.
+A company sells tickets for concerts, 20,000 orders a day. Each order is a workflow that holds the seats, charges the card, makes the tickets and sends them. For two months nobody thinks about the database. Then an alert says that its disk is 80% full.
 
-- **PostgreSQL is the source of truth** — Every workflow step, task result, and timer is persisted durably
-- **In-memory caching** — A Moka-based LRU cache (`HighPerfCache`) reduces database roundtrips for hot workflow state
-- **Direct connections** — Each engine keeps its own pool of connections to PostgreSQL, and needs no pooler in between
+What is in there? Can some of it go? And what happens to the orders if the disk does fill up?
+
+Orcher keeps **everything in one PostgreSQL database**: each run, each step, and each result. Workers and engines keep nothing that you can lose. So this database is the one part that needs a backup, enough space and some care.
 
 ---
 
-## PostgreSQL
+## How large will it get?
 
-### What's Stored
+We ran 5,000 orders with four small tasks each and measured the database. It grew by about 35 KB an order. For the ticket company, that means:
 
-The schema is created by the engine's migrations ([below](#migrations)). The key tables are:
-
-| Table | Purpose |
-|-------|---------|
-| `workflow_executions` | Workflow instances with claim tracking, shard routing, and priority |
-| `task_executions` | Task lifecycle (scheduled → started → completed/failed), eager claim TTL |
-| `execution_log` | Step-level execution records (task, closure, child workflow, side effect) |
-| `workflow_execution_journal` | Event-sourced journal for replay protection |
-| `outbox_queue` | Atomic task dispatch with lease-based claiming |
-| `timer_queue` | Durable timers (sleep, timeouts, scheduled triggers) |
-| `dead_letter_queue` | Queue entries and timers the engine gave up on. Failed tasks aren't here |
-| `events` | Platform event store (task, actor, worker streams) |
-| `worker_heartbeats` | Worker health metrics and status |
-| `actor_state` | Virtual actor state persistence |
-| `namespaces` | Logical partitioning for multi-tenancy |
-| `organizations` | Organization-level multi-tenancy |
-| `execution_idempotency` | Workflow deduplication cache |
-| `child_workflow_executions` | Parent-child workflow relationships |
-| `schedules` | Cron-style scheduled workflow triggers |
-
-Key design patterns used across the schema:
-
-- **Claim-based polling** — `claimed_by` and `claim_timeout_at` fields enable safe distributed polling without database locks
-- **Outbox pattern** — Workflow state changes and task dispatch happen in a single transaction
-- **Shard routing** — `shard_id` column for horizontal partitioning across orchestrator nodes
-- **Idempotency keys** — Unique constraints prevent duplicate operations
-- **JSONB attributes** — Flexible metadata with GIN indexes for fast queries
-
-### Connections
-
-Set `DATABASE_URL` to the address of PostgreSQL itself:
-
-```bash
-DATABASE_URL=postgresql://orcher:orcher@localhost:5432/orcher
+```text
+20,000 orders a day × 35 KB = 700 MB a day
+700 MB × 90 days            = 63 GB
 ```
 
-Each engine keeps a pool of connections open and shares them between all its work. Only engines connect to the database. Workers and clients talk to the engine, so adding workers adds no connections.
+After 90 days, old runs are [deleted](#automatic-clean-up) as fast as new ones come in, and it stays at about that size.
 
-| Variable | Default | In the engine image | Description |
-|----------|---------|---------------------|-------------|
-| `ORCHER_PG_MAX_CONNECTIONS` | `80` | `20` | Most connections one engine opens |
-| `ORCHER_PG_MIN_CONNECTIONS` | `20` | `2` | Connections it keeps open when idle |
+Your number depends on your workflows. Inputs and results are saved with each step, so a workflow that passes a 1 MB file from task to task needs many times more. [Pass the name of the file](/guides/core/journaling) instead, and keep the file in your own storage.
 
-The number of engines times `ORCHER_PG_MAX_CONNECTIONS` must stay below PostgreSQL's `max_connections`, which is 100 by default. Leave some room for migrations and your own sessions. Three engines at 30 connections each fit a default PostgreSQL. If the engines need more, raise `max_connections`.
+To see what takes the space:
+
+```sql
+SELECT relname AS table,
+       pg_size_pretty(pg_total_relation_size(relid)) AS size
+FROM pg_stat_user_tables
+ORDER BY pg_total_relation_size(relid) DESC
+LIMIT 10;
+```
+
+| Table | What is in it |
+| --- | --- |
+| `workflow_executions` | One row for each run |
+| `workflow_execution_journal` | The [journal](/guides/core/journaling): what happened in each run, step by step |
+| `task_executions` | Each attempt of each task, with its input and result |
+| `execution_log` | The latest state and result of each step |
+| `workflow_execution_logs` | The lines that `orcher logs` shows |
+| `outbox_queue` | Tasks on their way to a worker, and for a week those that arrived |
+
+And this shows which workflows write the most:
+
+```sql
+SELECT w.workflow_name,
+       COUNT(DISTINCT w.id) AS runs,
+       pg_size_pretty(SUM(pg_column_size(j.payload))::bigint) AS history
+FROM workflow_executions w
+JOIN workflow_execution_journal j ON j.execution_id = w.execution_id
+WHERE w.submitted_at > NOW() - INTERVAL '1 day'
+GROUP BY w.workflow_name
+ORDER BY SUM(pg_column_size(j.payload)) DESC
+LIMIT 10;
+```
+
+Read these tables as much as you like, but don't change them. They can look different in the next version of the engine.
+
+---
+
+## Automatic clean-up
+
+The engine deletes old data by itself, when it starts and then once a day:
+
+| What | Kept for | Name of the setting |
+| --- | --- | --- |
+| Runs that have ended | 90 days | `workflow_executions` |
+| Their journals | 90 days | `journal_entries` |
+| Their tasks | 90 days | `task_executions` |
+| Log lines | 30 days | `execution_logs` |
+| Tasks that were handed to a worker | 7 days | `outbox_queue` |
+
+An open run is never deleted, and neither is its history, however old it is.
+
+The ticket company needs its runs for 30 days. There are two ways to say so:
+
+- **For one namespace**, while the engine runs:
+
+  ```bash
+  orcher namespace update default --retention-days 30
+  ```
+
+- **For all of them**, in the engine's [TOML file](/guides/deployment/configuration/toml-reference#backgroundjobs):
+
+  ```toml
+  [background_jobs.retention_days]
+  workflow_executions = 30
+  journal_entries = 30
+  task_executions = 30
+  ```
+
+The next clean-up deletes everything older, so copy what you still need first, for an audit for example.
+
+**The disk doesn't get emptier at once.** PostgreSQL keeps the space and uses it for new rows, so the database stops growing. To give the space back to the disk, stop the engines and run `VACUUM FULL`. It needs room for a copy of the largest table.
+
+<Admonition type="caution" title="One table isn't cleaned">
+
+Engine 0.7.20 leaves the rows of deleted runs in `execution_log`. They hold the inputs and results of tasks, so delete them yourself if that data has to go. This removes up to 10,000 rows whose run is gone. The engines can keep running. Repeat it until it says `DELETE 0`:
+
+```sql
+DELETE FROM execution_log
+WHERE ctid IN (
+  SELECT e.ctid FROM execution_log e
+  WHERE NOT EXISTS (SELECT 1 FROM workflow_executions w WHERE w.id = e.workflow_id)
+  LIMIT 10000
+);
+```
+
+</Admonition>
+
+<Admonition type="note" title="When you come from an engine before 0.7.18">
+
+Older engines never deleted runs that were terminated, timed out, reset or restarted. The first clean-up after the upgrade deletes those that are past their time. It runs when the engine starts.
+
+</Admonition>
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| **The database is down for a moment**, for a failover or a restart. | Nothing can start or go on. The engines keep running and connect again by themselves. We stopped the database for 30 seconds with 1,000 orders on their way, and all of them completed. |
+| **The disk is full.** | PostgreSQL can't save any more, and may stop. For Orcher that is a database that is down. Make the disk larger, start PostgreSQL again if it stopped, and the orders go on. |
+| **A step was done, but the database was gone before it could be saved.** | The step runs again. That happened to 5 of the 4,000 tasks in our test, so tasks must be [safe to run twice](/guides/core/tasks/idempotency). |
+| **The database is lost.** | [Restore a backup](/guides/operations/orchestrator/upgrades#restore). Runs go on from where they were in the backup. |
+
+Set an alert at 70% of the disk. It gives you days to act, and not minutes.
+
+---
+
+## Connections
+
+Give each engine the address of PostgreSQL itself:
+
+```bash
+DATABASE_URL=postgresql://orcher:secret@db.example.com:5432/orcher
+```
+
+Only the engines connect to the database, so you can add as many workers as you like. Each engine keeps a set of connections open and shares them between all its work:
+
+| Variable | Default | In the engine's image | Meaning |
+| --- | --- | --- | --- |
+| `ORCHER_PG_MAX_CONNECTIONS` | 80 | 20 | The most connections one engine opens |
+| `ORCHER_PG_MIN_CONNECTIONS` | 20 | 2 | How many it keeps open when there is little to do |
+
+PostgreSQL allows 100 connections by default, for everybody together. Three engines with 20 each take 60 of them. If the engines need more, raise PostgreSQL's `max_connections` too, and leave some room for yourself.
 
 ### Connection poolers
 
-Don't put a pooler in transaction mode, such as PgBouncer with `pool_mode = transaction`, between the engine and PostgreSQL. The engine uses PostgreSQL's `LISTEN` to hear about new work and changes made by other engines, and [transaction mode doesn't support it](https://www.pgbouncer.org/features.html). The engine checks this when it starts, and exits if a database doesn't deliver notifications.
+Connect directly, not through a pooler such as PgBouncer in transaction mode. The engines tell each other about new work with PostgreSQL's `LISTEN`, and [that mode doesn't support it](https://www.pgbouncer.org/features.html). An engine that notices this at its start stops with an error.
 
-Engine 0.7.16 and earlier don't check. Behind such a pooler they start and look healthy, but they miss those notifications: work can start late, and a revoked API key can keep working for up to 5 minutes. If you run one that way, connect it to PostgreSQL directly and upgrade.
+If your platform requires PgBouncer, use `pool_mode = session`, and add `extra_float_digits` to `ignore_startup_parameters`. Each connection of an engine then takes one of PostgreSQL, so the count above stays the same.
 
-If your platform requires PgBouncer, use `pool_mode = session` and add `extra_float_digits` to `ignore_startup_parameters`. Each connection of the engine then holds one PostgreSQL connection, so the sizing rule above still applies.
+Engine 0.7.16 and older start without a warning. Work can then begin late, and a revoked API key can work for up to 5 more minutes. Upgrade, and connect directly.
 
-### PostgreSQL Tuning
+---
 
-For production workloads, tune these PostgreSQL settings:
+## When the database is slow
 
-```ini
-# postgresql.conf
-max_connections = 200
-shared_buffers = 256MB
-effective_cache_size = 768MB
-work_mem = 4MB
-checkpoint_completion_target = 0.9
-max_wal_size = 4GB
+Every step waits until it's saved. So a slow database makes every order slow, however many workers you have.
+
+**Is something holding it up?** This lists the oldest open transactions. One that is minutes old is a problem, and often it's a person who forgot to close a session:
+
+```sql
+SELECT pid, NOW() - xact_start AS open_for, state, LEFT(query, 60) AS query
+FROM pg_stat_activity
+WHERE datname = current_database() AND xact_start IS NOT NULL
+ORDER BY xact_start
+LIMIT 5;
 ```
 
-### Migrations
+**Are the connections used up?** Compare the count with `SHOW max_connections`:
 
-The schema is managed by `orcher-migrate`, which ships in the engine image next to the `orchestrator` binary. The orchestrator never migrates on its own: it refuses to start against a schema it does not match.
+```sql
+SELECT client_addr, state, COUNT(*)
+FROM pg_stat_activity
+WHERE datname = current_database()
+GROUP BY client_addr, state
+ORDER BY COUNT(*) DESC;
+```
 
-The image's entrypoint runs `orcher-migrate run` against `DATABASE_URL` before it starts the engine, retrying while the database comes up. The database itself must exist. To manage the schema yourself, for example as a separate step before a rolling deploy, set `ORCHER_AUTO_MIGRATE=false` and run the migrations from the same image:
+**Is the machine busy all the time?** Then it needs more CPU or a faster disk. [Prepare the database](/guides/learning/platform-engineers/scaling#3-prepare-the-database) has the PostgreSQL settings that matter, with values for a machine with 32 GB.
+
+---
+
+## Migrations
+
+New versions of the engine sometimes change the tables. The program `orcher-migrate` does that. The engine's image runs it by itself before the engine starts, so for one engine there is nothing to do. The database must exist, on PostgreSQL 14 or newer, but it can be empty.
+
+With several engines, run it yourself before you replace them. [Upgrade, roll back and restore](/guides/operations/orchestrator/upgrades) has the steps. To see what is done and what is missing:
 
 ```bash
-docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.20 orcher-migrate run
 docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.20 orcher-migrate status
 ```
-
-Releases that add migrations say so in [UPGRADING.md](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md).
 
 ---
 
 ## Next Steps
 
-- [Caching & Schema](/guides/operations/storage/caching) — In-memory cache tiers and database schema details
-- [Operations & Troubleshooting](/guides/operations/storage/operations) — Docker Compose setup and troubleshooting
-- [Orchestrator Server](/guides/operations/orchestrator) — How the coordination engine works
-- [Workers](/guides/operations/workers) — Deploy and manage workers
+- [Back up and restore](/guides/operations/orchestrator/upgrades#back-up): do this before anything else
+- [Managed databases](/guides/deployment/cloud/managed-databases): which size to order at a cloud provider
+- [Namespaces](/guides/api/namespaces#how-long-runs-are-kept): keep the runs of one team longer than those of another
