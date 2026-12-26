@@ -1,375 +1,80 @@
 ---
 id: platform-engineers-scaling
 title: "Scaling and Performance"
-description: "Worker pool tuning, database performance optimization, connection pooling, and cost optimization"
+description: "Get ready for ten times as much work: how many workers you need, when to add engines, and how to prepare the database"
 sidebar_label: 'Scaling'
 ---
 
-Now that Orcher is deployed, let's understand how to scale it and optimize performance.
+A shop handles 5 orders a second on a normal day. In four weeks it's Black Friday, and the sales team expects 50. Each order is a workflow with four tasks. Will it hold, and what do you have to change?
 
-## First, How the Pieces Fit
+Three parts can be too small, and each one shows it in its own way:
 
-Before tuning anything, it's essential to know which component does what — because it determines *where* each bottleneck lives:
+| What is too small | How you notice | What helps |
+| --- | --- | --- |
+| The workers | Tasks wait. [`orcher_tasks_oldest_ready_seconds`](/guides/observability/metrics/reference#tasks) keeps growing, while the database has little to do. | More workers, or more tasks at a time in each |
+| The engine | The engines use all of their CPU. | More engines |
+| The database | Its CPU or its disk is busy all the time, and every step gets slower. | More CPU and faster storage. More engines don't help. |
 
-- **Clients** call the **orchestrator** over gRPC to start workflows and send events.
-- The **orchestrator** is the only component that talks to **PostgreSQL**. It owns the queue, the journal, and every read/write, using its own database connection pool.
-- **Workers** are **stateless gRPC clients**. They connect to the orchestrator, pull workflow/task work, execute your code, and report results back — all over gRPC. **A worker never opens a database connection.**
+So measure before you add anything. More workers can't help a slow database, and a faster database can't help if nobody does the work.
 
-That last point is the one people get wrong. When you "add workers," you are *not* adding database clients — you are adding execution capacity that talks to the orchestrator. Database connections are driven by the orchestrator, not by your worker count. Keep this in mind for every knob below.
+---
 
-## Understanding Orcher's Scaling Model
+## 1. Count the workers
 
-Orcher scales in two dimensions, and it's important to understand the difference:
-
-#### Dimension 1: Workflow Throughput (How Fast Can You Start Workflows?)
-
-**What it means**: How many workflows per second can you enqueue?
-
-**Limited by**: Orchestrator + PostgreSQL write capacity
-
-**Example**: Your API receives 1,000 POST requests per second to create orders. Each request calls the orchestrator (`start_workflow` over gRPC), and the orchestrator enqueues it with one INSERT into `workflow_queue`. Can the orchestrator + database sustain 1,000 starts/second?
-
-**How to scale** (all of this is the *orchestrator* tier — workers are not involved):
-1. **Vertical scale the database**: More CPU = more IOPS
-2. **Scale the orchestrator horizontally**: run multiple orchestrator nodes against the same database (see [Scaling the Orchestrator and Database](#scaling-the-orchestrator-and-database))
-3. **Size the connection pool**: give each orchestrator enough [connections](/guides/operations/storage#connections), within PostgreSQL's `max_connections`
-4. **Add read replicas**: offload analytics queries from the primary
-
-**Measure, don't guess.** Start throughput depends on your database, its storage and the workflow's shape, so size from a measurement: the [sdk-core benchmark suite](https://github.com/orcher-io/sdk-core/tree/main/bench) runs standard scenarios against any engine and reports runs per second.
-
-#### Dimension 2: Concurrent Workflow Execution (How Many Workflows Can Run Simultaneously?)
-
-**What it means**: How many workflows are actively being executed right now?
-
-**Limited by**: Worker pool size x concurrency per worker
-
-**Example**: You have 10 worker pods, each configured to run 10 workflows concurrently. Your maximum concurrency is 10 x 10 = 100 workflows.
-
-**How to scale**:
-1. **Horizontal scale workers**: Add more worker pods
-2. **Vertical scale workers**: Increase concurrency per worker (if tasks are I/O-bound)
-3. **Optimize slow tasks**: If a task takes 10 seconds, you can only process 6/minute per worker
-
-**Worked arithmetic** (assuming an average task duration of 500ms):
-- **5 workers x 10 concurrency** = 50 concurrent, ~6,000 workflows/minute
-- **10 workers x 10 concurrency** = 100 concurrent, ~12,000 workflows/minute
-- **20 workers x 20 concurrency** = 400 concurrent, ~48,000 workflows/minute
-
-**Real-world example**:
-- Payment processing with 3-second average workflow duration
-- Need to handle 100 workflows/second sustained = 300 concurrent workflows
-- Deploy 15 workers x 20 concurrency = 300 concurrent capacity
-
-**The Key Insight**: These dimensions are independent. You can start 10,000 workflows/second but only execute 100 concurrently (they queue up). Or you can execute 1,000 concurrently but only start 100/second (workers sit idle).
-
-## Worker Pool Configuration Deep Dive
-
-Workers are where the work happens. Let's understand how to tune them.
-
-#### The Worker Configuration Parameters
-
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::prelude::*;
-use std::time::Duration;
-
-#[tokio::main]
-async fn main() -> Result<()> {
-    // A worker is a stateless gRPC client of the orchestrator — no database here.
-    // Workflows and tasks are auto-registered from their decorators/macros.
-    WorkerBuilder::new()
-        .server_url("https://orchestrator.internal:50051") // gRPC endpoint of the orchestrator
-        .namespace("production")
-        .task_queue("default")
-        .max_concurrent_workflows(20)                // workflows executing at once in this process
-        .max_concurrent_tasks(40)                    // tasks executing at once in this process
-        .workflow_poller_count(2)                    // parallel pollers pulling workflow work
-        .task_poller_count(4)                        // parallel pollers pulling task work
-        .heartbeat_interval(Duration::from_secs(30)) // liveness reported to the orchestrator
-        .build()
-        .await?
-        .run()
-        .await?;
-
-    Ok(())
-}
-```
-
-</TabPanel>
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Worker } from '@orcher/sdk';
-
-async function main() {
-  // A worker is a stateless gRPC client of the orchestrator — no database here.
-  const worker = new Worker({
-    serverUrl: 'https://orchestrator.internal:50051', // gRPC endpoint of the orchestrator
-    namespace: 'production',
-    taskQueue: 'default',
-    maxConcurrentWorkflows: 20,   // workflows executing at once in this process
-    maxConcurrentTasks: 40,       // tasks executing at once in this process
-    workflowPollerCount: 2,       // parallel pollers pulling workflow work
-    taskPollerCount: 4,           // parallel pollers pulling task work
-    heartbeatInterval: 30_000,    // ms — liveness reported to the orchestrator
-  });
-
-  await worker.run();
-}
-```
-
-</TabPanel>
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import Worker
-
-async def main():
-    # A worker is a stateless gRPC client of the orchestrator — no database here.
-    worker = (
-        Worker.builder()
-        .server_url("https://orchestrator.internal:50051")  # gRPC endpoint of the orchestrator
-        .namespace("production")
-        .task_queue("default")
-        .max_concurrent_workflows(20)     # workflows executing at once in this process
-        .max_concurrent_tasks(40)         # tasks executing at once in this process
-        .workflow_poll_interval(100)      # ms — how often to pull workflow work when idle
-        .task_poll_interval(100)          # ms — how often to pull task work when idle
-        .workflow_poller_count(2)         # parallel pollers pulling workflow work
-        .task_poller_count(4)             # parallel pollers pulling task work
-        .build()
-    )
-
-    await worker.run()
-```
-
-</TabPanel>
-</Tabs>
-
-**Let's understand each parameter:**
-
-**1. Concurrency — `max_concurrent_workflows` / `max_concurrent_tasks`** (most important)
-
-This controls how many workflows (and tasks) execute simultaneously within one worker process.
-
-**Low concurrency (1-5)**:
-- **Use when**: Your tasks are CPU-intensive
-- **Example**: Image processing, video encoding, complex calculations
-- **Reasoning**: CPU-bound tasks don't benefit from parallelism (they're already using the CPU). More concurrency just causes context switching overhead.
-
-**Medium concurrency (10-20)**:
-- **Use when**: Your tasks are mixed I/O and CPU
-- **Example**: API calls with some local processing
-- **Reasoning**: While waiting for API responses, other workflows can execute. But not too many or you'll thrash.
-
-**High concurrency (30-50)**:
-- **Use when**: Your tasks are pure I/O (network calls, database queries)
-- **Example**: Webhooks that just call external services
-- **Reasoning**: You spend 95% of time waiting for I/O. High concurrency keeps workers busy.
-
-**Rule of thumb**: Start with 10. Monitor CPU utilization:
-- CPU under 50%? Increase concurrency (you're waiting on I/O)
-- CPU above 80%? Decrease concurrency (you're CPU-bound)
-
-**2. Poll Interval**
-
-How often an idle worker asks the orchestrator (over gRPC) for new work. This is a poll to the **orchestrator**, not to the database — the orchestrator is what touches PostgreSQL.
-
-**Fast (50-100ms)**:
-- **Pros**: Workflows start quickly (low latency)
-- **Cons**: More gRPC poll traffic to the orchestrator
-- **Use when**: You have real-time requirements, low volume
-
-**Moderate (100-500ms)**:
-- **Pros**: Balanced latency and orchestrator load
-- **Cons**: None really, this is the sweet spot
-- **Use when**: Most production workloads
-
-**Slow (1000ms+)**:
-- **Pros**: Minimal poll traffic
-- **Cons**: Workflows can wait up to 1 second to start
-- **Use when**: You have very high volume, batch-oriented workflows
-
-**Impact**: With 100 workers polling every 100ms, the orchestrator fields ~1,000 poll RPCs/sec. It's the orchestrator (and its database queries), not the workers, that absorbs this — another reason worker count is decoupled from database connections.
-
-**3. Execution timeouts** (set per workflow/task — not a worker knob)
-
-Runaway executions are bounded by **timeouts you set on the workflow or task**, which the orchestrator enforces. There is no worker-level "max duration" setting: pass an execution timeout when you start a workflow, or a task timeout in the task's options, and the engine fails the execution if it exceeds it — freeing the slot for other work.
-
-**Why it matters**: sometimes an execution gets stuck (an unbounded loop, a wedged external call). A timeout lets the orchestrator fail it instead of holding a slot forever.
-
-**How to set it**: take your longest normal duration and multiply by 3-5x for headroom. Example: a workflow that normally finishes in 5 minutes → a 20-minute execution timeout.
-
-**4. Heartbeat Interval**
-
-How often the worker reports "I'm still alive" to the orchestrator — a gRPC heartbeat, not a database write.
-
-**What it does**: workers periodically send a heartbeat RPC. If a worker stops heartbeating (crash, network partition), the orchestrator notices and re-dispatches that worker's in-flight work to a healthy worker.
-
-**Why it matters**: enables detection of silent failures (a worker dying mid-execution) so work isn't stranded in a slot that will never finish.
-
-**How to set it**: the default of 30 seconds is good. Don't go below 10 seconds (needless RPC traffic) or above 60 seconds (slower failure detection). *(In the Python SDK this interval isn't builder-configurable yet — a sensible default is used.)*
-
-#### Calculating the Right Worker Count
-
-Here's a formula to determine how many workers you need:
+You need two numbers: how many tasks start in a second, and how long one takes. Multiply them, and you know how many tasks run at the same time:
 
 ```text
-Required Workers = (Peak Concurrent Workflows) / (Concurrency per Worker)
-
-Example:
-- Peak load: 500 workflows executing simultaneously
-- Concurrency per worker: 20
-- Required workers: 500 / 20 = 25 workers
+50 orders a second × 4 tasks each   = 200 tasks a second
+200 tasks a second × 0.5 seconds    = 100 tasks at the same time
 ```
 
-**But add headroom**:
-- For auto-scaling: Deploy 50% of required, let HPA scale to 200%
-- For fixed capacity: Deploy 150% of required (for buffer)
+A worker runs a certain number of tasks at once. The default is 200 in Rust and 100 in the other languages. By this count, one worker could just do it. But then nothing is left for a slow minute or a crash, so plan for twice as much and run at least three.
 
-**Real-world sizing**:
+The count works well in practice. We ran 200 orders with four tasks of half a second each. With one worker that took 20 tasks at a time, it took 22 seconds. With three of them, it took 8.
 
-| Workload | Peak Concurrent | Concurrency | Workers | Reasoning |
-|----------|----------------|-------------|---------|-----------|
-| Low-volume SaaS | 50 | 10 | 5-10 | Mostly idle, low cost |
-| E-commerce (moderate) | 200 | 20 | 10-20 | Handle peak hours |
-| High-volume API | 1,000 | 20 | 50-100 | Consistent high load |
-| Batch processing | 5,000 | 50 | 100-200 | Long-running, I/O-heavy |
+### How many tasks at a time?
 
-## Scaling the Orchestrator and Database
+That depends on what the tasks do:
 
-Everything below is the **orchestrator tier** — the only part of the system that touches PostgreSQL. This is where start-throughput and overall capacity are won or lost.
+- **They wait for other systems**, such as a payment provider. Waiting costs little, so 100 or more is fine.
+- **They calculate**, such as resizing images. Use about as many as the machine has CPU cores. More only makes each one slower.
 
-**Scale it two ways:**
+If you have both kinds, give them [queues of their own](/guides/operations/queue/configuration) with their own workers. The number is set in the worker's code: see [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker).
 
-- **Vertically** — a bigger PostgreSQL instance (more CPU/IOPS) and a larger orchestrator connection pool. The orchestrator's pool size is set via the `ORCHER_PG_MAX_CONNECTIONS` environment variable (default 80 per node; `ORCHER_PG_MIN_CONNECTIONS` sets the warm minimum, default 20), not in worker code.
-- **Horizontally** — run **multiple orchestrator nodes** against the **same** database. Nodes coordinate through cluster membership and claim work atomically with PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED`, so two nodes never hand out the same workflow. This is how you scale start-throughput and dispatch beyond a single orchestrator process, and it survives node failure without losing or duplicating a run — see [High Availability](/guides/operations/orchestrator/high-availability) for how to enable a cluster.
+Don't count workflows that wait. An order that waits three days for a delivery takes no place on any worker.
 
-The database is the shared foundation for all of this, so optimizing it matters most. Let's tune it.
+### Let Kubernetes add workers
 
-### Database Performance Tuning
+An autoscaler that looks at CPU works for tasks that calculate. Workers whose tasks only wait stay at a low CPU, even when they are full. For those, scale on how long tasks wait, with `orcher_tasks_oldest_ready_seconds` from Prometheus.
 
-#### Indexes
+---
 
-The engine's migrations create every index it needs, and you don't have to add any. If you suspect that one is missing, check that all migrations are applied:
+## 2. Add engines
 
-```bash
-docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.19 orcher-migrate status
-```
+Run three engines from the start, so that one can fail. The [Kubernetes files](/guides/deployment/kubernetes/autoscaling) do that, and add more when the engines are busy.
 
-#### PostgreSQL Configuration for Orcher Workloads
+Each engine opens its own connections to PostgreSQL. All of them together must stay below the database's `max_connections`, so [raise both together](/guides/operations/storage#connections). Workers never connect to the database, so you don't have to count them.
 
-Orcher has a specific access pattern: many small writes (INSERTs), many small reads (SELECTs), occasional large reads (journal replay).
+---
 
-**Recommended settings** (adjust based on your database size):
+## 3. Prepare the database
 
-```conf
-# postgresql.conf
+Every step of every workflow is saved here before the next one starts. That makes the database the first part to reach its limit when there is a lot of work.
 
-# === Memory Settings ===
-# General rule: 25% of RAM for shared_buffers
-shared_buffers = 8GB              # For 32GB RAM instance
+**Give it CPU and fast storage.** With a managed database, that is a larger instance and more IOPS. It helps more than any setting.
 
-# How much memory Postgres can use for sorting/joins
-# Rule: 10-20% of RAM
-effective_cache_size = 24GB       # Tells Postgres how much cache the OS has
+**Give it memory.** A usual start is a quarter of the memory for `shared_buffers`, and three quarters for `effective_cache_size`. On a machine with 32 GB:
 
-# Per-query memory for sorts/joins
-work_mem = 64MB                   # Increase if you see temp file warnings
-
-# Memory for maintenance operations (VACUUM, CREATE INDEX)
-maintenance_work_mem = 2GB
-
-# === Connection Settings ===
-# Only the orchestrator connects to PostgreSQL — workers never do.
-# Size for: (orchestrator nodes x ORCHER_PG_MAX_CONNECTIONS) + headroom for admin/CLI/analytics.
-# The per-node pool defaults to 80; lower ORCHER_PG_MAX_CONNECTIONS when running many nodes.
-# e.g. 8 nodes x 20 = 160, so 200 leaves comfortable headroom.
-max_connections = 200             # driven by orchestrator nodes x per-node pool, NOT worker count
-
-# === Write Performance ===
-# How often to write WAL to disk (trades durability for performance)
-# Keep default (1s) for durability, increase to 3s for more performance
-wal_writer_delay = 1000ms
-
-# When to trigger a checkpoint (write to disk)
-checkpoint_timeout = 15min
-checkpoint_completion_target = 0.9  # Spread checkpoint I/O over 90% of interval
-
-# Maximum WAL size before forcing checkpoint
+```ini
+shared_buffers = 8GB
+effective_cache_size = 24GB
 max_wal_size = 4GB
-
-# === Query Performance ===
-# Cost of random page access (lower for SSD)
-random_page_cost = 1.1            # Default is 4.0 for spinning disks
-
-# How many I/O operations can run in parallel
-effective_io_concurrency = 200    # For SSDs (spinning disks: 2)
-
-# === Autovacuum (Critical for Write-Heavy Workloads) ===
-# Orcher does lots of inserts, so vacuum must keep up
-autovacuum = on
-autovacuum_max_workers = 4
-autovacuum_naptime = 10s          # Check for vacuum work every 10 seconds
-
-# Trigger vacuum more aggressively
-autovacuum_vacuum_scale_factor = 0.05    # Default is 0.2
-autovacuum_analyze_scale_factor = 0.02   # Default is 0.1
-
-# === Logging (For Debugging) ===
-# Log slow queries
-log_min_duration_statement = 1000  # Log queries taking > 1 second
-
-# Detailed log format
-log_line_prefix = '%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h '
-
-# Log checkpoints (helps tune checkpoint settings)
-log_checkpoints = on
+random_page_cost = 1.1   # for SSDs
 ```
 
-**How to apply**:
-
-For managed databases (RDS, Cloud SQL):
-1. Go to parameter groups
-2. Modify the parameters above
-3. Apply changes (may require restart)
-
-For self-managed:
-1. Edit `/var/lib/postgresql/data/postgresql.conf`
-2. Restart PostgreSQL: `sudo systemctl restart postgresql`
-
-**Verify**:
+**Let it clean up more often.** The engine changes the row of an open run many times, and PostgreSQL keeps the old copies until its autovacuum removes them. By default, that starts when a fifth of a table is old copies. On a large table, that is late. This makes it start at 2%:
 
 ```sql
--- Check current settings
-SHOW shared_buffers;
-SHOW effective_cache_size;
-SHOW max_connections;
-
--- Check if settings require restart
-SELECT name, setting, pending_restart
-FROM pg_settings
-WHERE pending_restart = true;
-```
-
-#### Vacuum Strategy (Critical!)
-
-The engine updates a run's row many times while the run is open. Each update leaves an old copy of the row behind, which PostgreSQL removes with VACUUM.
-
-**The Problem**: Without regular vacuuming, tables bloat (dead tuples accumulate), queries slow down, and disk fills up.
-
-**The Solution**: Aggressive autovacuum configuration.
-
-```sql
--- Rows that change often: vacuum when 2% of them are dead
 ALTER TABLE workflow_executions SET (
   autovacuum_vacuum_scale_factor = 0.02,
   autovacuum_analyze_scale_factor = 0.01
@@ -378,45 +83,54 @@ ALTER TABLE task_executions SET (
   autovacuum_vacuum_scale_factor = 0.02,
   autovacuum_analyze_scale_factor = 0.01
 );
-
--- Rows are added and never changed
-ALTER TABLE workflow_execution_journal SET (
-  autovacuum_vacuum_scale_factor = 0.05,
-  autovacuum_analyze_scale_factor = 0.02
-);
 ```
 
-**Monitoring vacuum health:**
+To see if it keeps up, look for tables with far more old copies than rows. Small tables can have many, and that is fine:
 
 ```sql
--- Check for table bloat
-SELECT
-  relname AS table_name,
-  n_live_tup AS live_rows,
-  n_dead_tup AS dead_rows,
-  ROUND(100.0 * n_dead_tup / NULLIF(n_live_tup + n_dead_tup, 0), 2) AS dead_pct,
-  last_autovacuum,
-  last_autoanalyze
+SELECT relname, n_live_tup AS live_rows, n_dead_tup AS old_copies, last_autovacuum
 FROM pg_stat_user_tables
-WHERE relname IN ('workflow_executions', 'task_executions', 'workflow_execution_journal', 'outbox_queue')
-ORDER BY dead_pct DESC;
+ORDER BY n_dead_tup DESC
+LIMIT 10;
 ```
 
-If `dead_pct` exceeds 10%, your autovacuum isn't keeping up. Consider increasing `autovacuum_max_workers` or reducing `autovacuum_vacuum_cost_delay`.
+You don't have to add indexes. The engine's migrations create the ones it needs.
 
-#### Old data
+**Keep less.** Finished runs are [deleted after 90 days](/guides/operations/storage/operations#automatic-clean-up). If your developers don't need them for so long, choose a shorter time. The database gets smaller, and so do the backups.
 
-The engine deletes finished runs and their history by itself after 90 days, and their logs after 30. [Automatic clean-up](/guides/operations/storage/operations#automatic-clean-up) shows the limits and how to change them.
+If one database is no longer enough, the engines can [spread the work over several](/guides/operations/orchestrator/high-availability#partitioned-persistence-optional).
 
-### Connection Pooling
+---
 
-Each orchestrator node keeps its own pool of connections to PostgreSQL, up to `ORCHER_PG_MAX_CONNECTIONS`. As you add nodes, those pools add up, and their total must stay below PostgreSQL's `max_connections`. Workers are never part of this math, because they hold no database connections.
+## 4. Protect the systems behind the tasks
 
-Lower the pool per node or raise `max_connections` when you add nodes. Don't put a pooler such as PgBouncer in transaction mode in between: the orchestrators wouldn't hear each other's notifications, so they refuse to start. [Connections](/guides/operations/storage#connections) has the defaults and the sizing rule.
+On Black Friday, your workers may be ready for 200 payments a second. The payment provider may not be. Ask your developers which limits the other systems have, and to set a [rate limit](/guides/core/tasks/rate-limits) for each. It holds for all workers together. Work above the limit waits in the queue and isn't lost.
+
+---
+
+## 5. Try it before the day
+
+Build a copy with the same sizes: a database, the engines and the workers. Replace the payment provider and the email service with fakes that take as long as the real ones. Then start 50 orders a second for half an hour, and watch:
+
+- **The oldest waiting task.** It may go up and down. If it only goes up, the workers don't keep up.
+- **CPU and disk of the database.** Stay below 70%, so that something is left for the unexpected.
+- **How long an order takes** from start to end, compared with a normal day.
+
+While it runs, stop a worker and an engine. The orders should all complete.
+
+The [benchmark suite](https://github.com/orcher-io/sdk-core/tree/main/bench) has simple scenarios to start from. Don't use its numbers for your plan, because your tasks and your database are different.
+
+---
+
+## What costs money
+
+- **Steps.** Each task is saved several times. If a workflow sends 1,000 emails with one task each, one task for every 100 emails is much cheaper. But when it fails, all 100 are tried again.
+- **Large inputs and results.** They are saved too. Pass the name of a file instead of its content.
+- **Idle workers.** Those that wait for other systems need little CPU. A few small machines with many tasks at a time do as much as many large ones.
 
 ---
 
 ## Next Steps
 
-- [Operating in Production](/guides/learning/platform-engineers/operating) -- Monitoring, debugging, DR
-- [Back to Overview](/guides/learning/platform-engineers)
+- [Operating in Production](/guides/learning/platform-engineers/operating): what to watch, and what to do when something breaks
+- [Back to the overview](/guides/learning/platform-engineers)
