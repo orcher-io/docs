@@ -191,7 +191,7 @@ Step ids come from each step's position in the code and its name (`charge_1`, `t
 - Or put the new logic under a new workflow name and start new runs there, leaving old runs on the old code.
 - Or [reset](#reset) affected runs to a point before the change.
 
-`ctx.version` returns the `version=` label from `@workflow`. It is not a replay mechanism: don't branch on it.
+The `version=` label on `@workflow` is for people and metrics. It has no effect on how a run replays.
 
 ---
 
