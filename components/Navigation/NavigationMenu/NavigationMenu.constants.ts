@@ -308,14 +308,6 @@ export const gettingstarted: NavMenuConstant = {
         {
           name: 'Payment Workflows',
           url: '/guides/use-cases/financial-workflows',
-          items: [
-            { name: 'Overview', url: '/guides/use-cases/financial-workflows' },
-            { name: 'Payment Processing', url: '/guides/use-cases/financial-workflows/payment-processing' },
-            { name: 'Subscription Billing', url: '/guides/use-cases/financial-workflows/subscription-billing' },
-            { name: 'Fraud Detection', url: '/guides/use-cases/financial-workflows/fraud-detection' },
-            { name: 'Refund Processing', url: '/guides/use-cases/financial-workflows/refund-processing' },
-            { name: 'Best Practices', url: '/guides/use-cases/financial-workflows/best-practices' },
-          ],
         },
         {
           name: 'Service Orchestration',
