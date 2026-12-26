@@ -215,7 +215,7 @@ async def database_migration(ctx: WorkflowContext, input: MigrationInput) -> Mig
 </TabPanel>
 </Tabs>
 
-The [Batch Processing reference](/guides/use-cases/data-processing/batch-processing) has the full assembled file plus a step-by-step crash-recovery walkthrough. With the shape familiar, let's get to the pattern this page is really about.
+[Data Pipelines](/guides/use-cases/data-processing) has a complete example, and says what happens after a crash. With the shape familiar, let's get to the pattern this page is really about.
 
 ---
 
@@ -533,7 +533,7 @@ async def incremental_sync(ctx: WorkflowContext, input: SyncInput) -> SyncResult
 </TabPanel>
 </Tabs>
 
-Run this on a durable timer (the [Scheduled Sync reference](/guides/use-cases/data-processing/scheduled-sync) shows how) and you have a CDC pipeline that survives restarts, never skips a window, and needs no broker — a `sync_state` table and a loop.
+Run this on a durable timer or a [schedule](/guides/api/schedules) and you have a CDC pipeline that survives restarts, never skips a window, and needs no broker — a `sync_state` table and a loop.
 
 ### The complete sync
 

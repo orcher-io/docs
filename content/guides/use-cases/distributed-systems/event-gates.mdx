@@ -352,7 +352,7 @@ The same primitive supports opposite policies — the right one depends on what 
 - **End the ladder deliberately.** In this example the director's gate has no timeout handler — a second timeout fails the workflow. That's a valid terminal default (it surfaces as an error for ops), but choose it consciously; the alternative is a final auto-reject with a notification, as in [the payment workflow](/guides/use-cases/financial-workflows#the-workflow).
 - **Events are addressed to one execution.** The CLI call targets `<execution-id>`, so two pending expense reports can both wait on `manager_approval` without crossing wires. Your approval UI needs to store that execution ID when the review case is created — pass it in `submit_for_review`.
 - **The payload is part of the audit trail.** `approver`, `comments`, and the decision all arrive in the event and are journaled with it — who approved what, and when, comes free. Put the fields you'll want in six months into the payload now.
-- **Deploys don't disturb the wait.** The gate and its timeout live in the server, not the worker process — the same mechanics as [durable timers](/guides/use-cases/data-processing/scheduled-sync#surviving-a-deploy-mid-sleep). A three-day wait survives any number of releases.
+- **Deploys don't disturb the wait.** The gate and its timeout live in the server, not the worker process — the same mechanics as [durable timers](/guides/patterns/long-running). A three-day wait survives any number of releases.
 
 ---
 
