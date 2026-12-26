@@ -1,11 +1,13 @@
 ---
 id: 'toml-reference'
-title: 'TOML Configuration Reference'
+title: 'Settings File Reference'
 description: 'Complete TOML configuration file reference for the Orcher orchestrator'
-sidebar_label: 'TOML Reference'
+sidebar_label: 'File Reference'
 ---
 
 Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.20; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.20/services/orchestrator/config.example.toml) has the same settings with longer notes.
+
+A section or a name that the engine doesn't know is ignored without a message, so [check that a setting works](/guides/deployment/configuration#check-that-it-works). The sections `[logging]`, `[health]` and `[orchestrator]` do nothing in this version. Set the logs with [`LOG_LEVEL` and `LOG_FORMAT`](/guides/deployment/configuration#logs).
 
 ## `[server]`
 
@@ -20,15 +22,6 @@ drain_timeout_secs = 25            # How long a stopping engine lets open calls 
 
 The defaults listen on this machine only. To serve other machines, bind `0.0.0.0` and set `[security] auth_mode`; the engine refuses to run open on another address unless started with `--insecure`.
 
-## `[orchestrator]`
-
-```toml
-[orchestrator]
-max_workers = 100                  # Maximum registered workers
-max_concurrent_tasks = 1000        # Maximum concurrent task executions
-heartbeat_timeout_secs = 90        # Worker heartbeat timeout
-```
-
 ## `[storage]`
 
 ```toml
@@ -37,22 +30,6 @@ database_url = "postgresql://orcher:orcher@localhost:5432/orcher"
 ```
 
 The `DATABASE_URL` environment variable overrides this value.
-
-## `[logging]`
-
-```toml
-[logging]
-level = "info"          # trace, debug, info, warn, error
-format = "json"         # compact, json, pretty, bunyan
-```
-
-## `[health]`
-
-```toml
-[health]
-readiness_enabled = true    # Enable /health/ready endpoint
-liveness_enabled = true     # Enable /health/live endpoint
-```
 
 ## `[polling]`
 
@@ -291,5 +268,4 @@ keep_chunks = 10000                # Keep at most this many of the latest chunks
 
 ## Next Steps
 
-- [Configuration Overview](/guides/deployment/configuration) — Orchestrator CLI flags and environment variables
-- [Environments](/guides/deployment/configuration/environments) — Configuration priority and development vs production settings
+- [Settings of the engine](/guides/deployment/configuration): the variables, and how to check them
