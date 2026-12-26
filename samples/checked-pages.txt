@@ -115,3 +115,4 @@ content/guides/operations/workers/index.mdx
 content/guides/operations/workers/creating-a-worker.mdx
 content/guides/operations/storage/index.mdx
 content/guides/operations/orchestrator/monitoring.mdx
+content/guides/core/actors/index.mdx
