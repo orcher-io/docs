@@ -5,11 +5,11 @@ pub mod errors;
 pub mod event_patterns;
 pub mod events;
 pub mod fan_out;
+pub mod loans;
 pub mod patterns;
 pub mod progress;
 pub mod saga;
 pub mod status;
-pub mod trial;
 
 // [start:define]
 use orcher_sdk::prelude::*;
