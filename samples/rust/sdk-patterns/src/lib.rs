@@ -300,6 +300,3 @@ pub async fn export_table(_ctx: TaskContext, table: String) -> Result<ExportRef>
     })
 }
 // [end:by-reference]
-
-// The samples for content/guides/use-cases/ai-agents.mdx.
-pub mod ai_agents;
