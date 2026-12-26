@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Pin the CLI the docs are checked against; bump it deliberately.
-      ORCHER_CLI: uvx --from orcher==0.1.8 orcher
+      ORCHER_CLI: uvx --from orcher==0.2.1 orcher
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
