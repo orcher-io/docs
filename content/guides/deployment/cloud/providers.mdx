@@ -31,7 +31,7 @@ From here, follow [Kubernetes](/guides/deployment/kubernetes). It starts three e
 
 Two things are special in a cloud:
 
-- **The network.** The cluster and the database must be in the same private network, or in two that are connected. If you use [the network policy](/guides/deployment/kubernetes/production#network-policies), allow the address range of the database in it.
+- **The network.** The cluster and the database must be in the same private network, or in two that are connected. If you use [the network policy](/guides/deployment/kubernetes/production#limit-who-reaches-the-engines), allow the address range of the database in it.
 - **Workers outside the cluster.** They need a load balancer that speaks HTTP/2 to port `50051`, with a certificate. Inside the cluster they don't.
 
 ---
