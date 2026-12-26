@@ -1,55 +1,54 @@
-// The TypeScript tab of "Creating a Worker".
+// The worker of a food delivery company: content/guides/operations/workers/creating-a-worker.mdx.
 // [start:worker]
-import {
-  Task, Tasks, Worker, Workflow, createTaskRefs,
-  type TaskContext, type WorkflowContext,
-} from '@orcher/sdk';
+import { Worker, task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
 
-interface Order {
-  orderId: string;
-  amount: number;
-}
+// [end:worker]
+export const payMeal = task({
+  name: 'pay_meal',
+  retryPolicy: { maxAttempts: 5 },
+  execute: async (_ctx: TaskContext, orderId: string): Promise<void> => {
+    // Call your payment provider here, with the order ID as the idempotency key.
+    console.log(`${orderId}: meal paid`);
+  },
+});
 
-@Tasks()
-class PaymentTasks {
-  @Task()
-  async charge(_ctx: TaskContext, order: Order): Promise<{ paymentId: string }> {
-    // Call your payment provider here.
-    return { paymentId: `pay_${order.orderId}` };
-  }
+export const tellRestaurant = task({
+  name: 'tell_restaurant',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, orderId: string): Promise<void> => {
+    console.log(`${orderId}: restaurant told`);
+  },
+});
 
-  @Task()
-  async confirm(_ctx: TaskContext, paymentId: string): Promise<{ receiptId: string }> {
-    // Send the confirmation here.
-    return { receiptId: `rcpt_${paymentId}` };
-  }
-}
+export const sendCourier = task({
+  name: 'send_courier',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, orderId: string): Promise<void> => {
+    console.log(`${orderId}: courier sent`);
+  },
+});
 
-const paymentTasks = createTaskRefs(PaymentTasks);
+// [start:worker]
+export const deliverMeal = workflow({
+  name: 'deliver_meal',
+  run: async (ctx: WorkflowContext, orderId: string): Promise<void> => {
+    await ctx.executeTask(payMeal, orderId);
+    await ctx.executeTask(tellRestaurant, orderId);
+    await ctx.executeTask(sendCourier, orderId);
+  },
+});
 
-@Workflow({ name: 'process_order' })
-export class ProcessOrder {
-  async run(ctx: WorkflowContext, order: Order): Promise<{ receiptId: string }> {
-    const payment = await ctx.executeTask(paymentTasks.charge, order);
-    return ctx.executeTask(paymentTasks.confirm, payment.paymentId);
-  }
-}
-
-async function main(): Promise<void> {
+export async function runMealWorker(): Promise<void> {
   const worker = await Worker.builder()
-    .serverUrl('http://localhost:50051')
+    .serverUrl(process.env.ORCHER_URL ?? 'http://localhost:50051')
     .namespace('default')
-    .taskQueue('orders')
-    .identity('order-worker-1')
-    .maxConcurrentWorkflows(100)
-    .maxConcurrentTasks(100)
+    .taskQueue('meals')
     .build();
 
+  // When this program is asked to stop, finish the work in hand first.
+  process.once('SIGTERM', () => void worker.shutdown());
+
+  // Take work until then.
   await worker.run();
 }
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
 // [end:worker]
