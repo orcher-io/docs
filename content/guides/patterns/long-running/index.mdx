@@ -5,31 +5,30 @@ description: 'Write a process that takes days or weeks as one function'
 sidebar_label: 'Long-Running Processes'
 ---
 
-A company asks a bank for a loan. The customer has to send documents, and often forgets. The credit is checked. A loan officer decides, or the manager when the officer is away. Then the customer has 30 days to sign, and only then is the money sent.
+A company hires someone. The contract has to be signed. The manager picks a laptop, or the department head when the manager is away. On the first day, the email address and the accounts must be ready. A month later, the manager should ask how it is going.
 
-That can take weeks, and most of the time nothing happens. The hard part is to never lose track: to send the reminder on the right day, to notice that nobody answered, and to pay out once and only once. In Orcher, you write the whole process as one function that waits.
+That takes months, and most of the time nothing happens. The hard part is to never lose track: to send the reminder on the right day, to notice that nobody answered, and to have everything ready on the first morning. In Orcher, you write the whole process as one function that waits.
 
 <StepsDiagram
-  label="A business loan: the customer sends documents, the credit is checked, a person decides, the customer signs, and the money is paid out; on the right, what happens when nobody answers at each wait"
+  label="Hiring: the contract is signed, the manager picks a laptop, the workflow sleeps until the first day, creates the accounts, and a month later reminds the manager; on the right, what happens when nobody answers"
   caption="On the left everyone answers. On the right is what the workflow does when they don't."
   columns={[
     {
       title: 'Everyone answers',
       steps: [
-        { title: 'Wait for the documents', note: 'customer', accent: true },
-        { title: 'Check the credit', note: 'seconds' },
-        { title: 'Wait for a decision', note: 'loan officer', accent: true },
-        { title: 'Wait for the signature', note: 'customer', accent: true },
-        { title: 'Pay out', note: 'seconds' },
+        { title: 'Wait for the signature', note: 'new hire', accent: true },
+        { title: 'Wait for the laptop choice', note: 'manager', accent: true },
+        { title: 'Sleep until the first day', note: 'weeks', accent: true },
+        { title: 'Create the accounts', note: 'seconds' },
+        { title: 'Check in after a month', note: '30 days', accent: true },
       ],
     },
     {
       title: 'Nobody answers',
       steps: [
         { title: 'Remind twice, then stop', note: 'after 5, 10 and 15 days' },
-        { title: 'Check the credit', note: 'seconds' },
-        { title: 'Ask the manager', note: 'after 2 days' },
-        { title: 'Let the offer expire', note: 'after 30 days' },
+        { title: 'Ask the department head', note: 'after 2 days' },
+        { title: 'Order the standard laptop', note: 'after 4 days' },
       ],
     },
   ]}
@@ -37,42 +36,43 @@ That can take weeks, and most of the time nothing happens. The hard part is to n
 
 ---
 
-## The loan as one workflow
+## Hiring as one workflow
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
 
-<$CodeSample path="rust/core-workflows/src/loans.rs" region="loan" />
+<$CodeSample path="rust/core-workflows/src/hiring.rs" region="hire" />
 
   </TabPanel>
   <TabPanel id="typescript" label="TypeScript">
 
-<$CodeSample path="typescript/src/core-workflows/loans.ts" region="loan" />
+<$CodeSample path="typescript/src/core-workflows/hiring.ts" region="hire" />
 
   </TabPanel>
   <TabPanel id="python" label="Python">
 
-<$CodeSample path="python/core_workflows/loans.py" region="loan" />
+<$CodeSample path="python/core_workflows/hiring.py" region="hire" />
 
   </TabPanel>
   <TabPanel id="go" label="Go">
 
-<$CodeSample path="go/firstworkflow/loans.go" region="loan" />
+<$CodeSample path="go/firstworkflow/hiring.go" region="hire" />
 
   </TabPanel>
   <TabPanel id="java" label="Java">
 
-<$CodeSample path="java/core-workflows/src/Loans.java" region="loan" />
+<$CodeSample path="java/core-workflows/src/Hiring.java" region="hire" />
 
   </TabPanel>
 </Tabs>
 
-There are only two ideas in it:
+There are only three ideas in it:
 
-- **A wait with a deadline.** It ends when the event arrives or when the days have passed, whichever comes first. Your website [sends the events](/guides/core/events/receiving-events#send-the-event) `documents`, `decision` and `signed` when someone does something.
+- **A wait with a deadline.** It ends when the event arrives or when the days have passed, whichever comes first. Your HR system [sends the events](/guides/core/events/receiving-events#send-the-event) `signed` and `laptop` when someone does something.
 - **A loop around a wait.** It asks again, or asks someone else. That is all a reminder or an escalation is.
+- **A sleep.** It lasts until the first day, however far away that is.
 
-`tell`, `check_credit` and `pay_out` are ordinary [tasks](/guides/core/tasks). Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/loans.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/loans.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/loans.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/loans.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Loans.java). To see it run, change the days to seconds first.
+`tell`, `order_laptop` and the others are ordinary [tasks](/guides/core/tasks). Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/hiring.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/hiring.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/hiring.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/hiring.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Hiring.java). To see it run, change the days to seconds first.
 
 ---
 
@@ -80,17 +80,17 @@ There are only two ideas in it:
 
 | What happens | What Orcher does |
 | --- | --- |
-| You restart every server on day 12 | The loan goes on where it was. The days that have passed still count. |
-| The officer answers after the manager was asked | The answer counts, because both waits use the same event. |
-| The credit agency is down for ten minutes | It tries again, each time after a longer pause. |
-| The worker crashes while it pays out | It runs the task again. Give the bank the loan ID, so that it [pays only once](/guides/core/tasks/idempotency). |
-| Someone asks how far a loan is | You [look at its run](/guides/core/workflows/lifecycle#check-on-a-run). Every step and every answer is in its journal. |
+| You restart every server on day 12 | The workflow goes on where it was. The days that have passed still count. |
+| The manager answers after the department head was asked | The answer counts, because both waits use the same event. |
+| The laptop shop is down for ten minutes | It tries again, each time after a longer pause. |
+| The worker crashes while it orders the laptop | It runs the task again. Give the shop your own order reference, so that it [sends only one laptop](/guides/core/tasks/idempotency). |
+| Someone asks how far a new hire is | You [look at the run](/guides/core/workflows/lifecycle#check-on-a-run). Every step and every answer is in its journal. |
 
 ---
 
 ## What happens while it waits
 
-The wait is stored in the database, so nothing has to stay up for weeks. Restart or replace the workers and the engine as you like. If they are down when a wait ends, the workflow goes on once they are back.
+The wait is stored in the database, so nothing has to stay up for months. Restart or replace the workers and the engine as you like. If they are down when a wait ends, the workflow goes on once they are back.
 
 A waiting workflow doesn't take up a worker either. In our test, 10,000 waiting workflows took about 160 MB in the database, and the engine had nothing to do for them.
 
@@ -111,8 +111,8 @@ A waiting workflow doesn't take up a worker either. In our test, 10,000 waiting 
 ## Good habits
 
 - **Give a wait for a person a deadline.** People forget. Decide what happens then: remind them, ask someone else, or close the case.
-- **Plan for new code.** You will probably deploy while loans are open. Unless you give your workers a release, open loans go on with the new code. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow without breaking them.
-- **Look things up again after a long wait.** The customer may have a new email address by the time you send the offer. Pass an ID, and let the task read the rest.
+- **Plan for new code.** You will probably deploy while someone is being hired. Unless you give your workers a release, open workflows go on with the new code. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow without breaking them.
+- **Look things up late.** The first day can move. The example reads the date just before it sleeps. If the date can move after that, send an event when it does, and wait for that event instead of sleeping.
 - **Don't loop for years.** Every round adds to the [journal](/guides/core/journaling#keep-it-small). Use a schedule for work that never ends.
 
 ---

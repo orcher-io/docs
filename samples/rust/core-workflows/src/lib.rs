@@ -5,7 +5,7 @@ pub mod errors;
 pub mod event_patterns;
 pub mod events;
 pub mod fan_out;
-pub mod loans;
+pub mod hiring;
 pub mod patterns;
 pub mod progress;
 pub mod saga;
