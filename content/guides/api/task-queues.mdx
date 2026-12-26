@@ -46,7 +46,7 @@ curl "http://localhost:8080/api/v1/task-queues/orders?namespace=default"
 }
 ```
 
-`pollers` lists workers that asked for work in the last 60 seconds. `backlog` counts what waits for one. [Queue monitoring](/guides/operations/queue/monitoring#who-polls-a-queue-and-what-waits-on-it) explains how to read it.
+`pollers` lists workers that asked for work in the last 60 seconds. `backlog` counts what waits for one. [Queue monitoring](/guides/operations/queue#who-polls-a-queue-and-what-waits-on-it) explains how to read it.
 
 ## List workers
 
@@ -199,4 +199,4 @@ Use this for a run whose release no longer has workers. The run must still be op
 ## Next steps
 
 - [Workflow versioning](/guides/core/journaling/versioning)
-- [Queue monitoring](/guides/operations/queue/monitoring)
+- [Queue monitoring](/guides/operations/queue)

@@ -39,7 +39,7 @@ That depends on what the tasks do:
 - **They wait for other systems**, such as a payment provider. Waiting costs little, so 100 or more is fine.
 - **They calculate**, such as resizing images. Use about as many as the machine has CPU cores. More only makes each one slower.
 
-If you have both kinds, give them [queues of their own](/guides/operations/queue/configuration) with their own workers. The number is set in the worker's code: see [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker).
+If you have both kinds, give them [queues of their own](/guides/operations/queue) with their own workers. The number is set in the worker's code: see [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker).
 
 Don't count workflows that wait. An order that waits three days for a delivery takes no place on any worker.
 

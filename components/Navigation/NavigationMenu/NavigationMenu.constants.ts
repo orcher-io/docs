@@ -611,12 +611,7 @@ export const operations: NavMenuConstant = {
         {
           name: 'Queue Configuration',
           url: '/guides/operations/queue',
-          items: [
-            { name: 'Overview', url: '/guides/operations/queue' },
-            { name: 'Configuration', url: '/guides/operations/queue/configuration' },
-            { name: 'Polling & DLQ', url: '/guides/operations/queue/polling' },
-            { name: 'Monitoring', url: '/guides/operations/queue/monitoring' },
-          ],
+          items: [{ name: 'Overview', url: '/guides/operations/queue' }],
         },
         {
           name: 'Storage Setup',
