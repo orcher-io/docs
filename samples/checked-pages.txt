@@ -111,4 +111,6 @@ content/guides/learning/platform-engineers/scaling.mdx
 content/guides/learning/platform-engineers/operating.mdx
 content/guides/operations/queue/index.mdx
 content/guides/observability/logging/index.mdx
+content/guides/operations/workers/index.mdx
+content/guides/operations/workers/creating-a-worker.mdx
 content/guides/operations/storage/index.mdx

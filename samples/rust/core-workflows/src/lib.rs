@@ -9,6 +9,7 @@ pub mod events;
 pub mod fan_out;
 pub mod flights;
 pub mod hiring;
+pub mod meals;
 pub mod nightly_sales;
 pub mod office;
 pub mod patterns;
