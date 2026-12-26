@@ -91,7 +91,6 @@ async fn main() -> Result<()> {
         .task_queue("default")
         .max_concurrent_workflows(20)                // workflows executing at once in this process
         .max_concurrent_tasks(40)                    // tasks executing at once in this process
-        .poll_interval(Duration::from_millis(100))   // how often to pull work when idle
         .workflow_poller_count(2)                    // parallel pollers pulling workflow work
         .task_poller_count(4)                        // parallel pollers pulling task work
         .heartbeat_interval(Duration::from_secs(30)) // liveness reported to the orchestrator

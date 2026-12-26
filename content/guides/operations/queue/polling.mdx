@@ -14,7 +14,6 @@ Each Worker spawns multiple parallel pollers to maximize throughput:
 | `workflow_poller_count` | `4` | Parallel workflow pollers |
 | `task_poller_count` | `4` | Parallel task pollers |
 | `actor_poller_count` | `4` | Parallel actor pollers (if actors registered) |
-| `poll_interval` | `100ms` | Interval between poll attempts |
 | `max_concurrent_workflows` | `100` | Max simultaneous workflow executions |
 | `max_concurrent_tasks` | `200` (Rust), `100` (Python) | Max simultaneous task executions |
 
