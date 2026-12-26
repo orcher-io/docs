@@ -1,117 +1,88 @@
 ---
 id: 'kubernetes-production'
-title: 'Kubernetes Production Guide'
-description: 'Monitoring, scaling, security, and troubleshooting for Orcher on Kubernetes in production'
+title: 'Kubernetes in Production'
+description: 'Restart nodes, change a password and limit who reaches the engines, while the work goes on'
 sidebar_label: 'Production'
 ---
 
-## Monitoring
+A city runs 400 electric buses. Every evening, each bus gets a workflow: read the battery, reserve a charger, start charging, wait, and check the result. A bus that isn't full at 5 in the morning can't drive its route.
 
-### Prometheus Scraping
+The night is also when the operations team works on the cluster. They update nodes, replace engines and change passwords. This page shows how to do that without stopping the charging.
 
-Pods are annotated for automatic Prometheus discovery:
-
-```yaml
-annotations:
-  prometheus.io/scrape: "true"
-  prometheus.io/port: "9464"
-  prometheus.io/path: "/metrics"
-```
-
-If you use the Prometheus Operator, add a PodMonitor. It scrapes the pods directly, so the metrics port stays out of the service:
-
-```yaml
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  name: orchestrator
-  namespace: orcher
-spec:
-  selector:
-    matchLabels:
-      app: orchestrator
-  podMetricsEndpoints:
-    - port: metrics
-      interval: 15s
-      scrapeTimeout: 15s # the engine needs 10 seconds when its database is down
-      path: /metrics
-```
-
-### Health Endpoints
-
-| Endpoint | Purpose | Used By |
-|----------|---------|---------|
-| `/health/live` | Liveness — is the process alive? | `livenessProbe` |
-| `/health/ready` | Readiness — can it accept traffic? | `readinessProbe` |
-| `/health` | General health check | Manual verification |
-| `/metrics` on port 9464 | Prometheus metrics | Prometheus scraper |
-
-Test health from inside the cluster:
-
-```bash
-kubectl port-forward -n orcher service/orchestrator 8080:8080
-
-# In another terminal
-curl http://localhost:8080/health/live
-curl http://localhost:8080/health/ready
-```
-
-Metrics are on their own port, which the service doesn't expose:
-
-```bash
-kubectl port-forward -n orcher deployment/orchestrator 9464:9464
-
-# In another terminal
-curl http://localhost:9464/metrics
-```
+It assumes that you have [three engines running](/guides/deployment/kubernetes).
 
 ---
 
-## Scaling
+## What the buses notice
 
-[Autoscaling](/guides/deployment/kubernetes/autoscaling) covers the number of engines and the database connections they need.
+We ran these files on a small test cluster, and disturbed them while the workflows were charging:
 
-### Resource Tuning
+| What we did | Workflows | Completed | Steps that ran twice |
+| --- | --- | --- | --- |
+| Restarted all three engines, one after the other | 200 | 200 | 0 |
+| Killed one engine without warning | 200 | 200 | 0 |
+| Changed the database password | 400 | 400 | 0 |
 
-Start with a size below and adjust requests and limits from observed usage:
-
-| Workload | CPU Request | Memory Request | CPU Limit | Memory Limit |
-|----------|------------|----------------|-----------|-------------|
-| Small | 250m | 256Mi | 1000m | 1Gi |
-| Medium | 500m | 512Mi | 2000m | 2Gi |
-| Large | 1000m | 1Gi | 4000m | 4Gi |
+The slowest bus took 17 seconds longer than usual. A killed engine can also make a step run twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency).
 
 ---
 
-## Production Considerations
+## Work on the nodes
 
-### Secrets Management
-
-The quick start uses `kubectl create secret` for simplicity. In production, use a secrets management solution:
-
-- **External Secrets Operator** — Sync secrets from AWS Secrets Manager, Vault, or GCP Secret Manager
-- **Sealed Secrets** — Encrypt secrets in Git for GitOps workflows
-- **HashiCorp Vault** — Inject secrets via CSI driver or sidecar
-
-### Image Registry
-
-Push to a private registry and update the Kustomize image reference:
+Move the pods off a node before you restart it:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.20
-docker tag ghcr.io/orcher-io/orcher:0.7.20 your-registry/orcher:0.7.20
-docker push your-registry/orcher:0.7.20
+kubectl drain NODE --ignore-daemonsets --delete-emptydir-data
 ```
+
+Orcher's files make Kubernetes keep two engines running. It moves one, waits until the new one is ready, and only then moves the next.
+
+If the command doesn't come to an end, a new engine can't start. Look for a pod that is `Pending`:
 
 ```bash
-cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=your-registry/orcher:0.7.20
-kubectl apply -k .
+kubectl get pods -n orcher
 ```
 
-### Network Policies
+Usually the other nodes have no room for it. Add a node, or run `kubectl uncordon NODE` to give the node back.
 
-Restrict traffic to only necessary connections:
+When it's done, `kubectl uncordon NODE` lets pods use the node again.
+
+---
+
+## Change the database password
+
+Running engines keep their open connections when the password changes. Only new connections need the new password. So there is time to restart the engines, but don't leave it for the next day.
+
+1. Change it in PostgreSQL:
+
+   ```sql
+   ALTER ROLE orcher PASSWORD 'NEW_PASSWORD';
+   ```
+
+2. Change it in the cluster. If a tool such as [External Secrets](https://external-secrets.io) fills your secrets, change it there instead:
+
+   ```bash
+   kubectl create secret generic orcher-secrets --namespace=orcher \
+     --from-literal=database-url='postgresql://orcher:NEW_PASSWORD@db.example.com:5432/orcher?sslmode=require' \
+     --dry-run=client -o yaml | kubectl apply -f -
+   ```
+
+3. Restart the engines, so that they read it:
+
+   ```bash
+   kubectl rollout restart deployment/orchestrator -n orcher
+   kubectl rollout status deployment/orchestrator -n orcher
+   ```
+
+If you mistype the password, the first new engine never gets ready. The three old ones keep working, so correct the secret and restart again.
+
+---
+
+## Limit who reaches the engines
+
+Without a network policy, every pod in the cluster can call the engines and read their metrics. The metrics need no key, and they contain the names of your workflows.
+
+This policy lets in the charging service from the namespace `depot`, and Prometheus from the namespace `monitoring`. Save it as `network-policy.yaml`:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -128,16 +99,21 @@ spec:
     - Egress
   ingress:
     - from:
-        - namespaceSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: depot
+        - podSelector:
+            matchLabels:
+              app: orchestrator
       ports:
-        - port: 50051  # gRPC from SDK workers
+        - port: 50051  # Workers and clients, and the other engines
         - port: 8080   # REST API and dashboard
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
       ports:
-        - port: 9464   # Metrics, only from Prometheus's namespace
+        - port: 9464   # Metrics
   egress:
     - to:
         - namespaceSelector:
@@ -147,7 +123,7 @@ spec:
             matchLabels:
               k8s-app: kube-dns
       ports:
-        - port: 53     # DNS, to look up the database's host name
+        - port: 53     # DNS, to look up the database
           protocol: UDP
         - port: 53
           protocol: TCP
@@ -156,91 +132,115 @@ spec:
             matchLabels:
               app: orchestrator
       ports:
-        - port: 50051  # The other engine pods
-    - to:
-        - namespaceSelector: {}
-      ports:
-        - port: 5432   # PostgreSQL in this cluster
-```
-
-`namespaceSelector` matches only pods in the cluster. For a database outside it, such as a managed one, replace the last rule with the database's address range:
-
-```yaml
+        - port: 50051  # The other engines
     - to:
         - ipBlock:
             cidr: 10.20.0.0/24
       ports:
-        - port: 5432
+        - port: 5432   # The database
 ```
 
-A new worker pod can be refused for about a second, until the policy knows its address. Let the pod restart when the worker can't connect, as a Deployment does by itself.
+Change three things for your cluster:
 
-Allow anything else your configuration makes the engine call too, such as object storage for [large payloads](/guides/deployment/configuration/toml-reference#payloadstorage) or the server with your identity provider's signing keys, usually on port 443. The labels of the DNS pods can differ between clusters: `kubectl get pods -n kube-system --show-labels` lists them.
+- **`depot`**: the namespaces of your workers and clients, one `namespaceSelector` for each. Include your ingress controller if people open the dashboard through it.
+- **`monitoring`**: the namespace of your Prometheus.
+- **`10.20.0.0/24`**: the address range of your database. If it runs in this cluster, use a `namespaceSelector` with its namespace instead.
+
+Then apply it, and check it from a namespace that should be refused:
+
+```bash
+kubectl apply -f network-policy.yaml
+
+kubectl run check --rm -i --restart=Never --namespace=default --image=curlimages/curl -- \
+  curl -sS -m 5 http://orchestrator.orcher:8080/health/live
+```
+
+It must fail. With `--namespace=depot`, it must answer `live`. If both answer, your cluster's network plugin ignores policies. Calico and Cilium apply them.
+
+Two more things to know:
+
+- The engine may need to call something else, such as object storage for [large payloads](/guides/deployment/configuration/toml-reference#payloadstorage) or your identity provider. That is usually port 443. Add a rule for it.
+- A new worker pod can be refused for about a second, until the policy knows its address. A Deployment starts it again by itself.
 
 ---
 
-## Troubleshooting
+## Hear about problems before the morning
 
-### Pods Not Starting
+Let [Prometheus read the engines](/guides/observability/metrics/prometheus#kubernetes), and set up the [five alerts](/guides/observability/metrics/alerting). The one that matters most to the depot says that work waits and no worker takes it.
 
-```bash
-# Check events
-kubectl describe pod -n orcher -l app=orchestrator
-
-# Check logs
-kubectl logs -n orcher -l app=orchestrator --tail=100
-```
-
-Common causes:
-- **ImagePullBackOff** — Image not found in registry. Check image name and registry credentials.
-- **CrashLoopBackOff** — The engine starts and exits. Its log says why. Look for a wrong database address, or [too few connections](/guides/deployment/kubernetes/autoscaling#connections).
-- **Pending** — Insufficient resources. Check `kubectl describe pod` for scheduling failures.
-
-### Database Connection Failures
+To look for yourself, bring an engine to your computer:
 
 ```bash
-# Verify secret exists and has correct keys
-kubectl get secret orcher-secrets -n orcher -o jsonpath='{.data.database-url}' | base64 -d
-
-# Test connectivity from the cluster
-kubectl run -it --rm psql --image=postgres:15 --restart=Never -n orcher -- \
-  psql "postgresql://orcher:orcher@postgres:5432/orcher" -c "SELECT 1"
+kubectl port-forward -n orcher service/orchestrator 8080:8080
 ```
 
-### gRPC Connectivity
-
-```bash
-# Port forward gRPC port
-kubectl port-forward -n orcher service/orchestrator 50051:50051
-
-# In another terminal
-export ORCHER_API_KEY=...
-orcher namespace list --server http://localhost:50051
-```
-
-If workers in the cluster fail as unauthenticated, check that they have [a key and may send it](/guides/deployment/kubernetes#5-connect-a-worker).
+The dashboard is then at `http://localhost:8080`, and `http://localhost:8080/health/ready` says whether the engine reaches its database. For the metrics, forward port 9464 of `deployment/orchestrator`, because the service doesn't have it.
 
 ---
 
-## Cleanup
+## CPU and memory
 
-Remove all resources:
+Start with what the files ask for, half a core and 512 MB for each engine. After a week, look at what they use:
 
 ```bash
-cd infra/k8s/deploy
-kubectl delete -k .
-kubectl delete secret orcher-secrets -n orcher
+kubectl top pods -n orcher
+```
+
+[How much memory and CPU](/guides/operations/orchestrator/monitoring#how-much-memory-and-cpu) has our measurements. Be careful when you lower the request: [autoscaling](/guides/deployment/kubernetes/autoscaling) adds engines at 70% of it, so a lower request adds them sooner.
+
+---
+
+## Use your own registry
+
+If the cluster may not download from `ghcr.io`, copy the image to your registry and name it in the files:
+
+```bash
+docker pull ghcr.io/orcher-io/orcher:0.7.20
+docker tag ghcr.io/orcher-io/orcher:0.7.20 registry.example.com/orcher:0.7.20
+docker push registry.example.com/orcher:0.7.20
+
+cd orcher/infra/k8s/deploy
+kustomize edit set image orcher/orchestrator=registry.example.com/orcher:0.7.20
+kubectl apply -k .
+```
+
+---
+
+## What can go wrong
+
+Start with the state of the pods, then read the log of the one that isn't ready:
+
+```bash
+kubectl get pods -n orcher
+kubectl logs -n orcher POD --tail=20
+```
+
+An engine that can't use its database looks fine at first: it is `Running`, but `0/1` ready. After a minute, it starts again.
+
+| What you see | What to do |
+| --- | --- |
+| `password authentication failed` | The secret has the wrong user or password. |
+| `failed to lookup address information` | The name of the database is wrong, or the network policy blocks DNS. In some clusters, the DNS pods have other labels: `kubectl get pods -n kube-system --show-labels` |
+| `permission denied to create extension "pg_stat_statements"` | [Create the extension](/guides/deployment/kubernetes#2-give-the-engines-their-database) as the database's administrator. |
+| The pod is `ImagePullBackOff` | The cluster can't download the image. `kubectl describe pod` says why. |
+| The pod is `Pending` | No node has room for it. `kubectl describe pod` says what is missing. |
+| A worker logs `Unauthenticated` | It has no key, or a wrong one. [Connect a worker](/guides/deployment/kubernetes#5-connect-a-worker) |
+| A worker logs `Not sending credentials to http://` | It has a key, but may not send it without TLS. [The second variable](/guides/deployment/kubernetes#5-connect-a-worker) allows it. |
+
+---
+
+## Remove everything
+
+```bash
 kubectl delete namespace orcher
 ```
+
+This removes the engines and the secret. The workflows are in the database, and stay there.
 
 ---
 
 ## Next Steps
 
-- [Kubernetes Overview](/guides/deployment/kubernetes) — Set it all up
-- [Manifests](/guides/deployment/kubernetes/manifests) — What each file sets up, and what to change
-- [Autoscaling](/guides/deployment/kubernetes/autoscaling) — More engines, and the connections they need
-- [Docker](/guides/deployment/docker) — Run the engine image with Docker Compose
-- [Configuration](/guides/deployment/configuration) — Full configuration reference
-- [Metrics](/guides/observability/metrics) — Prometheus metrics reference
-- [Storage](/guides/operations/storage) — PostgreSQL schema and migration details
+- [Autoscaling](/guides/deployment/kubernetes/autoscaling): more engines, and the connections they need
+- [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades): move to a new version
+- [Managed databases](/guides/deployment/cloud/managed-databases): what happens when the database switches to its standby

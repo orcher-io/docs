@@ -13,7 +13,7 @@ This page describes the files of engine 0.7.20.
 
 - Kubernetes 1.24 or newer, with `kubectl` and `kustomize`
 - A PostgreSQL database that the cluster can reach. The engines open up to 84 connections together, which fits PostgreSQL's default limit of 100.
-- A cluster that can download `ghcr.io/orcher-io/orcher`, or [your own copy of the image](/guides/deployment/kubernetes/production#image-registry)
+- A cluster that can download `ghcr.io/orcher-io/orcher`, or [your own copy of the image](/guides/deployment/kubernetes/production#use-your-own-registry)
 
 ## 1. Get the files
 
@@ -23,6 +23,14 @@ cd orcher/infra/k8s/deploy
 ```
 
 ## 2. Give the engines their database
+
+The tables need the extension `pg_stat_statements`, which only an administrator of PostgreSQL can create. Do it once, in the engines' database:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+```
+
+Then put the address of the database in a secret:
 
 ```bash
 kubectl create namespace orcher
@@ -77,4 +85,4 @@ The older files ran the engines **without keys**. Once you apply the new ones, t
 
 - [Manifests](/guides/deployment/kubernetes/manifests): what each file sets up, and what to change
 - [Autoscaling](/guides/deployment/kubernetes/autoscaling): more engines, and the connections they need
-- [Production](/guides/deployment/kubernetes/production): metrics, network policies and troubleshooting
+- [Production](/guides/deployment/kubernetes/production): node updates, a new password, network rules and troubleshooting
