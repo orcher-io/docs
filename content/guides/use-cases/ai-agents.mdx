@@ -1,86 +1,199 @@
 ---
 id: 'ai-agents'
 title: 'AI Agents'
-description: 'Run an AI agent as a workflow: model and tool calls in tasks, approvals as events, long loops with bounded history, and progress through queries.'
+description: 'Let an AI model work through a job step by step, with rules it cannot break, a person who approves, and no work lost in a crash'
 sidebar_label: 'AI Agents'
 ---
 
-An AI agent calls a model, calls tools, sometimes waits for a person, and repeats. Run it as a workflow and each of those steps is recorded as it completes, so a worker crash or a deploy resumes the agent where it stopped instead of starting it over. This page shows how to structure one.
+At 2 in the morning, a pump breaks in a bottling plant. Every hour that the line stands still costs 8,000 euros. The person on the night shift describes the problem, and an AI agent takes over. It finds out which part is needed, asks suppliers who has one, compares price and delivery, and orders it.
 
-## Put each model call and tool call in a task
+Such an agent is a loop. A **model** reads what is known so far and chooses the next step. Your code does that step. Then the model reads the result and chooses again.
 
-A model call fails often (rate limits, timeouts, overloaded providers) and costs money each time it runs. Make each model call, and each tool call, a task with a retry policy:
+A demo of that is quickly made. In a real plant, more happens. The model's provider is overloaded. The server restarts in the middle. The manager who must approve 2,400 euros is asleep. And nobody wants two pumps.
 
-- A call that fails is retried by the engine, with backoff, up to the policy's number of attempts.
-- A call that completed is recorded in the workflow's journal and is not run again, even if the worker that ran it crashes a moment later.
+With Orcher, the loop is a workflow. The engine keeps every answer, so the agent goes on where it was.
 
-This agent drafts a reply with a model, waits for a person to approve it, then sends it.
+<StepsDiagram
+  label="The agent's loop: the model chooses a step, a look-up goes back to the model, an expensive order waits for a manager, and then the part is ordered"
+  caption="The model chooses. Your code decides what it may do."
+  columns={[
+    {
+      title: 'The agent',
+      steps: [
+        { title: 'The model chooses a step', note: 'up to 30 times' },
+        { title: 'Look something up', note: 'then back to the model' },
+        { title: 'A manager approves', note: 'over 1,000 euros, up to 2 hours', accent: true },
+        { title: 'Order the part', note: 'once' },
+      ],
+    },
+  ]}
+/>
 
-<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-  <TabPanel id="rust" label="Rust">
+---
 
-<$CodeSample path="rust/sdk-patterns/src/ai_agents.rs" region="agent" />
-
-  </TabPanel>
-  <TabPanel id="typescript" label="TypeScript">
-
-<$CodeSample path="typescript/src/ai-agents/agent.ts" region="agent" />
-
-  </TabPanel>
-  <TabPanel id="python" label="Python">
-
-<$CodeSample path="python/ai_agents/agent.py" region="agent" />
-
-  </TabPanel>
-</Tabs>
-
-A task runs at least once: a worker can crash after the model answered and before the result was recorded, and the task then runs again. That costs one repeated call, not a repeated run of the whole agent. For tools with side effects, pass an idempotency key derived from the workflow id; see [Idempotency](/guides/core/tasks/idempotency).
-
-The [quickstart](https://github.com/orcher-io/quickstart) has this agent as a runnable example in each language, with a script that kills the worker while it runs.
-
-## Why not an inline step
-
-`ctx.execute` runs a closure inline in the workflow and journals its result. It is a poor fit for model calls:
-
-- It takes no retry policy. A closure that fails is not journaled, and its error reaches your workflow code.
-- Inline steps that run one after another run in a single activation, and their results are saved when the activation ends. If the worker dies in the middle, every inline step of that activation runs again: in a loop of model calls, each call made so far is repeated.
-- An activation that runs longer than the workflow task timeout (five minutes by default) is handed to another worker and starts over.
-
-A task's result is saved as soon as the task completes, so none of these apply to it.
-
-## Waiting for a person
-
-To have a person review the agent's work, wait for an event, as the agent above does with `approve`. The wait and its deadline are kept by the engine, so no worker has to stay up while the person decides, and the agent resumes when the event arrives. Send the event from your application with the workflow handle's `send_event` (`sendEvent` in TypeScript). See [Receiving events](/guides/core/events/receiving-events).
-
-## Long-running loops
-
-Every step the agent takes adds to its run's history, and a worker replays that history each time the run resumes. An agent that loops for hundreds or thousands of steps should start over now and then with a fresh history: after a fixed number of steps, have the model summarize what it has learned, and restart the workflow with the summary as its input. The new run has the same workflow id and an empty history.
-
-In this loop, `next_step` asks the model for the next tool call or the final answer, `run_tool` runs the tool, and `summarize` condenses the notes. Each is a task with a retry policy.
+## The workflow
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
 
-<$CodeSample path="rust/sdk-patterns/src/ai_agents.rs" region="loop" />
+<$CodeSample path="rust/core-workflows/src/spare_parts.rs" region="agent" />
 
   </TabPanel>
   <TabPanel id="typescript" label="TypeScript">
 
-<$CodeSample path="typescript/src/ai-agents/research.ts" region="loop" />
+<$CodeSample path="typescript/src/core-workflows/spare-parts.ts" region="agent" />
 
   </TabPanel>
   <TabPanel id="python" label="Python">
 
-<$CodeSample path="python/ai_agents/research.py" region="loop" />
+<$CodeSample path="python/core_workflows/spare_parts.py" region="agent" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/spare_parts.go" region="agent" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/SpareParts.java" region="agent" />
 
   </TabPanel>
 </Tabs>
 
-Pick the number of steps per run so that a run's history stays small: tens to a few hundred steps.
+`notes` is the agent's memory. It grows with every step, and the model gets all of it each time.
 
-## Reporting progress
+The workflow never talks to the model or a supplier itself. It does that in [tasks](/guides/core/tasks). This is what makes the agent survive a crash: a finished task has its result saved, and doesn't run again.
 
-To show progress while an agent works:
+---
 
-- **Per step**, register a query handler, as the loop above does with `progress`, and have your application query it. A query reads the workflow's state without changing it.
-- **Per token**, have the task that calls the model write each token to a [stream](/guides/core/tasks/streams), and read it from your application. The task still returns the complete answer, and that is what the workflow records.
+## Call the model
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/spare_parts.rs" region="model" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/spare-parts.ts" region="model" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/spare_parts.py" region="model" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/spare_parts.go" region="model" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/SpareParts.java" region="model" />
+
+  </TabPanel>
+</Tabs>
+
+- **It tries again by itself.** If the provider is overloaded, the task fails and runs again after a pause, up to five times here.
+- **Check the answer in this task.** Models sometimes answer with something that isn't a valid step. Return an error then, and the model is asked again.
+- **It records the tokens and the cost.** You find them in the run's [journal](/guides/api/workflows#read-the-journal), also for attempts that failed. [Record what a model used](/guides/core/tasks/streams#record-what-a-model-used) has the details.
+
+---
+
+## Put the rules in code
+
+You can write "never spend more than 1,000 euros" in the prompt. The model will mostly follow it. But a model can be wrong, and a supplier's web page can contain a text that talks it into something else.
+
+So let the model only **suggest** a step. The workflow checks it, and no text can talk the workflow out of that:
+
+- **A limit on money.** Over 1,000 euros, a manager decides.
+- **A limit on steps.** After 30, the agent gives up and a person takes over. Without this, a confused model can go on asking all night, and you pay for each question.
+- **A short list of tools.** The agent can look things up and order. There is no step for anything else.
+
+### Wait for a person
+
+The manager gets a message with two buttons. A button sends the [event](/guides/core/events/receiving-events#send-the-event) that the workflow waits for, with true or false. No worker is busy during the wait, and you can deploy meanwhile. If nobody answers in two hours, that means no.
+
+The name of the event contains the order ID, such as `approved-pump-7-2`. That matters. Say the manager doesn't answer about the first offer, and the agent moves on to a second one. A late "yes" to the first must not approve the second.
+
+If the manager says no, the agent doesn't stop. The refusal goes into the notes, and the model looks for something else. In our example, it then orders the cheaper pump that comes a day later.
+
+---
+
+## Order only once
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/spare_parts.rs" region="order" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/spare-parts.ts" region="order" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/spare_parts.py" region="order" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/spare_parts.go" region="order" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/SpareParts.java" region="order" />
+
+  </TabPanel>
+</Tabs>
+
+A worker can crash after the supplier took the order and before the engine heard about it. Then the task runs again. The supplier must see that it's the same order, so the task sends the same **order ID** both times. [Idempotency](/guides/core/tasks/idempotency) shows what to do with a supplier that can't check it.
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/spare_parts.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/spare-parts.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/spare_parts.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/spare_parts.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/SpareParts.java). The model in it is only a stand-in, so you can run it without an account. Start it with a problem that begins with `lost` to see it give up after 30 steps.
+
+---
+
+## What can go wrong
+
+We killed the worker twice in one run: once while the model was thinking, and once during the order.
+
+| What happens | What Orcher does |
+| --- | --- |
+| The worker crashes while the model is thinking | It asks the model that one question again. The answers from before are kept, and you don't pay for them twice. |
+| The worker crashes during the order | It runs the order again, with the same order ID. In our test, `kill-1-2` arrived at the supplier twice. |
+| The provider is down for longer | After five attempts the task fails, and so does the run. Raise the number, or [catch the error](/guides/core/error-handling) and hand over to a person. |
+| Many agents hit the provider's limit at once | Share a [rate limit](/guides/core/tasks/rate-limits) between them. They then wait for their turn. |
+| Someone asks why the agent bought this pump | You [look at the run](/guides/core/workflows/lifecycle#check-on-a-run). Every step the model chose and every answer it got is in there. |
+
+After a crash, the task starts again once the engine notices that the worker is gone. That took about half a minute in our test.
+
+---
+
+## Let people watch
+
+- **What is it doing?** Let the workflow answer [a query](/guides/core/state-management), for example with the number of steps and the last note.
+- **Show the answer word by word.** The task that calls the model can write each word to a [stream](/guides/core/tasks/streams), and your website reads it from there.
+
+---
+
+## Good habits
+
+- **Don't call the model in an inline step.** `ctx.execute` looks simpler, but it doesn't try again by itself, and a crash can repeat several calls.
+- **Keep the notes short.** Every question sends all of them, and longer ones cost more. When there are many, let a task ask the model for a summary, and go on with that.
+- **Start over in a very long run.** An agent that works for days makes a long journal. After a few hundred steps, restart it with the summary and the step number as its input, so that no order ID comes twice: in [Rust](/guides/sdk/rust/workflows#restarting-with-a-fresh-history), [TypeScript](/guides/sdk/typescript/workflows#restarting-with-a-fresh-journal), [Python](/guides/sdk/python/workflows#restart-with-fresh-history), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) or [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
+- **Keep large files out of the notes.** Store the supplier's catalogue yourself, and pass its name.
+- **Encrypt what is private.** Prompts and answers are saved in the engine's database. [Payload encryption](/guides/security/payload-encryption) keeps them unreadable there.
+
+---
+
+## Next Steps
+
+- [Run an agent on your machine](https://github.com/orcher-io/quickstart#readme): the quickstart has one in each language, with a script that kills its worker
+- [Actors](/guides/core/actors): for a chat that goes on for months, one message at a time
+- [Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in): let several agents work side by side

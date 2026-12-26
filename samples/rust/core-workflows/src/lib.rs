@@ -17,6 +17,7 @@ pub mod progress;
 pub mod renewal;
 pub mod saga;
 pub mod shipment;
+pub mod spare_parts;
 pub mod status;
 pub mod videos;
 
