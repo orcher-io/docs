@@ -1,191 +1,139 @@
 ---
 id: orchestrator-overview
-title: Orchestrator Server
-description: Overview of the Orcher orchestrator server architecture, components, and task lifecycle
+title: What the Engine Does
+description: 'Follow one order through the engine: what it decides, what it saves, and what happens when it stops halfway'
+sidebar_label: 'What the Engine Does'
 ---
 
-The Orchestrator Server is the central coordination component of Orcher. It is one process that serves a gRPC API (port 50051) for SDKs, workers and the CLI, a REST API under `/api/v1` plus health checks (port 8080), and metrics (port 9464). It does **not** execute workflow or task code — it only coordinates execution; workers pull work from it over gRPC.
+A company puts solar panels on roofs. One order takes two months:
 
-- **Manages Workflow State** — Tracks execution status, journaling, and checkpoints
-- **Coordinates Work Distribution** — Hands tasks and workflows to workers via queues and the outbox pattern
-- **Handles Durable Timers** — Manages sleep, timeouts, and scheduled execution
-- **Ensures Durability** — Persists all state to PostgreSQL for crash recovery
-- **Shards Work** — Uses consistent hashing with PostgreSQL advisory locks to distribute work across multiple instances
+1. Check the roof, from the photos the customer sent.
+2. Wait for the power company to give a permit. That takes weeks.
+3. Order the panels, and wait until they are delivered.
+4. Book the installers.
 
----
+Somebody has to remember where each order is, start the next step at the right time, and notice when a step got stuck. **That is the engine.** You also meet it as the orchestrator, because its program is called `orchestrator`.
 
-## Architecture
-
-The orchestrator (binary `orchestrator`, image `ghcr.io/orcher-io/orcher`) is a single process with two listeners:
-
-- **gRPC** on `GRPC_BIND_ADDR` / `--grpc-addr` (default `127.0.0.1:50051`) — used by SDK clients, workers (which long-poll for work) and the CLI.
-- **HTTP** on `HTTP_BIND_ADDR` / `--http-addr` (default `127.0.0.1:8080`) — serves the REST API under `/api/v1`, plus `/health`, `/health/ready` and `/health/live`. The dashboard and any HTTP client talk to this listener directly.
-- **Metrics** on `METRICS_BIND_ADDR` / `--metrics-addr` (default `127.0.0.1:9464`): serves Prometheus metrics at `/metrics`.
-
-Both listeners share one authentication layer, configured in the `[security]` section of the orchestrator's TOML config. **PostgreSQL** is the only data store the orchestrator needs.
-
-<div className="not-prose my-10 max-w-xl mx-auto relative pr-12">
-  <div className="flex flex-col items-center">
-    {/* Top row: Clients → Orchestrator */}
-    <div className="flex gap-4 w-full items-stretch">
-      {/* Left: Clients */}
-      <div className="flex-1 flex flex-col items-center">
-        <div className="border bg-surface-75 p-4 flex flex-col items-center text-center w-full flex-1">
-          <div className="text-xs font-medium text-foreground">Clients</div>
-          <div className="text-[10px] text-foreground-muted mt-2 space-y-0.5">
-            <div>SDK clients · CLI</div>
-            <div>Dashboard · HTTP clients</div>
-          </div>
-        </div>
-      </div>
-      {/* Horizontal connections — overlap into cards with negative margins */}
-      <div className="flex flex-col items-center justify-center gap-2 -mx-3 z-10">
-        <div className="flex items-center">
-          <div className="h-px w-4 bg-border-strong" />
-          <span className="text-[10px] font-mono text-foreground-muted px-1">gRPC :50051</span>
-          <div className="h-px w-4 bg-border-strong" />
-          <span className="text-[8px] text-foreground-muted">►</span>
-        </div>
-        <div className="flex items-center">
-          <div className="h-px w-4 bg-border-strong" />
-          <span className="text-[10px] font-mono text-foreground-muted px-1">REST :8080</span>
-          <div className="h-px w-4 bg-border-strong" />
-          <span className="text-[8px] text-foreground-muted">►</span>
-        </div>
-      </div>
-      {/* Right: Orchestrator */}
-      <div className="flex-1 flex flex-col items-center">
-        <div className="border bg-surface-100 p-4 flex flex-col items-center text-center w-full">
-          <div className="text-xs font-medium text-foreground">Orchestrator</div>
-          <div className="text-[10px] text-foreground-muted mt-0.5">:50051 gRPC · :8080 HTTP · :9464 metrics</div>
-          <div className="text-[10px] text-foreground-muted mt-2 space-y-0.5">
-            <div>Workflow state</div>
-            <div>Task dispatch</div>
-            <div>REST API · health</div>
-          </div>
-        </div>
-      </div>
-    </div>
-    {/* Line from Orchestrator down to processors */}
-    <div className="flex gap-4 w-full" style={{ paddingLeft: 'calc(50% + 0.5rem)' }}>
-      <div className="flex-1 flex justify-center">
-        <div className="w-px h-4 bg-border-strong" />
-      </div>
-    </div>
-    {/* Internal processors */}
-    <div className="border border-dashed w-full p-3">
-      <div className="text-[10px] font-mono uppercase tracking-wider text-foreground-muted mb-2">Background Processors</div>
-      <div className="grid grid-cols-3 gap-2">
-        {['Outbox', 'Timers', 'Schedules', 'Sharding', 'Polling', 'Cache'].map((name) => (
-          <div key={name} className="border bg-background px-2 py-1.5 text-center">
-            <div className="text-[10px] font-medium text-foreground">{name}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-    {/* Down to storage */}
-    <div className="w-px h-4 bg-border-strong" />
-    <div className="border bg-background w-full p-3 text-center flex flex-col justify-center min-h-[4.5rem]">
-      <div className="text-xs font-medium text-foreground">PostgreSQL</div>
-      <div className="text-[10px] text-foreground-muted mt-1">State · Journal · Outbox · Timers</div>
-    </div>
-    {/* Workers section */}
-    <div className="w-full mt-8">
-      <div className="border bg-surface-75 w-full p-4">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-foreground-muted mb-2">SDK Workers (your application)</div>
-        <div className="grid grid-cols-3 gap-2">
-          {['Worker 1', 'Worker 2', 'Worker N'].map((name) => (
-            <div key={name} className="border border-foreground/15 bg-background p-2.5 text-center">
-              <div className="text-[10px] font-medium text-foreground">{name}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  </div>
-  {/* Right-side bracket connecting Workers ↔ Orchestrator */}
-  <div className="border-r border-border-strong absolute" style={{ right: '0', top: '7.5rem', bottom: '3rem', width: '0' }} />
-  <div className="absolute h-px bg-border-strong" style={{ right: '0', top: '7.5rem', width: '3rem' }} />
-  <div className="absolute h-px bg-border-strong" style={{ right: '0', bottom: '3rem', width: '3rem' }} />
-  <div className="absolute text-[10px] font-mono text-foreground-muted bg-background px-1" style={{ right: '-1.5rem', top: '50%', transform: 'rotate(-90deg)', transformOrigin: 'center', whiteSpace: 'nowrap' }}>
-    gRPC :50051
-  </div>
-</div>
-
-### Internal Components
-
-The orchestrator runs several background processors:
-
-- **OutboxProcessor** — Polls the `outbox_queue` table and dispatches tasks atomically. The outbox pattern guarantees at-least-once delivery: workflow state changes and task inserts happen in the same database transaction.
-- **TimerProcessor** — Fires durable timers from the `timer_queue` table when they expire.
-- **ScheduleProcessor** — Handles cron-style scheduled workflow triggers.
-- **ShardCoordinator** — Acquires and renews shard leases using PostgreSQL advisory locks. Each orchestrator node owns a subset of shards for parallel processing.
-- **PollingManager** — Manages long-polling connections from workers, with notification-based wake-up when new work arrives.
-- **HighPerfCache** — LRU in-memory cache for hot workflow state, reducing database roundtrips.
-
-### Task Lifecycle
-
-Tasks flow through the system as follows:
-
-1. Workflow state change + outbox task insert happen in a single database transaction
-2. OutboxProcessor claims the outbox entry (lease-based, with expiry for crash safety)
-3. Task is dispatched to workers via the polling manager or eager dispatch
-4. Worker completes the task and reports back via gRPC
-5. A failed task is tried again with a growing wait. When its attempts run out, the workflow gets the error
-
-<div className="not-prose my-8 max-w-md mx-auto">
-  <div className="flex flex-col items-center">
-    {[
-      { label: 'State change + outbox insert', sub: 'Single DB transaction' },
-      { label: 'OutboxProcessor claims entry', sub: 'Lease-based with expiry' },
-      { label: 'Task dispatched to worker', sub: 'Polling or eager dispatch' },
-      { label: 'Worker executes & reports', sub: 'gRPC completion' },
-      { label: 'Result journaled', sub: 'Retried on failure' },
-    ].map((item, i, arr) => (
-      <div key={i} className="flex flex-col items-center w-full">
-        <div className="border bg-background px-5 py-2.5 w-full flex items-center gap-3">
-          <span className="w-5 h-5 flex items-center justify-center border bg-surface-75 text-[10px] font-mono text-foreground-muted shrink-0">{i + 1}</span>
-          <div>
-            <div className="text-xs font-medium text-foreground">{item.label}</div>
-            <div className="text-[10px] text-foreground-muted">{item.sub}</div>
-          </div>
-        </div>
-        {i < arr.length - 1 && <div className="w-px h-3 bg-border-strong" />}
-      </div>
-    ))}
-  </div>
-</div>
+<StepsDiagram
+  label="A worker checks the roof, the engine decides what comes next, and the database keeps both"
+  columns={[
+    {
+      title: 'Your worker',
+      steps: [{ title: 'check_roof', note: 'does the work', code: true }],
+      end: 'roof is fine',
+    },
+    {
+      title: 'Engine',
+      steps: [{ title: "What's next?", note: 'wait for the permit' }],
+      end: 'saves both',
+    },
+    {
+      title: 'Database',
+      steps: [{ title: 'Order 83', note: 'every step so far' }],
+      end: 'remembers',
+    },
+  ]}
+/>
 
 ---
 
-## Installation
+## Who does what
 
-### From Source
+| | |
+| --- | --- |
+| **The engine** | Decides which step comes next, and saves it. Hands steps to workers. Wakes orders that waited long enough, and starts [scheduled](/guides/api/schedules) work. Tries failed steps again. |
+| **[Your workers](/guides/operations/workers)** | Run your code. Only they talk to the power company and the panel supplier. |
+| **[The database](/guides/operations/storage)** | Remembers everything. It's a PostgreSQL that you run. |
 
-```bash
-git clone <your-repo-url>
-cd orcher
-cargo build --release
+The engine never runs your code, and it never calls your workers. They call the engine and ask for work, so a worker needs no open port.
 
-# Orchestrator binary (serves gRPC and the REST API)
-DATABASE_URL=postgres://... ./target/release/orchestrator
+---
+
+## One order, step by step
+
+This is what the engine saved about one order, from `orcher workflow history`:
+
+```
+[1] WORKFLOW_EXECUTION_STARTED
+[2] TASK_SCHEDULED                 check the roof
+[3] TASK_COMPLETED
+[4] STEP_COMPLETED
+                                   the order waits for the permit
+[5] EVENT_RECEIVED                 the permit is here
+[6] TASK_SCHEDULED                 order the panels
+[7] TASK_FAILED                    the worker died halfway
+[8] TASK_COMPLETED                 another worker did it
+[9] STEP_COMPLETED
+[10] TIMER_STARTED                 wait for the delivery
+[11] TIMER_FIRED
+[12] TASK_SCHEDULED                book the installers
+[13] TASK_COMPLETED
+[14] STEP_COMPLETED
+[15] WORKFLOW_EXECUTION_COMPLETED
 ```
 
-### Local Development
+The notes on the right are ours. This list is called the [journal](/guides/core/journaling).
 
-The quickest way to run the stack locally is the CLI:
+Two things in it matter:
+
+- **The engine saves first, and goes on after that.** The result of a step is in the database before the next step starts.
+- **Waiting costs almost nothing.** Between lines 4 and 5, no worker is busy with the order. It's only some rows in the database, for a second or for six weeks.
+
+---
+
+## What can go wrong
+
+We tried the first two on the order above:
+
+| What happens | What the engine does |
+| --- | --- |
+| **The engine crashes while the order waits for the permit.** | Nothing is lost, because the order is in the database. We started the engine again, the permit came in, and the order went on. The roof wasn't checked twice. |
+| **A worker dies while it orders the panels.** | The engine notices that the worker is silent, here after 39 seconds, and gives the step to another worker. The supplier may get the order twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency). |
+| **The supplier's website is down.** | The step fails, and the engine tries it again, each time after a longer wait. After three attempts the workflow gets the error. You can [change that](/guides/core/tasks/configuration). |
+| **The database is down.** | Nothing new starts, and the engine [says that it isn't ready](/guides/operations/orchestrator/monitoring). It goes on when the database is back. |
+
+[Guarantees](/guides/core/guarantees) has the exact promises.
+
+---
+
+## Its three addresses
+
+| Port | Who uses it |
+| --- | --- |
+| `50051` | Your workers, your applications and the command line (gRPC) |
+| `8080` | Your browser, for the dashboard, and anything that uses the [REST API](/guides/api) or the [health checks](/guides/api/health) |
+| `9464` | Your monitoring, for the [metrics](/guides/observability/metrics) |
+
+The program answers only calls from its own machine until you [change that](/guides/operations/orchestrator/configuration). The Docker image opens the first two to other machines, so it asks you to turn on [API keys](/guides/api/authentication) first.
+
+---
+
+## Start one
+
+On your own machine, with Docker:
 
 ```bash
-orcher dev start
+orcher dev start --engine-version 0.7.19
 ```
 
-This runs the orchestrator and PostgreSQL in Docker with no authentication, with its ports published on `127.0.0.1`.
+This starts an engine and a database. Then open [http://localhost:8080](http://localhost:8080).
+
+For real work, choose how to run it:
+
+| You have | Follow |
+| --- | --- |
+| Kubernetes | [Kubernetes](/guides/deployment/kubernetes) |
+| A server with Docker | [Docker in production](/guides/deployment/docker/production) |
+| A server without Docker | [Run it with systemd](/guides/operations/orchestrator/deployment#using-systemd) |
+
+You can also [build it from source](https://github.com/orcher-io/orcher#readme).
+
+One engine is enough to start with. When a short pause during a restart is too much, [run several](/guides/operations/orchestrator/high-availability).
 
 ---
 
 ## Next Steps
 
-- [Configuration](/guides/operations/orchestrator/configuration) — Environment variables and database connection
-- [Deployment](/guides/operations/orchestrator/deployment) — Starting the server in development, Docker, and systemd
-- [High Availability](/guides/operations/orchestrator/high-availability) — Multi-instance deployment and load balancing
-- [Monitoring](/guides/operations/orchestrator/monitoring) — Health checks, performance tuning, and troubleshooting
+- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): is it working, and how much memory does it need?
+- [Settings](/guides/operations/orchestrator/configuration): addresses, API keys and logs
+- [Upgrade, roll back and restore](/guides/operations/orchestrator/upgrades): move to a new version
