@@ -32,7 +32,7 @@ export const importProducts = workflow({
 
 // [start:ask]
 export async function showProgress(client: Client, workflowId: string): Promise<void> {
-  const handle = client.getWorkflowHandle({ workflowId });
+  const handle = client.getWorkflowHandle(workflowId);
   const progress = await handle.query<Progress>('progress');
   console.log(`${progress.done} of ${progress.total}`);
 }

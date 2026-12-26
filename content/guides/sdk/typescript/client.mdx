@@ -143,7 +143,7 @@ to it.
 
 <$CodeSample path="typescript/src/client/handle.ts" region="existing" />
 
-Without a `runId`, the handle addresses the workflow's latest run.
+The handle addresses the workflow's latest run. For an older run, add `.forRun(runId)`.
 
 ### How a Workflow Ended
 
@@ -170,7 +170,7 @@ not end. Bound the wait with `resultWithTimeout()` where a deadline is set.
 
 </Admonition>
 
-`resultWithTimeout(ms)` bounds only how long the call waits. When it gives up it throws a
+`resultWithTimeout(duration)` bounds only how long the call waits. When it gives up it throws a
 `TimeoutError`, which is not a workflow outcome: the workflow keeps running.
 
 <$CodeSample path="typescript/src/client/handle.ts" region="timeout" />
@@ -208,9 +208,9 @@ is deployed:
 | `new Client(config)` | Create a client: `serverUrl`, `namespace`, and optionally `apiKey`, `tls`, `identity` |
 | `client.connect()` | Connect to the engine |
 | `client.startWorkflow<T>(options)` | Start a workflow; resolves with a `WorkflowHandle<T>` |
-| `client.getWorkflowHandle<T>({ workflowId, runId? })` | A handle for an existing workflow |
+| `client.getWorkflowHandle<T>(workflowId)` | A handle for an existing workflow; `.forRun(runId)` picks one run |
 | `client.listWorkflows(options?)` | List workflows, filtered by type, queue or status |
-| `client.actorRef(ActorClass, key)` | A typed reference to an actor; see [Actors](/guides/sdk/typescript/actors) |
+| `client.actor(ActorClass, key)` | A typed reference to an actor; see [Actors](/guides/sdk/typescript/actors) |
 | `client.close()` | Close the connection |
 
 ### WorkflowHandle
@@ -219,7 +219,7 @@ is deployed:
 |--------|-------------|
 | `handle.workflowId` / `handle.runId` | The workflow id, and the run the handle names (if any) |
 | `handle.result()` | Wait for the result; rejects with a `WorkflowOutcomeError` subclass if there is none |
-| `handle.resultWithTimeout(ms)` | The same, giving up with a `TimeoutError` after `ms` milliseconds |
+| `handle.resultWithTimeout(duration)` | The same, giving up with a `TimeoutError` after that time |
 | `handle.status()` | The current `WorkflowStatus` |
 | `handle.describe()` | Status, timing, journal length and configuration |
 | `handle.sendEvent(name, payload?)` | Send an event to `ctx.waitForEvent(name)` |

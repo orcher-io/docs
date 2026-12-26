@@ -3,7 +3,7 @@
 import { WorkflowStatus, type Client } from '@orcher/sdk';
 
 export async function showOrder(client: Client, workflowId: string): Promise<void> {
-  const handle = client.getWorkflowHandle({ workflowId });
+  const handle = client.getWorkflowHandle(workflowId);
   const run = await handle.describe();
 
   console.log(`status: ${run.status}`);

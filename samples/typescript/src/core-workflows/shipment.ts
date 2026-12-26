@@ -98,7 +98,7 @@ export async function receiveUpdate(
   shipmentId: string,
   update: Update,
 ): Promise<void> {
-  const handle = client.getWorkflowHandle({ workflowId: shipmentId });
+  const handle = client.getWorkflowHandle(shipmentId);
   await handle.sendEvent('update', update);
 }
 // [end:receive]
