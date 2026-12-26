@@ -23,7 +23,7 @@ export async function operations(handle: WorkflowHandle<OrderOutput>): Promise<v
   const result = await handle.result();
 
   // Wait at most 5 seconds; the workflow keeps running either way.
-  const soon = await handle.resultWithTimeout(5_000);
+  const soon = await handle.resultWithTimeout(Duration.fromSeconds(5));
 
   // Status and a fuller description.
   const status = await handle.status(); // WorkflowStatus.Running, .Completed, ...
@@ -44,7 +44,7 @@ export async function operations(handle: WorkflowHandle<OrderOutput>): Promise<v
 
 export async function existing(client: Client): Promise<void> {
   // [start:existing]
-  const handle = client.getWorkflowHandle<OrderOutput>({ workflowId: 'order-123' });
+  const handle = client.getWorkflowHandle<OrderOutput>('order-123');
   const result = await handle.result();
   // [end:existing]
   console.log(result);
@@ -75,7 +75,7 @@ export async function outcome(handle: WorkflowHandle<OrderOutput>): Promise<Orde
 export async function stopWaiting(handle: WorkflowHandle<OrderOutput>): Promise<void> {
   // [start:timeout]
   try {
-    await handle.resultWithTimeout(10_000);
+    await handle.resultWithTimeout(Duration.fromSeconds(10));
   } catch (err) {
     if (err instanceof TimeoutError) {
       // This call gave up; the workflow is still running.
@@ -98,7 +98,7 @@ export async function stop(handle: WorkflowHandle<OrderOutput>): Promise<void> {
 
 export async function reset(client: Client): Promise<void> {
   // [start:reset]
-  const handle = client.getWorkflowHandle({ workflowId: 'order-12345' });
+  const handle = client.getWorkflowHandle('order-12345');
 
   // Keep journal events up to and including 5; replay them, then run on from there.
   const newExecutionId = await handle.reset(5, 'bad deployment caused failures');

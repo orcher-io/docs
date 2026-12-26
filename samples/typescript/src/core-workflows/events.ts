@@ -22,7 +22,7 @@ export const approveExpense = workflow({
 
 // [start:send]
 export async function sendDecision(client: Client, workflowId: string): Promise<void> {
-  const handle = client.getWorkflowHandle({ workflowId });
+  const handle = client.getWorkflowHandle(workflowId);
   const decision: Decision = { approved: true, by: 'ada' };
   await handle.sendEvent('decision', decision);
 }
