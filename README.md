@@ -12,6 +12,7 @@
 <div>
   <a href="https://github.com/orcher-io/docs/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/orcher-io/docs/ci.yml?branch=main&style=flat-square&labelColor=0a0a0a&color=38BDF0&logo=github&logoColor=white&label=CI" alt="CI"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-04B385?style=flat-square&labelColor=0a0a0a" alt="Apache 2.0"></a>
+  <a href="https://discord.gg/BwWEDJzTs"><img src="https://img.shields.io/badge/chat-Discord-38BDF0?style=flat-square&labelColor=0a0a0a&logo=discord&logoColor=white" alt="Discord"></a>
 </div>
 
 <br />
@@ -144,7 +145,8 @@ build, link check and sample check, on GitHub-hosted runners.
 
 Found something wrong or out of date? [Open an issue](https://github.com/orcher-io/docs/issues),
 or use "Edit this page" at the foot of any guide to send a fix. For questions
-about ORCHER itself, use [Discussions](https://github.com/orcher-io/quickstart/discussions).
+about ORCHER itself, use [Discussions](https://github.com/orcher-io/quickstart/discussions)
+or chat with us on [Discord](https://discord.gg/BwWEDJzTs).
 
 <br />
 

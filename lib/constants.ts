@@ -20,3 +20,4 @@ export const GITHUB_ORG_URL = 'https://github.com/orcher-io'
 export const GITHUB_DOCS_REPO = 'orcher-io/docs'
 export const GITHUB_DOCS_ISSUES_URL = `https://github.com/${GITHUB_DOCS_REPO}/issues`
 export const GITHUB_DISCUSSIONS_URL = 'https://github.com/orcher-io/quickstart/discussions'
+export const DISCORD_URL = 'https://discord.gg/BwWEDJzTs'
