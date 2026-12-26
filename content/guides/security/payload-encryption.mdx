@@ -139,6 +139,46 @@ Deploy the new configuration to readers before writers: a process that still hol
 
 A payload written without a key name is tried against every key the reader holds.
 
+## Refuse data that isn't encrypted
+
+A hospital encrypts everything it sends through Orcher. But a client or worker with a key still reads plain values too, because runs from before the encryption need that. So if somebody gets into the database and replaces an encrypted dose with a plain one, a worker uses it, and nobody notices.
+
+Once everything is encrypted, tell your clients and workers to refuse the rest:
+
+<Tabs
+  scrollable
+  size="small"
+  type="underlined"
+  defaultActiveId="rust"
+  queryGroup="language"
+>
+
+<TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/sdk-encryption/src/lib.rs" region="reject" />
+
+</TabPanel>
+
+<TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/encryption/encryption.ts" region="reject" />
+
+</TabPanel>
+
+<TabPanel id="python" label="Python">
+
+<$CodeSample path="python/encryption/keys.py" region="reject" />
+
+</TabPanel>
+
+</Tabs>
+
+This needs engine 0.7.20, and Rust SDK 0.19, TypeScript SDK 0.6 or Python SDK 0.6. The Go and Java SDKs don't have it yet.
+
+**Turn it on last.** First give the key to every client and worker, and wait until all runs that started without encryption have ended. Such a run doesn't fail. It stays open and doesn't move, and the worker logs `carries a payload this worker cannot open`. The same happens when a client without the key starts a run or sends it an event.
+
+It's a second lock, not the first one. Keep the [database](/guides/operations/storage) closed to everybody but the engine.
+
 ## Compression
 
 Payloads can be gzip-compressed, alone or before encryption. Compressing first is the only order that helps, since encrypted bytes do not compress. The length of a compressed payload says something about its content, so leave compression off where that matters.
@@ -191,7 +231,7 @@ The dashboard shows an encrypted value as **Encrypted**. To read it, add the key
 
 ## Turning it on for a running system
 
-Payloads written before encryption was turned on stay as they were, and a client or worker with a key still reads them. Nothing already stored is re-encrypted.
+Payloads written before encryption was turned on stay as they were, and a client or worker with a key still reads them. Nothing already stored is re-encrypted. When the last run with unencrypted values has ended, [refuse unencrypted data](#refuse-data-that-isnt-encrypted).
 
 ## What the engine stores
 
