@@ -50,6 +50,26 @@ async function headers() {
 async function redirects() {
   const moved = [
     {
+      source: "/guides/use-cases/distributed-systems/:page(best-practices|multi-service-deployment)",
+      destination: "/guides/use-cases/distributed-systems",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/distributed-systems/child-workflows",
+      destination: "/guides/patterns/parent-child",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/distributed-systems/event-gates",
+      destination: "/guides/patterns/long-running",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/distributed-systems/saga-pattern",
+      destination: "/guides/patterns/saga",
+      permanent: true,
+    },
+    {
       source:
         "/guides/patterns/parent-child/:page(best-practices|dynamic-spawning|error-handling|event-coordination|hierarchical|map-reduce)",
       destination: "/guides/patterns/parent-child",
