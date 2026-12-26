@@ -96,7 +96,7 @@ LIMIT 10;
 
 You don't have to add indexes. The engine's migrations create the ones it needs.
 
-**Keep less.** Finished runs are [deleted after 90 days](/guides/operations/storage/operations#automatic-clean-up). If your developers don't need them for so long, choose a shorter time. The database gets smaller, and so do the backups.
+**Keep less.** Finished runs are [deleted after 90 days](/guides/operations/storage#automatic-clean-up). If your developers don't need them for so long, choose a shorter time. The database gets smaller, and so do the backups.
 
 If one database is no longer enough, the engines can [spread the work over several](/guides/operations/orchestrator/high-availability#partitioned-persistence-optional).
 

@@ -197,6 +197,11 @@ async function redirects() {
       destination: "/guides/operations/workers/scaling",
       permanent: true,
     },
+    {
+      source: "/guides/operations/storage/:page(caching|operations)",
+      destination: "/guides/operations/storage",
+      permanent: true,
+    },
   ];
   return basePath
     ? [
