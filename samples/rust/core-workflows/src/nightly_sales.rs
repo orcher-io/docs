@@ -114,3 +114,53 @@ async fn load_shops(ctx: &WorkflowContext, day: &str, shops: Vec<String>) -> Res
     Ok(failed)
 }
 // [end:nightly]
+
+// [start:sync]
+#[task(retry = 10)]
+async fn copy_changes(_ctx: TaskContext, position: u64) -> Result<u64> {
+    // Read the price changes after this position from the main database, and
+    // save them in the shops' database. Return the position of the last one,
+    // or the same position if nothing has changed.
+    println!("prices: copied the changes after {position}");
+    Ok(position + 1)
+}
+
+#[workflow]
+async fn sync_prices(ctx: WorkflowContext, start: u64) -> Result<()> {
+    let mut position = start;
+    for _ in 0..288 {
+        position = ctx.execute_task(copy_changes, position).await?;
+        ctx.sleep(Duration::from_secs(5 * 60)).await?;
+    }
+
+    // After a day, go on in a new run with an empty journal.
+    ctx.restart_fresh_with(position, None)
+}
+// [end:sync]
+
+// [start:move]
+#[task(retry = 10)]
+async fn copy_batch(_ctx: TaskContext, last_id: u64) -> Result<u64> {
+    // Copy the next 10,000 rows with an ID above this one, in the order of
+    // their IDs. Leave out rows that are already there. Return the last ID,
+    // or the same ID if no rows are left.
+    println!("old sales: copied the rows after {last_id}");
+    Ok((last_id + 10_000).min(35_000))
+}
+
+#[workflow]
+async fn move_old_sales(ctx: WorkflowContext, start: u64) -> Result<u64> {
+    let mut last_id = start;
+    for _ in 0..1000 {
+        let next: u64 = ctx.execute_task(copy_batch, last_id).await?;
+        if next == last_id {
+            return Ok(last_id);
+        }
+        last_id = next;
+    }
+
+    // After 1,000 batches, go on in a new run with an empty journal.
+    ctx.restart_fresh_with(last_id, None)?;
+    Ok(last_id)
+}
+// [end:move]

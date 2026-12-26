@@ -109,3 +109,61 @@ async function loadShops(ctx: WorkflowContext, day: string, shops: string[]): Pr
   return shops.filter((_, i) => !loaded[i]);
 }
 // [end:nightly]
+
+// [start:sync]
+export const copyChanges = task({
+  name: 'copy_changes',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, position: number): Promise<number> => {
+    // Read the price changes after this position from the main database, and
+    // save them in the shops' database. Return the position of the last one,
+    // or the same position if nothing has changed.
+    console.log(`prices: copied the changes after ${position}`);
+    return position + 1;
+  },
+});
+
+export const syncPrices = workflow({
+  name: 'sync_prices',
+  run: async (ctx: WorkflowContext, start: number): Promise<void> => {
+    let position = start;
+    for (let i = 0; i < 288; i++) {
+      position = await ctx.executeTask(copyChanges, position);
+      await ctx.sleep(Duration.fromMinutes(5));
+    }
+
+    // After a day, go on in a new run with an empty journal.
+    ctx.restartFresh(position);
+  },
+});
+// [end:sync]
+
+// [start:move]
+export const copyBatch = task({
+  name: 'copy_batch',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, lastId: number): Promise<number> => {
+    // Copy the next 10,000 rows with an ID above this one, in the order of
+    // their IDs. Leave out rows that are already there. Return the last ID,
+    // or the same ID if no rows are left.
+    console.log(`old sales: copied the rows after ${lastId}`);
+    return Math.min(lastId + 10_000, 35_000);
+  },
+});
+
+export const moveOldSales = workflow({
+  name: 'move_old_sales',
+  run: async (ctx: WorkflowContext, start: number): Promise<number> => {
+    let lastId = start;
+    for (let i = 0; i < 1000; i++) {
+      const next = await ctx.executeTask(copyBatch, lastId);
+      if (next === lastId) return lastId;
+      lastId = next;
+    }
+
+    // After 1,000 batches, go on in a new run with an empty journal.
+    ctx.restartFresh(lastId);
+    return lastId;
+  },
+});
+// [end:move]

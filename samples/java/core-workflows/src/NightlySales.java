@@ -102,4 +102,52 @@ public class NightlySales {
         return failed;
     }
     // [end:nightly]
+
+    // [start:sync]
+    @Task(retry = 10)
+    static int copyChanges(TaskContext ctx, int position) {
+        // Read the price changes after this position from the main database, and
+        // save them in the shops' database. Return the position of the last one,
+        // or the same position if nothing has changed.
+        System.out.println("prices: copied the changes after " + position);
+        return position + 1;
+    }
+
+    @Workflow(name = "sync_prices")
+    static void syncPrices(WorkflowContext ctx, int start) {
+        int position = start;
+        for (int i = 0; i < 288; i++) {
+            position = ctx.executeTask(NightlySales::copyChanges, position).await();
+            ctx.sleep(Duration.ofMinutes(5));
+        }
+
+        // After a day, go on in a new run with an empty journal.
+        throw ctx.restartFresh(position);
+    }
+
+    // [end:sync]
+
+    // [start:move]
+    @Task(retry = 10)
+    static int copyBatch(TaskContext ctx, int lastId) {
+        // Copy the next 10,000 rows with an ID above this one, in the order of
+        // their IDs. Leave out rows that are already there. Return the last ID,
+        // or the same ID if no rows are left.
+        System.out.println("old sales: copied the rows after " + lastId);
+        return Math.min(lastId + 10_000, 35_000);
+    }
+
+    @Workflow(name = "move_old_sales")
+    static int moveOldSales(WorkflowContext ctx, int start) {
+        int lastId = start;
+        for (int i = 0; i < 1000; i++) {
+            int next = ctx.executeTask(NightlySales::copyBatch, lastId).await();
+            if (next == lastId) return lastId;
+            lastId = next;
+        }
+
+        // After 1,000 batches, go on in a new run with an empty journal.
+        throw ctx.restartFresh(lastId);
+    }
+    // [end:move]
 }

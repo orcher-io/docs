@@ -129,3 +129,58 @@ func loadShops(ctx *orcher.WorkflowContext, day string, shops []string) ([]strin
 }
 
 // [end:nightly]
+
+// [start:sync]
+var CopyChanges = orcher.Task("copy_changes",
+	func(ctx orcher.TaskContext, position int) (int, error) {
+		// Read the price changes after this position from the main database, and
+		// save them in the shops' database. Return the position of the last one,
+		// or the same position if nothing has changed.
+		fmt.Printf("prices: copied the changes after %d\n", position)
+		return position + 1, nil
+	}).Retry(10)
+
+var SyncPrices = orcher.Workflow("sync_prices",
+	func(ctx *orcher.WorkflowContext, position int) (bool, error) {
+		for range 288 {
+			next, err := ctx.ExecuteTask(CopyChanges, position).Get()
+			if err != nil {
+				return false, err
+			}
+			position = next
+			if err := ctx.Sleep(5 * time.Minute); err != nil {
+				return false, err
+			}
+		}
+
+		// After a day, go on in a new run with an empty journal.
+		return true, ctx.RestartFresh(position)
+	})
+
+// [end:sync]
+
+// [start:move]
+var CopyBatch = orcher.Task("copy_batch",
+	func(ctx orcher.TaskContext, lastID int) (int, error) {
+		// Copy the next 10,000 rows with an ID above this one, in the order of
+		// their IDs. Leave out rows that are already there. Return the last ID,
+		// or the same ID if no rows are left.
+		fmt.Printf("old sales: copied the rows after %d\n", lastID)
+		return min(lastID+10_000, 35_000), nil
+	}).Retry(10)
+
+var MoveOldSales = orcher.Workflow("move_old_sales",
+	func(ctx *orcher.WorkflowContext, lastID int) (int, error) {
+		for range 1000 {
+			next, err := ctx.ExecuteTask(CopyBatch, lastID).Get()
+			if err != nil || next == lastID {
+				return lastID, err
+			}
+			lastID = next
+		}
+
+		// After 1,000 batches, go on in a new run with an empty journal.
+		return lastID, ctx.RestartFresh(lastID)
+	})
+
+// [end:move]

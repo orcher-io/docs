@@ -87,3 +87,48 @@ async def load_shops(ctx: WorkflowContext, day: str, shops: list[str]) -> list[s
     loaded = await asyncio.gather(*(load(shop) for shop in shops))
     return [shop for shop, ok in zip(shops, loaded) if not ok]
 # [end:nightly]
+
+
+# [start:sync]
+@task(name="copy_changes", retry=10)
+async def copy_changes(ctx: TaskContext, position: int) -> int:
+    # Read the price changes after this position from the main database, and
+    # save them in the shops' database. Return the position of the last one,
+    # or the same position if nothing has changed.
+    print(f"prices: copied the changes after {position}")
+    return position + 1
+
+
+@workflow(name="sync_prices")
+async def sync_prices(ctx: WorkflowContext, position: int) -> None:
+    for _ in range(288):
+        position = await ctx.execute_task(copy_changes, position=position)
+        await ctx.sleep(timedelta(minutes=5))
+
+    # After a day, go on in a new run with an empty journal.
+    ctx.restart_fresh(position)
+# [end:sync]
+
+
+# [start:move]
+@task(name="copy_batch", retry=10)
+async def copy_batch(ctx: TaskContext, last_id: int) -> int:
+    # Copy the next 10,000 rows with an ID above this one, in the order of
+    # their IDs. Leave out rows that are already there. Return the last ID,
+    # or the same ID if no rows are left.
+    print(f"old sales: copied the rows after {last_id}")
+    return min(last_id + 10_000, 35_000)
+
+
+@workflow(name="move_old_sales")
+async def move_old_sales(ctx: WorkflowContext, last_id: int) -> int:
+    for _ in range(1000):
+        next_id = await ctx.execute_task(copy_batch, last_id=last_id)
+        if next_id == last_id:
+            return last_id
+        last_id = next_id
+
+    # After 1,000 batches, go on in a new run with an empty journal.
+    ctx.restart_fresh(last_id)
+    return last_id
+# [end:move]

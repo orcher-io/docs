@@ -1,7 +1,7 @@
 ---
 id: 'data-processing'
 title: 'Data Pipelines'
-description: 'Load data from many places every night, repair what is broken, and never show half a result'
+description: 'Load files every night, copy changes every few minutes, and move huge tables, without losing or repeating work'
 sidebar_label: 'Data Pipelines'
 ---
 
@@ -105,7 +105,7 @@ Two kinds of errors need two answers:
 - **A few bad rows are normal.** Someone typed a price below zero. Put these rows aside, load the rest, and let a person look at them later.
 - **A file that makes no sense is an error.** Let the task fail. Orcher tries it again, which helps if the file was still being sent, and after five tries the workflow asks the data team.
 
-Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/nightly_sales.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/nightly-sales.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/nightly_sales.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/nightly_sales.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/NightlySales.java). One of its shops is `lagos`, and its file is always broken, so you can see what happens then. Shorten the two hours before you try it.
+Here is the full file, with the examples further down, in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/nightly_sales.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/nightly-sales.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/nightly_sales.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/nightly_sales.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/NightlySales.java). One of its shops is `lagos`, and its file is always broken, so you can see what happens then. Shorten the two hours before you try it.
 
 ---
 
@@ -149,13 +149,92 @@ If the last night is still running when the next one should start, the engine sk
 
 ---
 
+## Copy only what changed
+
+Some data can't wait for the night. When the head office changes a price, the shops need it within minutes. Copying all prices every five minutes would be a waste, so this workflow copies only the changes since the last time:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/nightly_sales.rs" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/nightly-sales.ts" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/nightly_sales.py" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/nightly_sales.go" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/NightlySales.java" region="sync" />
+
+  </TabPanel>
+</Tabs>
+
+The main database gives each change a number, one higher than the last. The workflow remembers the number of the last change it copied. This **position** is a normal variable. After a crash it is still there, and no change is skipped.
+
+- **Start this workflow once.** Between two rounds it sleeps, and doesn't take up a worker. A slow round only moves the next one, so two rounds never run at the same time.
+- **Look back a little if you use a time instead of a number.** A change can be saved a moment after others with a later time. Read the last few minutes again each round, and make sure that copying a change twice does no harm.
+- **It starts fresh once a day.** Each round adds to the run's [journal](/guides/core/journaling#keep-it-small). The new run has the same workflow ID, takes over the position, and starts with an empty journal.
+
+---
+
+## Move a huge table
+
+The company also wants to move ten years of old sales to a new database. That is 40 million rows, too many for one task. This workflow moves them in batches of 10,000:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/nightly_sales.rs" region="move" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/nightly-sales.ts" region="move" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/nightly_sales.py" region="move" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/nightly_sales.go" region="move" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/NightlySales.java" region="move" />
+
+  </TabPanel>
+</Tabs>
+
+If a worker crashes after 30 million rows, the next one goes on with the batch that was running. The finished batches are not copied again.
+
+- **Ask for rows after the last ID.** Skipping the first 30 million rows each time gets slower with every batch.
+- **How large should a batch be?** Start with one that takes a few seconds. A larger batch means fewer steps, but more work to repeat after a failure.
+- **To go faster**, cut the IDs into ranges, such as one for each year. Start a workflow for each range, and let it stop at the end of its range.
+
+---
+
 ## When there is more data
 
 - **The data stays out of the workflow.** Pass the name of a file or a shop, and let the task read it. Inputs and results are kept in the run's [journal](/guides/core/journaling#keep-it-small), which should stay small.
-- **One huge file.** Cut it into parts, such as rows 1 to 10,000, and give each part its own task. A part takes the place of a shop in the example.
+- **One huge file.** Cut it into parts, and load them at the same time like the shops, or one after the other like the old sales.
 - **Thousands of files.** [Very long lists](/guides/patterns/fan-out-fan-in#very-long-lists) shows how to group them.
 - **A database that can't take 300 loads at once.** Set a [rate limit](/guides/core/tasks/rate-limits). It holds for all your workers together.
-- **New data every few minutes.** Use the same workflow with a schedule that starts more often, and let the first task look up what is new since the last run.
 
 Orcher decides what runs, when, and what happens after a failure. It doesn't move or join the data itself. For heavy work, let a task start the query in your data warehouse and wait for it.
 
