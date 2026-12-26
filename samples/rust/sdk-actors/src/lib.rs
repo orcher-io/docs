@@ -1,5 +1,7 @@
 //! The samples for content/guides/sdk/rust/actors.mdx.
 
+pub mod lockers;
+
 // [start:define]
 use orcher_sdk::prelude::*;
 

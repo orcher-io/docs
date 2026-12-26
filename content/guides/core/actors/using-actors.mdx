@@ -81,7 +81,7 @@ Understanding how actors execute helps you write correct, performant operations.
 
 Orcher maintains a per-key queue for each active actor instance. When an operation arrives for `ShoppingCart["user-123"]`, it's placed in the queue for that specific key. The router dequeues operations one at a time (for exclusive) or in batches (for shared), ensuring the concurrency rules described above. An exclusive operation acts as a barrier between shared batches: the running batch drains, the exclusive runs alone, and shared operations that arrived in the meantime run after it.
 
-If a worker picks up an operation and never reports back — for example, it crashes mid-execution — the operation times out and fails rather than blocking the key indefinitely; the caller receives a timeout error and the queue moves on.
+If a worker picks up an operation and never reports back — for example, it crashes mid-execution — the key waits for 5 minutes. Then the operation fails, the caller gets a timeout error, and the queue moves on. Orcher doesn't run the operation again.
 
 ### Worker Polling
 
