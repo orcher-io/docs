@@ -678,8 +678,7 @@ export const operations: NavMenuConstant = {
           items: [
             { name: 'Overview', url: '/guides/deployment/cloud' },
             { name: 'Managed Databases', url: '/guides/deployment/cloud/managed-databases' },
-            { name: 'Cloud Providers', url: '/guides/deployment/cloud/providers' },
-            { name: 'Operations', url: '/guides/deployment/cloud/operations' },
+            { name: 'AWS, Google Cloud, Azure', url: '/guides/deployment/cloud/providers' },
           ],
         },
         {

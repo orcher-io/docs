@@ -1,110 +1,191 @@
 ---
 id: 'providers'
-title: 'Cloud Providers'
-description: 'Deploy Orcher on AWS (EKS, ECS), GCP (GKE, Cloud Run), and Azure (AKS) with provider-specific guides'
-sidebar_label: 'Cloud Providers'
+title: 'AWS, Google Cloud and Azure'
+description: 'Start the engine on EKS, GKE or AKS with several engines, or on ECS with one'
+sidebar_label: 'AWS, Google Cloud, Azure'
 ---
 
-## AWS
+The [car rental company](/guides/deployment/cloud) has ordered its [database](/guides/deployment/cloud/managed-databases). Now it needs the engine beside it. There are two ways:
 
-### EKS (Elastic Kubernetes Service)
-
-The Kubernetes manifests in `infra/k8s/deploy/` work directly on EKS:
-
-```bash
-# Configure kubectl for EKS
-aws eks update-kubeconfig --name your-cluster --region us-east-1
-
-# Create namespace and secrets
-kubectl create namespace orcher
-kubectl create secret generic orcher-secrets \
-  --namespace=orcher \
-  --from-literal=database-url='postgresql://orcher:PASSWORD@your-rds.us-east-1.rds.amazonaws.com:5432/orcher?sslmode=require'
-
-# Deploy
-cd infra/k8s/deploy
-kubectl apply -k .
-```
-
-For secrets, consider AWS Secrets Manager with the External Secrets Operator instead of plain Kubernetes secrets.
-
-### ECS (Elastic Container Service)
-
-Run the orchestrator as an ECS service with Fargate:
-
-1. Push the image to ECR
-2. Create a task definition with the container image, environment variables, port mappings (50051, 8080), and health check (`/health/live`)
-3. Create an ECS service with the task definition behind a Network Load Balancer (NLB) for gRPC
-4. Configure security groups to allow inbound on ports 50051 and 8080
-
-Key considerations for ECS:
-- Use **NLB** (not ALB) for gRPC traffic — ALB supports gRPC but NLB has lower latency
-- Set `DATABASE_URL` via ECS task definition secrets referencing Secrets Manager
-- Enable ECS Service Connect or Cloud Map for service discovery
+- **Several engines on Kubernetes**: EKS, GKE or AKS. When one dies, the others go on.
+- **One engine on ECS**, if you're on AWS and don't use Kubernetes.
 
 ---
 
-## GCP
+## EKS, GKE and AKS
 
-### GKE (Google Kubernetes Engine)
+Only the first step differs. It points `kubectl` at your cluster:
 
 ```bash
-# Configure kubectl for GKE
-gcloud container clusters get-credentials your-cluster --zone us-central1-a
+# AWS
+aws eks update-kubeconfig --name rental --region eu-west-1
 
-# Create namespace and secrets
-kubectl create namespace orcher
-kubectl create secret generic orcher-secrets \
-  --namespace=orcher \
-  --from-literal=database-url='postgresql://orcher:PASSWORD@/orcher?host=/cloudsql/project:region:instance'
+# Google Cloud
+gcloud container clusters get-credentials rental --region europe-west1
 
-# Deploy
-cd infra/k8s/deploy
-kubectl apply -k .
+# Azure
+az aks get-credentials --resource-group rental --name rental
 ```
 
-For Cloud SQL, use the Cloud SQL Auth Proxy as a sidecar container for secure, IAM-authenticated connections without managing SSL certificates.
+From here, follow [Kubernetes](/guides/deployment/kubernetes). It starts three engines, and works the same everywhere.
 
-### Cloud Run
+Two things are special in a cloud:
 
-Cloud Run can host the orchestrator for lower-traffic deployments:
-
-1. Push the image to Artifact Registry
-2. Deploy with gRPC port mapping and Cloud SQL connection
-3. Set minimum instances to 1 (the orchestrator needs persistent connections)
-
-Cloud Run limitations to consider:
-- **Request timeout** — Maximum 60 minutes per request (sufficient for gRPC long-polling)
-- **Cold starts** — Set minimum instances > 0 to avoid startup latency
-- **VPC connector** — Required for Cloud SQL private IP access
+- **The network.** The cluster and the database must be in the same private network, or in two that are connected. If you use [the network policy](/guides/deployment/kubernetes/production#network-policies), allow the address range of the database in it.
+- **Workers outside the cluster.** They need a load balancer that speaks HTTP/2 to port `50051`, with a certificate. Inside the cluster they don't.
 
 ---
 
-## Azure
+## ECS
 
-### AKS (Azure Kubernetes Service)
+ECS keeps one engine running on Fargate, and starts a new one when it dies. We checked the files below against the rules of the AWS API, and ran the same settings outside AWS. We haven't run them in an AWS account.
 
-```bash
-# Configure kubectl for AKS
-az aks get-credentials --resource-group your-rg --name your-cluster
+**Stay with one engine here.** Several need [a different name and address each](/guides/operations/orchestrator/high-availability#1-tell-the-engines-about-each-other), and a task definition is the same for all its copies. For several, use EKS.
 
-# Create namespace and secrets
-kubectl create namespace orcher
-kubectl create secret generic orcher-secrets \
-  --namespace=orcher \
-  --from-literal=database-url='postgresql://orcher:PASSWORD@your-server.postgres.database.azure.com:5432/orcher?sslmode=require'
+### 1. Make your image
 
-# Deploy
-cd infra/k8s/deploy
-kubectl apply -k .
+The engine asks for API keys only if a settings file says so. Put that file into an image of your own. Create `engine.toml`:
+
+```toml
+[security]
+auth_mode = "api-key"
 ```
 
-Azure Database for PostgreSQL Flexible Server has a built-in PgBouncer on port 6432. Don't use it for the engine: connect to port 5432, as above. See [connection poolers](/guides/operations/storage#connection-poolers).
+And `Dockerfile`:
+
+```dockerfile
+FROM ghcr.io/orcher-io/orcher:0.7.20
+COPY --chmod=0644 engine.toml /etc/orcher/engine.toml
+```
+
+Create a repository named `orcher` in ECR, and push the image there:
+
+```bash
+REGISTRY=123456789012.dkr.ecr.eu-west-1.amazonaws.com
+aws ecr get-login-password --region eu-west-1 | docker login --username AWS --password-stdin $REGISTRY
+docker build --platform linux/amd64 -t $REGISTRY/orcher:0.7.20 .
+docker push $REGISTRY/orcher:0.7.20
+```
+
+### 2. Describe the engine
+
+Save the [address of the database](/guides/deployment/cloud/managed-databases#connect-the-engine) as a secret in Secrets Manager, as plain text. Then create `orcher-task.json`:
+
+```json
+{
+  "family": "orcher",
+  "requiresCompatibilities": ["FARGATE"],
+  "networkMode": "awsvpc",
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "arn:aws:iam::123456789012:role/orcher-execution",
+  "containerDefinitions": [
+    {
+      "name": "orcher",
+      "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/orcher:0.7.20",
+      "essential": true,
+      "portMappings": [{ "containerPort": 50051 }, { "containerPort": 8080 }],
+      "environment": [
+        { "name": "ORCHER_ORCHESTRATOR_CONFIG", "value": "/etc/orcher/engine.toml" },
+        { "name": "LOG_FORMAT", "value": "json" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:eu-west-1:123456789012:secret:orcher/database-url-AbCdEf"
+        }
+      ],
+      "stopTimeout": 40,
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/orcher/engine",
+          "awslogs-region": "eu-west-1",
+          "awslogs-stream-prefix": "engine"
+        }
+      }
+    }
+  ]
+}
+```
+
+The role `orcher-execution` must be allowed to read the secret, download the image and write the logs. Create the log group `/orcher/engine` too.
+
+### 3. Put a load balancer in front
+
+Use a **Network Load Balancer**. An Application Load Balancer closes a call after 60 quiet seconds, and [doesn't count the signs of life](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html) that a waiting worker's connection sends.
+
+| Listener | Passes on to | Settings |
+| --- | --- | --- |
+| TLS, port `50051` | Port `50051` | ALPN policy `HTTP2Only` |
+| TLS, port `443` | Port `8080` | |
+
+Give both a certificate from Certificate Manager. For each, create a target group with the protocol TCP and the target type `ip`, and let it check `/health/live` over HTTP on port `8080`. Don't use `/health/ready`: it fails while the database [switches to its copy](/guides/deployment/cloud/managed-databases#what-happens-during-the-switch), and ECS would then stop a healthy engine.
+
+### 4. Start it
+
+Create `orcher-service.json` with your own subnets, security group and target groups:
+
+```json
+{
+  "cluster": "rental",
+  "serviceName": "orcher",
+  "taskDefinition": "orcher",
+  "launchType": "FARGATE",
+  "desiredCount": 1,
+  "deploymentConfiguration": { "minimumHealthyPercent": 0, "maximumPercent": 100 },
+  "healthCheckGracePeriodSeconds": 120,
+  "networkConfiguration": {
+    "awsvpcConfiguration": {
+      "subnets": ["subnet-0aaa", "subnet-0bbb"],
+      "securityGroups": ["sg-0engine"]
+    }
+  },
+  "loadBalancers": [
+    { "targetGroupArn": "ARN_OF_ORCHER_GRPC", "containerName": "orcher", "containerPort": 50051 },
+    { "targetGroupArn": "ARN_OF_ORCHER_HTTP", "containerName": "orcher", "containerPort": 8080 }
+  ]
+}
+```
+
+```bash
+aws ecs register-task-definition --cli-input-json file://orcher-task.json
+aws ecs create-service --cli-input-json file://orcher-service.json
+```
+
+`minimumHealthyPercent` 0 and `maximumPercent` 100 tell ECS to stop the old engine **before** it starts the new one. By default it does the opposite, and for a while two engines that don't know about each other would work on the same rentals.
+
+The security group must let the load balancer reach ports `50051` and `8080`. The one of the database must let the engine reach `5432`.
+
+The first start creates the tables.
+
+### 5. Create an API key
+
+Run this once, from a machine that reaches the database:
+
+```bash
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.20 \
+  orchestrator api-key create --name admin --scope '*'
+```
+
+The key is shown once, so put it in Secrets Manager. Use it to [create smaller keys](/guides/api/authentication#create-a-key) for your workers and services.
+
+They connect to `https://orcher.example.com:50051`, where `orcher.example.com` is a name of yours that points to the load balancer.
+
+### Upgrade
+
+[Read what changes](/guides/operations/orchestrator/upgrades) and back up the database. Then build the image with the new version, register the task definition with it, and update the service. The rentals stand still while ECS replaces the engine, and go on after it.
+
+---
+
+## A virtual machine
+
+One engine also runs well on one machine of any cloud, [with Docker](/guides/deployment/docker/production) or [without](/guides/operations/orchestrator/deployment). Three machines can work [as one cluster](/guides/operations/orchestrator/high-availability).
 
 ---
 
 ## Next Steps
 
-- [Managed Databases](/guides/deployment/cloud/managed-databases) — PostgreSQL settings and connections
-- [Operations](/guides/deployment/cloud/operations) — High availability, monitoring, and secrets management
-- [Cloud Platforms Overview](/guides/deployment/cloud) — Architecture and container image setup
+- [Deploy a worker](/guides/learning/backend-engineers/production#deploy-a-worker)
+- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): health checks and memory
+- [Alerts](/guides/observability/metrics/alerting): know about a problem before the desk calls
