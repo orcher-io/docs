@@ -1,313 +1,142 @@
 ---
 id: platform-engineers-operating
 title: "Operating in Production"
-description: "Monitoring, alerting, Prometheus metrics, debugging, backup and DR, upgrades, failure modes, and on-call runbooks"
+description: "What to watch, what to do when an alert wakes you up, and what to practise before that happens"
 sidebar_label: 'Operating'
 ---
 
-Now that Orcher is deployed and tuned, let's cover day-to-day operations.
+It is three in the morning, and your phone rings. Orders are not going out. This page is for that night, and for the weeks before it.
 
-## Monitoring and Alerting
+The good news first: accepted work is saved in the database. While you look for the cause, runs wait, and they go on when it is repaired. So take your time, and don't delete or change anything to "clean up".
 
-**The Essential Metrics** (monitor these from day one):
+---
 
-**1. Workflow Queue Depth**
+## Before that night
 
-```sql
--- Current queue depth by status
-SELECT status, COUNT(*) as count
-FROM workflow_executions
-WHERE status IN ('pending', 'queued', 'running')
-GROUP BY status;
+**Set up five alerts.** [Alerting](/guides/observability/metrics/alerting) has the rules, ready to copy:
+
+| Alert | What it means |
+| --- | --- |
+| `OrcherDown` | Prometheus can't reach an engine. |
+| `OrcherDatabaseDown` | The engine can't reach its database. |
+| `OrcherWorkWaiting` | Work waits, and no worker takes it. |
+| `OrcherWorkflowFailures` | More runs fail than usual. |
+| `OrcherDatabaseConnections` | Almost all of an engine's connections are in use. |
+
+Add one for the free disk space of the database.
+
+**Get the CLI ready** on the machine that you use when you are on call, with an [API key](/guides/api/authentication#create-a-key) that works.
+
+---
+
+## An alert wakes you up
+
+### Work is waiting
+
+`OrcherWorkWaiting` fired. Find out who asks for work on the queue:
+
+```bash
+curl -H "Authorization: Bearer $ORCHER_API_KEY" \
+  "https://orcher.example.com/api/v1/task-queues/orders?namespace=default"
 ```
 
-**Alert when**: Pending count exceeds 2x your normal baseline for more than 5 minutes. This means workflows are arriving faster than workers can process them.
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| `pollers` is empty | No worker is there. | Look at the workers. Do they crash? Was there a release tonight? Then go back to the version before it. |
+| There are pollers, but more and more work waits | There are too few workers, or the tasks have become slow. | Add workers. Then ask what the tasks call, and whether that is slow. |
+| There are pollers, and hardly any work waits | The queue is fine. | Look at the other queues. |
 
-**2. Workflow Completion Rate**
+### Runs fail
 
-```sql
--- Completion rate over the last hour
-SELECT
-  COUNT(*) FILTER (WHERE status = 'completed') AS completed,
-  COUNT(*) FILTER (WHERE status = 'failed') AS failed,
-  ROUND(
-    100.0 * COUNT(*) FILTER (WHERE status = 'completed') /
-    NULLIF(COUNT(*), 0), 2
-  ) AS success_rate_pct
-FROM workflow_executions
-WHERE completed_at > NOW() - INTERVAL '1 hour';
+`OrcherWorkflowFailures` fired. List the runs, and look at one of them:
+
+```bash
+orcher workflow list --status failed --limit 20
+orcher workflow get order-42 --full
+orcher workflow tasks order-42
 ```
 
-**Alert when**: Success rate drops below 95% over a 15-minute window.
-
-**3. Workflow Duration (P95)**
+The last command shows the error of each task. If you can read the database, this shows which errors are the most common ones:
 
 ```sql
--- P95 duration by workflow type
-SELECT
-  workflow_name,
-  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms,
-  PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY duration_ms) AS p50_ms,
-  COUNT(*) AS total
+SELECT workflow_name, error, COUNT(*) AS runs, MAX(completed_at) AS last_one
 FROM workflow_executions
-WHERE status = 'completed'
-  AND completed_at > NOW() - INTERVAL '1 hour'
-GROUP BY workflow_name;
+WHERE status = 'failed' AND completed_at > NOW() - INTERVAL '1 hour'
+GROUP BY workflow_name, error
+ORDER BY runs DESC
+LIMIT 20;
 ```
 
-**Alert when**: P95 exceeds 3x the normal baseline.
+- **They all fail in the same task.** The system it calls is probably down. Nothing in Orcher is broken.
+- **It started with a release.** Go back to the version before it.
 
-**4. Database Connection Count**
+A failed run doesn't start again by itself. When the cause is repaired, give your developers the list of runs, so that they can start them again. The next day, talk about the [retries](/guides/core/tasks/configuration#retries). If the task had tried for two hours, an outage of one hour would have failed no run at all.
+
+### The database is down
+
+The engines stay up and answer 503 on `/health/ready`. Don't restart them. Repair the database, or let your provider switch to the standby. The engines and the workers go on by themselves when it answers again.
+
+If the data is lost, [restore a backup](/guides/operations/orchestrator/upgrades#restore). Read what happens to open runs first, because steps that finished after the backup run again.
+
+### Everything is slow
+
+Look at the database first. If its CPU or disk is busy, find out with what:
 
 ```sql
--- Active connections
-SELECT COUNT(*) AS active_connections,
-  MAX(pg_stat_activity.backend_type) AS connection_types
+SELECT pid, now() - query_start AS running_for, state, left(query, 80) AS query
 FROM pg_stat_activity
-WHERE state = 'active';
+WHERE state <> 'idle'
+ORDER BY running_for DESC
+LIMIT 10;
 ```
 
-**Alert when**: Connections exceed 80% of `max_connections`.
+A report or an export that runs for minutes is a common cause. If it's the engine's own work, see [Prepare the database](/guides/learning/platform-engineers/scaling#3-prepare-the-database). If the database has little to do, the tasks are slow, or the workers are too few.
 
-**5. Dead Letter Queue Growth**
+### One run is stuck
 
-```sql
--- DLQ entries in the last hour
-SELECT COUNT(*) AS dlq_entries
-FROM dead_letter_queue
-WHERE failed_at > NOW() - INTERVAL '1 hour';
-```
-
-**Alert when**: Any new entries appear (DLQ entries indicate tasks that failed beyond retry limits).
-
-## Prometheus Metrics
-
-The engine reports these at [`/metrics` on port 9464](/guides/observability/metrics). They cover most dashboards:
-
-```text
-# Workflows
-orcher_workflows_executing{namespace, workflow_type}
-orcher_workflows_completed_total{namespace, workflow_type}
-orcher_workflows_failed_total{namespace, workflow_type}
-
-# Tasks
-orcher_tasks_completed_total{namespace, task_type}
-orcher_tasks_failed_total{namespace, task_type}
-orcher_task_duration_seconds{namespace, task_type}
-
-# Work waiting for a worker
-orcher_workflows_oldest_ready_seconds{namespace}
-orcher_tasks_oldest_ready_seconds{namespace}
-
-# Database
-orcher_db_pool_utilization_ratio
-orcher_db_health_status
-```
-
-## Debugging Production Issues
-
-**Problem 1: Workflows Are Stuck**
-
-A run can be `running` for days and be fine, because that status includes waiting for a timer or an event. Look at what it waits for:
+Someone calls and says that order 42 has been open since Monday. That can be right, because a run is also `running` while it waits. See what it waits for:
 
 ```bash
 orcher workflow get order-42 --full
 orcher workflow history order-42
 ```
 
-`get --full` counts the tasks, timers and events the run waits for. `history` shows its last finished step.
+| It waits for | What to do |
+| --- | --- |
+| A timer | Nothing. It goes on when the time is up. |
+| An event | Find out if it was ever sent. You can send it with `orcher workflow event`. |
+| A task | See if a worker serves the task's queue, and read its log. |
+| Nothing | See if a worker serves the run's own queue, and knows this workflow. |
 
-| What you see | What to do |
-|---|---|
-| A pending timer or event | Nothing, if the workflow is meant to wait there. If an event got lost, send it again with `orcher workflow event` |
-| A pending task that doesn't finish | Check that a worker polls the task's queue, then read that worker's log. Give the task a [time limit](/guides/core/tasks/configuration#time-limits) if it calls something that can hang |
-| Nothing pending, and no progress | Check that a worker polls the run's queue and has the workflow registered |
+To end a run, use `orcher workflow cancel`. The workflow can then still clean up. If it doesn't react, use `orcher workflow terminate`.
 
-When a worker crashes, you don't have to do anything: its claims run out, and another worker takes over the work.
-
-To end a run that can't finish, use `orcher workflow cancel`, or `orcher workflow terminate` if its code doesn't react to that. Don't change rows in the database by hand. The engine keeps the same run in several tables, and an `UPDATE` can leave them out of step.
-
-**Problem 2: High Failure Rate**
-
-```sql
--- Find the most common errors
-SELECT
-  workflow_name,
-  error,
-  COUNT(*) AS failure_count,
-  MAX(completed_at) AS last_failure
-FROM workflow_executions
-WHERE status = 'failed'
-  AND completed_at > NOW() - INTERVAL '1 hour'
-GROUP BY workflow_name, error
-ORDER BY failure_count DESC
-LIMIT 20;
-```
-
-**Common causes:**
-- External service outage (check error messages for HTTP timeouts, connection refused)
-- Database connection exhaustion (check connection count)
-- Code bug in task implementation (check application logs)
-
-**Problem 3: Increasing Latency**
-
-```sql
--- Compare current vs. historical duration
-SELECT
-  workflow_name,
-  AVG(duration_ms) FILTER (WHERE completed_at > NOW() - INTERVAL '1 hour') AS current_avg_ms,
-  AVG(duration_ms) FILTER (WHERE completed_at BETWEEN NOW() - INTERVAL '25 hours' AND NOW() - INTERVAL '24 hours') AS yesterday_avg_ms
-FROM workflow_executions
-WHERE status = 'completed'
-GROUP BY workflow_name
-HAVING AVG(duration_ms) FILTER (WHERE completed_at > NOW() - INTERVAL '1 hour') IS NOT NULL;
-```
-
-**Common causes:**
-- Database bloat (run VACUUM ANALYZE)
-- Too many concurrent workflows (check worker concurrency settings)
-- External service degradation (check task-level durations)
-- Missing indexes (check `pg_stat_user_tables` for sequential scans)
-
-## Backup and Disaster Recovery
-
-Since PostgreSQL is your only stateful component, backup strategy is straightforward.
-
-**Automated Backups (Managed PostgreSQL):**
-- Enable daily automated backups with 7-30 day retention
-- Enable point-in-time recovery (PITR) for sub-second RPO
-- Test restores quarterly
-
-**Self-managed backups:** use `pg_dump`, or continuous archiving to lose less. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades#back-up) has the commands, and says what happens to open runs after a restore.
-
-**Recovery Time Objectives (RTO):**
-
-| Scenario | RTO | Strategy |
-|----------|-----|----------|
-| Worker pod crash | Seconds | Kubernetes auto-restart |
-| All workers down | 1-2 minutes | HPA scales up, workflows resume from journal |
-| Database failover (managed) | 30-60 seconds | Automatic Multi-AZ failover |
-| Database corruption | 5-30 minutes | Restore from backup + WAL replay |
-| Full region failure | 15-60 minutes | Restore in new region from cross-region backup |
-
-## Upgrade Strategies
-
-**The engine:** update the schema first with `orcher-migrate`, then replace the engines one at a time. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) has the steps.
-
-**Your workers:** replace them with a rolling update, so that old and new workers run side by side for a while:
-
-```bash
-kubectl set image deployment/order-worker worker=registry.example.com/order-worker:v2.0
-kubectl rollout status deployment/order-worker
-```
-
-If you change a workflow's steps, give each build a version id. A run then stays with the release it started on, or moves only when the new code can replay it. Without a version id, any worker can continue any run, so new code that doesn't match a run's history can break it. See [Versioning](/guides/core/journaling/versioning).
-
-## Common Failure Modes and Prevention
-
-| Failure Mode | Symptoms | Prevention | Resolution |
-|-------------|----------|------------|------------|
-| Database connection exhaustion | Timeouts, "too many connections" errors | Keep the engines' [pools](/guides/operations/storage#connections) below `max_connections` | Lower `ORCHER_PG_MAX_CONNECTIONS` or raise `max_connections` |
-| Table bloat | Increasing query latency, disk usage growth | Aggressive autovacuum settings (see above) | Run `VACUUM FULL` during maintenance window |
-| Worker memory leak | OOMKilled pods, increasing memory usage | Set resource limits, monitor memory per workflow | Restart workers, investigate task code |
-| Long-running transactions | Lock contention, vacuum blocked | Set `statement_timeout`, `idle_in_transaction_session_timeout` | Terminate long transactions, investigate cause |
-| Network partition (app to DB) | Connection errors, workflow timeouts | Health checks, connection retry logic | Restore connectivity, workflows auto-resume |
-
-## On-Call Runbook
-
-**Severity 1: All Workflows Stopped**
-1. Check database connectivity: `psql -h postgres -U orcher -c 'SELECT 1'`
-2. Check worker pods: `kubectl get pods -n orcher -l component=worker`
-3. Check worker logs: `kubectl logs -l component=worker -n orcher --tail=50`
-4. If DB is down: check cloud provider status page, initiate failover if needed
-5. If workers are crash-looping: check recent deployment, rollback if needed
-
-**Severity 2: High Failure Rate**
-1. Check error distribution: Run the "most common errors" query above
-2. If external service: Check status page of the failing service, consider circuit breaker
-3. If database: Check connections, run `VACUUM ANALYZE`, check slow query log
-4. If code bug: Rollback to previous version
-
-**Severity 3: Increasing Latency**
-1. Check queue depth: If growing, add workers
-2. Check database: Run `EXPLAIN ANALYZE` on slow queries, check for missing indexes
-3. Check external services: Measure task-level durations
-4. Check vacuum: Ensure autovacuum is running and keeping up
+**Never change rows in the database by hand.** The engine keeps a run in several tables, and an `UPDATE` in one of them can break it for good.
 
 ---
 
-## Production Checklist
+## Every few weeks
 
-Before going live, verify each item:
+- **Upgrade the engine.** Small steps are easier than large ones. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) has the steps, and nobody has to stop working.
+- **Let developers release safely.** Workers with a [version ID](/guides/core/journaling/versioning) keep open runs on the code that they started with, until new code can take over.
+- **Look at the size of the database**, and at how long finished runs [are kept](/guides/operations/storage#automatic-clean-up).
 
-**Infrastructure:**
-- [ ] PostgreSQL deployed with HA (Multi-AZ or replication)
-- [ ] Automated backups enabled with tested restore procedure
-- [ ] The engines' connection pools fit PostgreSQL's `max_connections`, with no transaction-mode pooler in between
-- [ ] Resource limits set on all pods/processes
-- [ ] Health checks configured for API and worker deployments
+---
 
-**Database:**
-- [ ] Required indexes verified (`idx_workflow_exec_*`)
-- [ ] Autovacuum tuned for write-heavy workload
-- [ ] `max_connections` sized for expected worker count
-- [ ] Slow query logging enabled (`log_min_duration_statement`)
-- [ ] [Automatic clean-up](/guides/operations/storage/operations#automatic-clean-up) limits fit your needs
+## Practise it
 
-**Monitoring:**
-- [ ] Queue depth metric with alerting
-- [ ] Workflow success rate metric with alerting
-- [ ] P95 workflow duration tracked
-- [ ] Database connection count monitored
-- [ ] Dead letter queue growth monitored
-- [ ] Disk space alerts configured
+Do these in a test environment before you go live, and again twice a year:
 
-**Operations:**
-- [ ] Rolling update strategy tested
-- [ ] Rollback procedure documented and tested
-- [ ] On-call runbook written and accessible
-- [ ] Disaster recovery plan documented
-- [ ] Team trained on debugging stuck workflows (SQL queries above)
+- Stop a worker in the middle of its work. Its runs complete on another one.
+- Stop an engine. The others take over.
+- Stop the database for five minutes. Everything goes on afterwards, without your help.
+- Restore a backup into a new database, and write down how long it took.
+- Upgrade the engine, and go back to the version before.
+- Set off each alert once, and see that it reaches someone.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-4 mt-4 not-prose">
-  <Link href="/guides/getting-started/architecture" className="block p-4 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:border-blue-300 dark:hover:border-blue-700 transition-colors no-underline">
-    <strong className="block mb-1">Architecture Deep Dive</strong>
-    <span className="text-sm text-neutral-600 dark:text-neutral-400">Understand Orcher's internals in detail</span>
-  </Link>
-  <Link href="/guides/core/workflows" className="block p-4 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:border-blue-300 dark:hover:border-blue-700 transition-colors no-underline">
-    <strong className="block mb-1">Building Workflows</strong>
-    <span className="text-sm text-neutral-600 dark:text-neutral-400">Learn to write workflows and tasks</span>
-  </Link>
-  <Link href="/guides/patterns/saga" className="block p-4 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:border-blue-300 dark:hover:border-blue-700 transition-colors no-underline">
-    <strong className="block mb-1">Saga Pattern</strong>
-    <span className="text-sm text-neutral-600 dark:text-neutral-400">Distributed transactions with compensating actions</span>
-  </Link>
-  <Link href="/guides/use-cases/distributed-systems" className="block p-4 border border-neutral-200 dark:border-neutral-800 rounded-lg hover:border-blue-300 dark:hover:border-blue-700 transition-colors no-underline">
-    <strong className="block mb-1">Microservice Orchestration</strong>
-    <span className="text-sm text-neutral-600 dark:text-neutral-400">Coordinate work across services reliably</span>
-  </Link>
-</div>
-
----
-
-## What You've Learned
-
-Congratulations on completing the Platform Engineers learning path! Here's what you now know:
-
-- **Orcher's two-component architecture** — stateless app processes + PostgreSQL — and why it's radically simpler to operate than traditional orchestration platforms
-- **How work flows through the system** — from API request to queue insert to worker poll to journal-backed execution with automatic recovery
-- **Deployment strategies** — Kubernetes manifests, Dockerfiles, and configuration for API and worker deployments across Rust, TypeScript, and Python
-- **Database selection and sizing** — managed vs. self-managed PostgreSQL, capacity planning formulas, and realistic cost estimates
-- **Scaling model** — the two independent dimensions (throughput vs. concurrency), worker pool tuning, and when to scale what
-- **Database performance tuning** — PostgreSQL configuration for write-heavy workloads, autovacuum strategy, sizing connection pools
-- **Monitoring and alerting** — the essential metrics (waiting work, success rate, P95 duration, connections) and when to alert
-- **Debugging production issues** — SQL queries for stuck workflows, high failure rates, and latency investigations
-- **Backup and disaster recovery** — RTO targets, WAL archiving, and tested restore procedures
-- **Upgrade strategies** — zero-downtime rolling updates with rollback capability
-- **On-call runbooks** — severity-based response procedures for common failure modes
-
-[Back to Overview](/guides/learning/platform-engineers)
+- [Debugging Workflows](/guides/observability/debugging): logs, journals and replay
+- [High Availability](/guides/operations/orchestrator/high-availability): how several engines share the work
+- [Back to the overview](/guides/learning/platform-engineers)

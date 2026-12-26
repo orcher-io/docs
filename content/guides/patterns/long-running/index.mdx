@@ -1,345 +1,136 @@
 ---
 id: 'long-running'
 title: 'Long-Running Processes'
-description: 'Build workflows that span hours, days, or weeks with durable timers, human approvals, and state persistence in Orcher'
-sidebar_label: 'Overview'
+description: 'Write a process that takes days or weeks as one function'
+sidebar_label: 'Long-Running Processes'
 ---
 
-Long-running processes are workflows that execute over extended time periods — from hours to days to weeks — while maintaining full reliability and consistency. Orcher's durable timers let you sleep for days without consuming resources, pause for human approvals with automatic timeout and escalation, schedule future actions at precise intervals, and maintain workflow state across restarts and failures. These patterns are ideal whenever you need to wait for external events (human approvals, webhook callbacks, partner responses), schedule future actions (send a reminder in 24 hours, expire a trial in 7 days), implement timeouts (wait for payment confirmation with a 30-minute deadline), coordinate multi-day processes (order fulfillment, employee onboarding, loan approval), or handle recurring tasks (daily reports, weekly cleanups, monthly billing). Because sleeping workflows consume almost no resources, you can run thousands of concurrent long-running workflows with minimal overhead.
+A company hires someone. The contract has to be signed. The manager picks a laptop, or the department head when the manager is away. On the first day, the email address and the accounts must be ready. A month later, the manager should ask how it is going.
 
-<div className="not-prose my-8 max-w-lg mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b flex items-center justify-between">
-    <span className="text-xs font-medium text-foreground">Trial Onboarding Workflow</span>
-    <span className="text-[10px] font-mono text-foreground-muted">spans 14 days</span>
-  </div>
-  {[
-    { time: 'T+0', task: 'Create account', type: 'task', detail: 'Provision resources' },
-    { time: 'T+0', task: 'Send welcome email', type: 'task', detail: 'Onboarding guide' },
-    { time: '', task: '', type: 'sleep', detail: 'sleep(24 hours)' },
-    { time: 'T+1d', task: 'Check engagement', type: 'task', detail: 'Query usage metrics' },
-    { time: '', task: '', type: 'sleep', detail: 'sleep(6 days)' },
-    { time: 'T+7d', task: 'Send midpoint email', type: 'task', detail: 'Tips & best practices' },
-    { time: '', task: '', type: 'wait', detail: 'wait_for_event("upgrade") · timeout 7d' },
-    { time: 'T+14d', task: 'Trial expired', type: 'decision', detail: 'Upgraded? → extend : → downgrade' },
-  ].map((step, i, arr) => (
-    <div key={i} className={`flex items-stretch ${i < arr.length - 1 ? 'border-b' : ''} ${step.type === 'sleep' || step.type === 'wait' ? 'bg-surface-75' : ''}`}>
-      <div className="w-16 shrink-0 px-3 py-2 flex items-center justify-end border-r">
-        <span className="text-[10px] font-mono text-foreground-muted">{step.time}</span>
-      </div>
-      <div className="flex-1 px-4 py-2 flex items-center gap-3">
-        {step.type === 'sleep' && (
-          <>
-            <span className="text-[10px] text-foreground-muted">💤</span>
-            <span className="text-[10px] font-mono text-foreground-muted italic">{step.detail}</span>
-            <span className="text-[10px] text-foreground-muted ml-auto">zero resources</span>
-          </>
-        )}
-        {step.type === 'wait' && (
-          <>
-            <span className="text-[10px] text-foreground-muted">⏳</span>
-            <span className="text-[10px] font-mono text-foreground-muted italic">{step.detail}</span>
-          </>
-        )}
-        {step.type === 'task' && (
-          <>
-            <code className="text-[11px] text-foreground">{step.task}</code>
-            <span className="text-[10px] text-foreground-muted ml-auto">{step.detail}</span>
-          </>
-        )}
-        {step.type === 'decision' && (
-          <>
-            <code className="text-[11px] text-foreground">{step.task}</code>
-            <span className="text-[10px] text-foreground-muted ml-auto">{step.detail}</span>
-          </>
-        )}
-      </div>
-    </div>
-  ))}
-</div>
+That takes months, and most of the time nothing happens. The hard part is to never lose track: to send the reminder on the right day, to notice that nobody answered, and to have everything ready on the first morning. In Orcher, you write the whole process as one function that waits.
+
+<StepsDiagram
+  label="Hiring: the contract is signed, the manager picks a laptop, the workflow sleeps until the first day, creates the accounts, and a month later reminds the manager; on the right, what happens when nobody answers"
+  caption="On the left everyone answers. On the right is what the workflow does when they don't."
+  columns={[
+    {
+      title: 'Everyone answers',
+      steps: [
+        { title: 'Wait for the signature', note: 'new hire', accent: true },
+        { title: 'Wait for the laptop choice', note: 'manager', accent: true },
+        { title: 'Sleep until the first day', note: 'weeks', accent: true },
+        { title: 'Create the accounts', note: 'seconds' },
+        { title: 'Check in after a month', note: '30 days', accent: true },
+      ],
+    },
+    {
+      title: 'Nobody answers',
+      steps: [
+        { title: 'Remind twice, then stop', note: 'after 5, 10 and 15 days' },
+        { title: 'Ask the department head', note: 'after 2 days' },
+        { title: 'Order the standard laptop', note: 'after 4 days' },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-## Durable Timers
+## Hiring as one workflow
 
-Durable timers let your workflow sleep for extended periods — hours, days, or even weeks — without consuming any resources. The timer is persisted to the journal, so it survives server restarts, deployments, and failures. When the timer fires, the workflow resumes exactly where it left off.
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+<$CodeSample path="rust/core-workflows/src/hiring.rs" region="hire" />
 
-<TabPanel id="rust" label="Rust">
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use std::time::Duration;
-use serde::{Deserialize, Serialize};
+<$CodeSample path="typescript/src/core-workflows/hiring.ts" region="hire" />
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ReminderInput {
-    user_id: String,
-    message: String,
-    delay_hours: u64,
-}
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ReminderResult {
-    user_id: String,
-    sent: bool,
-    sent_at: String,
-}
+<$CodeSample path="python/core_workflows/hiring.py" region="hire" />
 
-#[task]
-async fn send_email_reminder(input: ReminderInput) -> Result<()> {
-    // Send the email reminder
-    Ok(())
-}
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-#[task]
-async fn send_reminder(message: String) -> Result<()> {
-    // Send a reminder message
-    Ok(())
-}
+<$CodeSample path="go/firstworkflow/hiring.go" region="hire" />
 
-// Send a reminder after a delay
-#[workflow(name = "delayed_reminder", version = "1.0.0")]
-pub async fn delayed_reminder(
-    ctx: WorkflowContext,
-    input: ReminderInput,
-) -> Result<ReminderResult> {
-    println!("Reminder scheduled for {} in {} hours",
-        input.user_id, input.delay_hours);
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-    // Sleep for the specified duration (durable - survives restarts)
-    ctx.sleep(Duration::from_secs(input.delay_hours * 3600)).await?;
+<$CodeSample path="java/core-workflows/src/Hiring.java" region="hire" />
 
-    println!("Timer fired - sending reminder to {}", input.user_id);
-
-    // Send the reminder
-    ctx.execute_task(send_email_reminder, input.clone()).await?;
-
-    Ok(ReminderResult {
-        user_id: input.user_id,
-        sent: true,
-        sent_at: chrono::Utc::now().to_rfc3339(),
-    })
-}
-
-// Multiple reminders at different intervals
-#[workflow(name = "multi_reminder", version = "1.0.0")]
-pub async fn multi_reminder(
-    ctx: WorkflowContext,
-    user_id: String,
-) -> Result<()> {
-    // Send reminder after 1 day
-    ctx.sleep(Duration::from_secs(86400)).await?;
-    ctx.execute_task(send_reminder, "Day 1 reminder".to_string()).await?;
-
-    // Send reminder after 3 days (additional 2 days)
-    ctx.sleep(Duration::from_secs(172800)).await?;
-    ctx.execute_task(send_reminder, "Day 3 reminder".to_string()).await?;
-
-    // Send reminder after 7 days (additional 4 days)
-    ctx.sleep(Duration::from_secs(345600)).await?;
-    ctx.execute_task(send_reminder, "Day 7 reminder".to_string()).await?;
-
-    println!("All reminders sent for user {}", user_id);
-    Ok(())
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, Tasks, Task, WorkflowContext, createTaskRefs, Duration, TaskContext } from '@orcher/sdk';
-
-interface ReminderInput {
-  userId: string;
-  message: string;
-  delayHours: number;
-}
-
-interface ReminderResult {
-  userId: string;
-  sent: boolean;
-  sentAt: string;
-}
-
-@Tasks()
-class ReminderTasks {
-  @Task()
-  async sendEmailReminder(ctx: TaskContext, input: ReminderInput): Promise<void> {
-    // Send the email reminder
-  }
-
-  @Task()
-  async sendReminder(ctx: TaskContext, message: string): Promise<void> {
-    // Send a reminder message
-  }
-}
-
-const tasks = createTaskRefs(ReminderTasks);
-
-// Send a reminder after a delay
-@Workflow({ name: 'delayed_reminder', version: '1.0.0' })
-class DelayedReminderWorkflow {
-  async run(ctx: WorkflowContext, input: ReminderInput): Promise<ReminderResult> {
-    console.log(
-      `Reminder scheduled for ${input.userId} in ${input.delayHours} hours`
-    );
-
-    // Sleep for the specified duration (durable - survives restarts)
-    await ctx.sleep(Duration.fromHours(input.delayHours));
-
-    console.log(`Timer fired - sending reminder to ${input.userId}`);
-
-    // Send the reminder
-    await ctx.executeTask(tasks.sendEmailReminder, input);
-
-    return {
-      userId: input.userId,
-      sent: true,
-      sentAt: new Date().toISOString(),
-    };
-  }
-}
-
-// Multiple reminders at different intervals
-@Workflow({ name: 'multi_reminder', version: '1.0.0' })
-class MultiReminderWorkflow {
-  async run(ctx: WorkflowContext, userId: string): Promise<void> {
-    // Send reminder after 1 day
-    await ctx.sleep(Duration.fromDays(1));
-    await ctx.executeTask(tasks.sendReminder, 'Day 1 reminder');
-
-    // Send reminder after 3 days (additional 2 days)
-    await ctx.sleep(Duration.fromDays(2));
-    await ctx.executeTask(tasks.sendReminder, 'Day 3 reminder');
-
-    // Send reminder after 7 days (additional 4 days)
-    await ctx.sleep(Duration.fromDays(4));
-    await ctx.executeTask(tasks.sendReminder, 'Day 7 reminder');
-
-    console.log(`All reminders sent for user ${userId}`);
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, WorkflowContext
-from dataclasses import dataclass
-from datetime import datetime, timedelta
-
-@dataclass
-class ReminderInput:
-    user_id: str
-    message: str
-    delay_hours: int
-
-@dataclass
-class ReminderResult:
-    user_id: str
-    sent: bool
-    sent_at: str
-
-@task
-async def send_email_reminder(input: ReminderInput) -> None:
-    """Send the email reminder."""
-    pass
-
-@task
-async def send_reminder(message: str) -> None:
-    """Send a reminder message."""
-    pass
-
-# Send a reminder after a delay
-@workflow(name="delayed_reminder", version="1.0.0")
-async def delayed_reminder(ctx: WorkflowContext, input: ReminderInput) -> ReminderResult:
-    print(f"Reminder scheduled for {input.user_id} in {input.delay_hours} hours")
-
-    # Sleep for the specified duration (durable - survives restarts)
-    await ctx.sleep(timedelta(hours=input.delay_hours))
-
-    print(f"Timer fired - sending reminder to {input.user_id}")
-
-    # Send the reminder
-    await ctx.execute_task(send_email_reminder, input=input)
-
-    return ReminderResult(
-        user_id=input.user_id,
-        sent=True,
-        sent_at=datetime.utcnow().isoformat(),
-    )
-
-# Multiple reminders at different intervals
-@workflow(name="multi_reminder", version="1.0.0")
-async def multi_reminder(ctx: WorkflowContext, user_id: str) -> None:
-    # Send reminder after 1 day
-    await ctx.sleep(timedelta(days=1))
-    await ctx.execute_task(send_reminder, message="Day 1 reminder")
-
-    # Send reminder after 3 days (additional 2 days)
-    await ctx.sleep(timedelta(days=2))
-    await ctx.execute_task(send_reminder, message="Day 3 reminder")
-
-    # Send reminder after 7 days (additional 4 days)
-    await ctx.sleep(timedelta(days=4))
-    await ctx.execute_task(send_reminder, message="Day 7 reminder")
-
-    print(f"All reminders sent for user {user_id}")
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
+
+There are only three ideas in it:
+
+- **A wait with a deadline.** It ends when the event arrives or when the days have passed, whichever comes first. Your HR system [sends the events](/guides/core/events/receiving-events#send-the-event) `signed` and `laptop` when someone does something.
+- **A loop around a wait.** It asks again, or asks someone else. That is all a reminder or an escalation is.
+- **A sleep.** It lasts until the first day, however far away that is.
+
+`tell`, `order_laptop` and the others are ordinary [tasks](/guides/core/tasks). Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/hiring.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/hiring.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/hiring.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/hiring.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Hiring.java). To see it run, change the days to seconds first.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| You restart every server on day 12 | The workflow goes on where it was. The days that have passed still count. |
+| The manager answers after the department head was asked | The answer counts, because both waits use the same event. |
+| The laptop shop is down for ten minutes | It tries again, each time after a longer pause. |
+| The worker crashes while it orders the laptop | It runs the task again. Give the shop your own order reference, so that it [sends only one laptop](/guides/core/tasks/idempotency). |
+| Someone asks how far a new hire is | You [look at the run](/guides/core/workflows/lifecycle#check-on-a-run). Every step and every answer is in its journal. |
+
+---
+
+## What happens while it waits
+
+The wait is stored in the database, so nothing has to stay up for months. Restart or replace the workers and the engine as you like. If they are down when a wait ends, the workflow goes on once they are back.
+
+A waiting workflow doesn't take up a worker either. In our test, 10,000 waiting workflows took about 160 MB in the database, and the engine had nothing to do for them.
+
+---
+
+## Which wait do you need?
+
+| You wait for | Use |
+| --- | --- |
+| An amount of time | A sleep: [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows), [Java](/guides/sdk/java/workflows) |
+| A person | An event with a deadline, as in the [approval example](/guides/core/events/patterns#wait-for-a-person) |
+| Another system that can call you | An event with a deadline, as in the [webhook example](/guides/core/events/patterns#wait-for-a-webhook) |
+| Another system that can't call you | A loop: ask with a task, sleep, ask again |
+| Every Monday at 9 | A [schedule](/guides/api/schedules), which starts a new run each time |
+
+---
+
+## Good habits
+
+- **Give a wait for a person a deadline.** People forget. Decide what happens then: remind them, ask someone else, or close the case.
+- **Plan for new code.** You will probably deploy while someone is being hired. Unless you give your workers a release, open workflows go on with the new code. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow without breaking them.
+- **Look things up late.** The first day can move. The example reads the date just before it sleeps. If it can still move after that, wait for an event with a deadline instead, and send the event when the date changes.
+- **Don't loop for years.** Every round adds to the [journal](/guides/core/journaling#keep-it-small). Use a schedule for work that never ends.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-4 mt-8">
-  <Link href="/guides/patterns/long-running/approvals" className="not-prose group">
+<div className="grid md:grid-cols-2 gap-6 mt-8">
+  <Link href="/guides/core/events/receiving-events" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-bold mb-2 group-hover:text-brand-600">Human-in-the-Loop Approvals</h3>
-      <p className="text-sm text-scale-1100">Pause workflows for human decisions with timeout and escalation.</p>
+      <h3 className="text-lg font-semibold mb-2">Receiving Events</h3>
+      <p className="text-sm text-foreground-light">Wait for an event, send it, and set a deadline</p>
     </div>
   </Link>
 
-  <Link href="/guides/patterns/long-running/trial-management" className="not-prose group">
+  <Link href="/guides/core/journaling/versioning" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-bold mb-2 group-hover:text-brand-600">Trial Period Management</h3>
-      <p className="text-sm text-scale-1100">Manage SaaS trial periods with milestone reminders.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/long-running/order-fulfillment" className="not-prose group">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-bold mb-2 group-hover:text-brand-600">Order Fulfillment Process</h3>
-      <p className="text-sm text-scale-1100">Multi-day order processing with stage tracking.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/long-running/recurring-tasks" className="not-prose group">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-bold mb-2 group-hover:text-brand-600">Recurring Tasks</h3>
-      <p className="text-sm text-scale-1100">Schedule repeating operations with conditional logic.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/long-running/best-practices" className="not-prose group">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-bold mb-2 group-hover:text-brand-600">Best Practices & Performance</h3>
-      <p className="text-sm text-scale-1100">Guidelines for production long-running workflows.</p>
+      <h3 className="text-lg font-semibold mb-2">Versioning</h3>
+      <p className="text-sm text-foreground-light">Change the code while workflows are open</p>
     </div>
   </Link>
 </div>

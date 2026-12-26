@@ -9,7 +9,7 @@ import { useKey } from "react-use";
 import { Accordion, Button, cn } from "ui";
 import { ThemeToggle } from "ui-patterns/ThemeToggle";
 
-import { BASE_PATH } from "~/lib/constants";
+import { BASE_PATH, DISCORD_URL } from "~/lib/constants";
 import type { DropdownMenuItem } from "../Navigation.types";
 import { MenuItem, useActiveMenuLabel } from "./GlobalNavigationMenu";
 import { GLOBAL_MENU_ITEMS } from "./NavigationMenu.constants";
@@ -176,6 +176,11 @@ const GlobalMobileMenu = ({ open, setOpen }: Props) => {
               <Button block size="medium" asChild>
                 <Link href="https://github.com/orcher-io">
                   GitHub
+                </Link>
+              </Button>
+              <Button block size="medium" asChild>
+                <Link href={DISCORD_URL}>
+                  Discord
                 </Link>
               </Button>
             </div>

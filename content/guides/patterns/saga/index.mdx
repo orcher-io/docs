@@ -1,38 +1,42 @@
 ---
 id: 'saga'
-title: 'Saga & Compensation Pattern'
-description: 'Implement distributed transactions without locks using the Saga pattern — compensations you define, run reliably on Orcher''s durable execution'
-sidebar_label: 'Overview'
+title: 'Saga Pattern'
+description: 'Undo the finished steps when a later one fails'
+sidebar_label: 'Saga & Compensation'
 ---
 
-The Saga pattern enables you to implement distributed transactions across multiple services without using distributed locks or two-phase commit. A saga is a sequence of local transactions where each step updates a single service. If any step fails, the saga executes compensating transactions to undo the impact of all preceding steps — maintaining eventual consistency across your system. Key concepts include forward recovery (retrying failed steps until they succeed), backward recovery (undoing completed steps on failure), idempotent compensation actions (safe to retry), and eventual consistency (the system reaches a consistent state, though not immediately). Use sagas when you need to coordinate multiple services that each own their own data, handle long-running operations spanning minutes or hours, or avoid distributed locks and two-phase commit protocols.
+A customer buys a lamp and a table on a marketplace. They come from two sellers, so one order means holding the money, reserving stock at each seller, and booking a courier for each parcel. Then the table turns out to be sold out.
+
+Now everything before it has to be undone: the lamp's courier, the lamp's stock, and the money on hold. These are all different companies, so no database transaction can do it for you. A **saga** can: each step comes with a task that undoes it, called its **compensation**. When a step fails for good, the compensations run, newest first.
 
 <StepsDiagram
-  label="A saga: on the left three steps succeed; on the right the third fails and the first two are undone in reverse order"
-  caption="Each step has a compensation. When step 3 fails, the steps that finished are compensated in reverse order."
+  label="A marketplace order: on the left the money is held, both sellers reserve stock and get a courier, and the money is taken; on the right the second seller is sold out, and the earlier steps are undone, newest first"
+  caption="When a step fails for good, the steps are undone, newest first."
   columns={[
     {
-      title: 'Success path',
+      title: 'All goes well',
       steps: [
-        { title: 'Reserve inventory', mark: 'done' },
-        { title: 'Charge payment', mark: 'done' },
-        { title: 'Ship order', mark: 'done' },
+        { title: 'Hold the money', mark: 'done' },
+        { title: 'Lamp: stock and courier', mark: 'done' },
+        { title: 'Table: stock and courier', mark: 'done' },
+        { title: 'Take the money', mark: 'done' },
       ],
-      end: 'Done',
+      end: 'Ordered',
     },
     {
-      title: 'Failure path',
+      title: 'The table is sold out',
       failure: true,
       steps: [
-        { title: 'Reserve inventory', mark: 'done' },
-        { title: 'Charge payment', mark: 'done' },
-        { title: 'Ship order', mark: 'failed', failed: true },
+        { title: 'Hold the money', mark: 'done' },
+        { title: 'Lamp: stock and courier', mark: 'done' },
+        { title: 'Table: reserve stock', mark: 'failed', failed: true },
       ],
       undo: {
         label: 'compensate, newest first',
         steps: [
-          { n: 2, title: 'Refund payment', mark: 'undone' },
-          { n: 1, title: 'Release inventory', mark: 'undone' },
+          { n: 3, title: 'Table: release stock', mark: 'undone' },
+          { n: 2, title: 'Lamp: courier and stock', mark: 'undone' },
+          { n: 1, title: 'Cancel the payment', mark: 'undone' },
         ],
       },
       end: 'Rolled back',
@@ -42,449 +46,137 @@ The Saga pattern enables you to implement distributed transactions across multip
 
 ---
 
-## Two ways to build a saga
+## The order as one workflow
 
-Orcher gives you two ways to run a saga, and you can mix them in the same workflow:
+Each SDK has a `Saga` that keeps the list of compensations. The list grows with the order, so two sellers or twenty makes no difference:
 
-- **The `Saga` helper** — register each step with its compensation as you go, and the helper runs the compensations in reverse order if a later step fails. Best for most sagas.
-- **Manual compensation** — write the `try`/`catch` (or `match`) yourself and undo prior steps by hand. Best when you want full control over ordering, partial rollback, or conditional compensation.
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-Both are built on the same foundation: every action and every compensation is an ordinary task, so each step and each rollback is durable and survives crashes.
+<$CodeSample path="rust/core-workflows/src/saga.rs" region="saga" />
 
-## The Saga helper
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-The helper tracks completed steps and their compensations. There are two ways to register a step, and the difference matters:
+<$CodeSample path="typescript/src/core-workflows/saga.ts" region="saga" />
 
-- `add_step(action, compensation)` runs the action and registers a compensation that **doesn't** need the action's result.
-- `add_compensation(...)` registers a compensation for an action you ran yourself — use it when the compensation needs the action's **output** (a charge id, a booking reference).
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-Call `commit()` when every step succeeds. On failure, the registered compensations run in reverse order (LIFO). In Python and TypeScript, trigger them from your `except`/`catch` with `saga.compensate()` (it's idempotent); in Rust, the fluent `.execute()` compensates automatically.
+<$CodeSample path="python/core_workflows/saga.py" region="saga" />
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-<TabPanel id="rust" label="Rust">
+<$CodeSample path="go/firstworkflow/saga.go" region="saga" />
 
-```rust
-use orcher_sdk::prelude::*;
-use orcher_sdk::workflow::Saga;
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-#[workflow(name = "book_trip", version = "1.0.0")]
-pub async fn book_trip(ctx: WorkflowContext, req: TripRequest) -> Result<Confirmation> {
-    let mut saga = Saga::new();
+<$CodeSample path="java/core-workflows/src/MarketplaceOrders.java" region="saga" />
 
-    // Fluent: run the action and register a static compensation. If a later
-    // step fails, registered compensations run in reverse order automatically.
-    let hotel: Booking = saga
-        .add_step(&ctx, book_hotel, req.clone())
-        .with_compensation(cancel_hotel)
-        .execute()
-        .await?;
-
-    // Manual: the compensation needs the action's result (the charge id).
-    let charge = ctx.execute_task(charge_card, req.clone()).await?;
-    saga.add_compensation(refund_card, charge.id.clone());
-
-    saga.commit();
-    Ok(Confirmation { hotel_id: hotel.id, charge_id: charge.id })
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { Workflow, WorkflowContext, Saga } from '@orcher/sdk';
-
-@Workflow({ name: 'book_trip', version: '1.0.0' })
-export class BookTrip {
-  async run(ctx: WorkflowContext, req: TripRequest) {
-    const saga = new Saga();
-    try {
-      // Fluent: run the action, register a static compensation.
-      const hotel = await saga.addStep(
-        () => ctx.executeTask(BookingTasks.bookHotel, req),
-        () => ctx.executeTask(BookingTasks.cancelHotel, req),
-      );
-
-      // Manual: the compensation needs the action's result (the charge id).
-      const charge = await ctx.executeTask(PaymentTasks.charge, req);
-      saga.addCompensation(() => ctx.executeTask(PaymentTasks.refund, { chargeId: charge.id }));
-
-      saga.commit();
-      return { hotelId: hotel.id, chargeId: charge.id };
-    } catch (err) {
-      await saga.compensate();
-      throw err;
-    }
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, Saga
-
-@workflow(name="book_trip", version="1.0")
-async def book_trip(ctx, req):
-    saga = Saga()
-    try:
-        # Fluent: run the action, register a static compensation.
-        hotel = await saga.add_step(
-            action=lambda: ctx.execute_task(book_hotel, req=req),
-            compensation=lambda: ctx.execute_task(cancel_hotel, req=req),
-        )
-
-        # Manual: the compensation needs the action's result (the charge id).
-        charge = await ctx.execute_task(charge_card, req=req)
-        saga.add_compensation(lambda: ctx.execute_task(refund_card, charge_id=charge["id"]))
-
-        saga.commit()
-        return {"hotel_id": hotel["id"], "charge_id": charge["id"]}
-    except Exception:
-        await saga.compensate()
-        raise
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
+
+The steps and their compensations are ordinary [tasks](/guides/core/tasks). This is the pair for the stock:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/saga.rs" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/saga.ts" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/saga.py" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/saga.go" region="stock" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/MarketplaceOrders.java" region="stock" />
+
+  </TabPanel>
+</Tabs>
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/saga.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/saga.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/saga.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/saga.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/MarketplaceOrders.java). Add a seller named `sold-out` to see an order fail. Everything is undone, and the workflow fails with that step's error.
 
 ---
 
-## Manual compensation
+## What can go wrong
 
-If you want full control — custom ordering, partial rollback, or conditional compensation — write the compensation yourself. Steps execute sequentially, and when one fails, each step's `catch` block undoes the previously completed steps in reverse order. It is more verbose than the helper, but nothing is hidden.
+| What happens | What Orcher does |
+| --- | --- |
+| A seller's system is down for a few seconds | It tries again. Nothing is undone unless all attempts fail. |
+| The last seller is sold out | It undoes every earlier step, newest first. |
+| The bank refuses to pay at the end | It cancels every courier, releases all stock and cancels the payment. |
+| The worker crashes halfway through, or while it undoes steps | Another worker carries on where it stopped. |
+| The customer cancels the order | [Cancel the workflow](#what-if-someone-cancels-the-workflow). It undoes what was done so far. |
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+---
 
-<TabPanel id="rust" label="Rust">
+## Why add the compensation first?
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use serde::{Deserialize, Serialize};
+The table was sold out, and the example releases its stock all the same. That is on purpose. A request can time out **after** the seller has reserved the items. Your task has failed, but the table is set aside. If you add the compensation only after the step succeeds, nobody puts that table back on sale.
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct OrderData {
-    order_id: String,
-    customer_id: String,
-    amount: f64,
-    items: Vec<String>,
-}
+The payment works the same way. Taking the money can time out after the bank has done it. So `cancel_payment` looks up the payment first. It releases the money if it is on hold, and refunds it if it was taken.
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct OrderResult {
-    order_id: String,
-    success: bool,
-    payment_id: Option<String>,
-    inventory_id: Option<String>,
-    shipment_id: Option<String>,
-}
+This works when two things are true:
 
-// Basic saga workflow with compensation
-#[workflow(name = "order_saga", version = "1.0.0")]
-pub async fn order_saga(
-    ctx: WorkflowContext,
-    order: OrderData,
-) -> Result<OrderResult> {
-    println!("Starting order saga for {}", order.order_id);
+- **You choose the ID.** Send your order ID along with the reservation, and release by that ID. You don't need the seller's answer to undo it.
+- **Undoing nothing is fine.** If nothing is reserved for that ID, the task succeeds.
 
-    let mut result = OrderResult {
-        order_id: order.order_id.clone(),
-        success: false,
-        payment_id: None,
-        inventory_id: None,
-        shipment_id: None,
-    };
+If a service only lets you cancel with an ID that it gives you, add the compensation after the step, with that ID. The saga section in each SDK's guide has an example: [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
 
-    // Step 1: Reserve inventory
-    let inventory_id = match ctx
-        .execute_task(reserve_inventory, order.items.clone())
-        .await
-    {
-        Ok(id) => {
-            result.inventory_id = Some(id.clone());
-            id
-        }
-        Err(e) => {
-            println!("Inventory reservation failed: {}", e);
-            return Ok(result);
-        }
-    };
+---
 
-    // Step 2: Charge payment
-    let payment_id = match ctx
-        .execute_task(charge_payment, order.amount)
-        .await
-    {
-        Ok(id) => {
-            result.payment_id = Some(id.clone());
-            id
-        }
-        Err(e) => {
-            println!("Payment failed, compensating inventory");
-            // Compensate: Release inventory
-            ctx.execute_task(release_inventory, inventory_id).await?;
-            return Ok(result);
-        }
-    };
+## What if a compensation fails?
 
-    // Step 3: Create shipment
-    let shipment_id = match ctx
-        .execute_task(create_shipment, order.order_id.clone())
-        .await
-    {
-        Ok(id) => {
-            result.shipment_id = Some(id.clone());
-            id
-        }
-        Err(e) => {
-            println!("Shipment failed, compensating payment and inventory");
-            // Compensate: Refund payment
-            ctx.execute_task(refund_payment, payment_id).await?;
-            // Compensate: Release inventory
-            ctx.execute_task(release_inventory, inventory_id).await?;
-            return Ok(result);
-        }
-    };
+It is retried like any task, so give it many attempts. The example uses 20. When it still fails, the other compensations run anyway. The workflow then fails, and its error names the compensation that failed. Someone has to look at that one, so set up an [alert for failed workflows](/guides/observability/metrics/alerting).
 
-    result.success = true;
-    println!("Order saga completed successfully");
-    Ok(result)
-}
-```
+---
 
-</TabPanel>
+## What if someone cancels the workflow?
 
-<TabPanel id="typescript" label="TypeScript">
+The compensations run too, and the run ends as cancelled. Terminating a workflow is different: it stops at once, and nothing is undone. So cancel a saga, and don't terminate it.
 
-```typescript
-import {
-  Workflow, Tasks, Task, WorkflowContext, TaskContext, createTaskRefs
-} from '@orcher/sdk';
+A task that is running when you cancel isn't stopped at once. A courier can be cancelled first and booked a moment later. If you run the courier service yourself, let it remember cancelled order IDs and refuse a late booking for them.
 
-interface OrderData {
-  orderId: string;
-  customerId: string;
-  amount: number;
-  items: string[];
-}
+---
 
-interface OrderResult {
-  orderId: string;
-  success: boolean;
-  paymentId?: string;
-  inventoryId?: string;
-  shipmentId?: string;
-}
+## Good habits
 
-@Tasks()
-class OrderSagaTasks {
-  @Task({ name: 'reserveInventory' })
-  async reserveInventory(ctx: TaskContext, items: string[]): Promise<string> { /* ... */ }
-
-  @Task({ name: 'releaseInventory' })
-  async releaseInventory(ctx: TaskContext, inventoryId: string): Promise<void> { /* ... */ }
-
-  @Task({ name: 'chargePayment' })
-  async chargePayment(ctx: TaskContext, amount: number): Promise<string> { /* ... */ }
-
-  @Task({ name: 'refundPayment' })
-  async refundPayment(ctx: TaskContext, paymentId: string): Promise<void> { /* ... */ }
-
-  @Task({ name: 'createShipment' })
-  async createShipment(ctx: TaskContext, orderId: string): Promise<string> { /* ... */ }
-}
-
-const tasks = createTaskRefs(OrderSagaTasks);
-
-// Basic saga workflow with compensation
-@Workflow()
-class OrderSaga {
-  async run(ctx: WorkflowContext, order: OrderData): Promise<OrderResult> {
-    console.log(`Starting order saga for ${order.orderId}`);
-
-    const result: OrderResult = {
-      orderId: order.orderId,
-      success: false,
-    };
-
-    // Step 1: Reserve inventory
-    let inventoryId: string;
-    try {
-      inventoryId = await ctx.executeTask(tasks.reserveInventory, order.items);
-      result.inventoryId = inventoryId;
-    } catch (e) {
-      console.log('Inventory reservation failed:', e);
-      return result;
-    }
-
-    // Step 2: Charge payment
-    let paymentId: string;
-    try {
-      paymentId = await ctx.executeTask(tasks.chargePayment, order.amount);
-      result.paymentId = paymentId;
-    } catch (e) {
-      console.log('Payment failed, compensating inventory');
-      // Compensate: Release inventory
-      await ctx.executeTask(tasks.releaseInventory, inventoryId);
-      return result;
-    }
-
-    // Step 3: Create shipment
-    try {
-      const shipmentId = await ctx.executeTask(tasks.createShipment, order.orderId);
-      result.shipmentId = shipmentId;
-    } catch (e) {
-      console.log('Shipment failed, compensating payment and inventory');
-      // Compensate: Refund payment
-      await ctx.executeTask(tasks.refundPayment, paymentId);
-      // Compensate: Release inventory
-      await ctx.executeTask(tasks.releaseInventory, inventoryId);
-      return result;
-    }
-
-    result.success = true;
-    console.log('Order saga completed successfully');
-    return result;
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-@task(name="reserve_inventory")
-async def reserve_inventory(ctx: TaskContext, items: list[str]) -> str:
-    # ... reserve inventory items, return reservation ID
-    return "inv-001"
-
-@task(name="release_inventory")
-async def release_inventory(ctx: TaskContext, inventory_id: str) -> None:
-    # ... release previously reserved inventory
-    pass
-
-@task(name="charge_payment")
-async def charge_payment(ctx: TaskContext, amount: float) -> str:
-    # ... charge customer, return payment ID
-    return "pay-001"
-
-@task(name="refund_payment")
-async def refund_payment(ctx: TaskContext, payment_id: str) -> None:
-    # ... refund a previous payment
-    pass
-
-@task(name="create_shipment")
-async def create_shipment(ctx: TaskContext, order_id: str) -> str:
-    # ... create a shipment, return shipment ID
-    return "ship-001"
-
-# Basic saga workflow with compensation
-@workflow(name="order_saga", version="1.0.0")
-async def order_saga(ctx: WorkflowContext, order: dict) -> dict:
-    print(f"Starting order saga for {order['order_id']}")
-
-    result = {
-        "order_id": order["order_id"],
-        "success": False,
-        "payment_id": None,
-        "inventory_id": None,
-        "shipment_id": None,
-    }
-
-    # Step 1: Reserve inventory
-    try:
-        inventory_id = await ctx.execute_task(reserve_inventory, items=order["items"])
-        result["inventory_id"] = inventory_id
-    except Exception as e:
-        print(f"Inventory reservation failed: {e}")
-        return result
-
-    # Step 2: Charge payment
-    try:
-        payment_id = await ctx.execute_task(charge_payment, amount=order["amount"])
-        result["payment_id"] = payment_id
-    except Exception as e:
-        print("Payment failed, compensating inventory")
-        await ctx.execute_task(release_inventory, inventory_id=inventory_id)
-        return result
-
-    # Step 3: Create shipment
-    try:
-        shipment_id = await ctx.execute_task(create_shipment, order_id=order["order_id"])
-        result["shipment_id"] = shipment_id
-    except Exception as e:
-        print("Shipment failed, compensating payment and inventory")
-        await ctx.execute_task(refund_payment, payment_id=payment_id)
-        await ctx.execute_task(release_inventory, inventory_id=inventory_id)
-        return result
-
-    result["success"] = True
-    print("Order saga completed successfully")
-    return result
-```
-
-</TabPanel>
-
-</Tabs>
+- **Put the steps that are hardest to undo last.** The example takes the money at the end, and an email to the customer would come after that.
+- **Make compensations [safe to repeat](/guides/core/tasks/idempotency).** A retry can run one twice.
+- **Expect others to see the state in between.** For a moment, the lamp is reserved and the table isn't. That is why the example holds and reserves first, and takes the money at the end.
+- **If you run steps at the same time**, wait for all of them to end before you undo any.
+- **Don't use a saga where trying again is enough.** If the step will work once the service is back, give it more attempts instead.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-4 mt-8">
-  <Link href="/guides/patterns/saga/coordinator" className="no-underline">
+<div className="grid md:grid-cols-2 gap-6 mt-8">
+  <Link href="/guides/core/error-handling" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Saga Coordinator Pattern</h3>
-      <p className="text-sm text-foreground-light">Encapsulate state tracking and compensation logic into a dedicated coordinator</p>
+      <h3 className="text-lg font-semibold mb-2">Dealing with Errors</h3>
+      <p className="text-sm text-foreground-light">Retry a task, or handle its failure in the workflow</p>
     </div>
   </Link>
 
-  <Link href="/guides/patterns/saga/parallel" className="no-underline">
+  <Link href="/guides/core/tasks/idempotency" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Parallel Saga</h3>
-      <p className="text-sm text-foreground-light">Execute independent saga steps in parallel to reduce total execution time</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/saga/forward-recovery" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Forward Recovery</h3>
-      <p className="text-sm text-foreground-light">Retry failed steps with increasing delays instead of compensating</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/saga/event-driven" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Event-Driven Saga</h3>
-      <p className="text-sm text-foreground-light">Coordinate saga steps through external events and confirmations</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/saga/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Pitfalls</h3>
-      <p className="text-sm text-foreground-light">Idempotency, compensation order, performance, and common mistakes to avoid</p>
+      <h3 className="text-lg font-semibold mb-2">Idempotency</h3>
+      <p className="text-sm text-foreground-light">Make a task safe to run twice</p>
     </div>
   </Link>
 </div>

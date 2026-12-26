@@ -8,7 +8,7 @@ sidebar_label: 'Workflows'
 A workflow is an async function that orchestrates tasks, timers, events and other workflows. The engine journals the outcome of every step. When a workflow resumes, after a timer fires, a task completes or a worker restarts, the worker runs the function again from the top and each step that already has a journaled outcome returns it instead of running again. This is replay, and it is why workflow code must be **deterministic**: given the same journal, it must issue the same steps in the same order.
 
 - Do side effects (network, files, databases) in tasks or `ctx.execute`, never directly in the workflow.
-- Read time and randomness from `ctx.time()` and `ctx.rand()`, not the system clock or a thread RNG.
+- Read time and randomness from `ctx.time()` and `ctx.random()`, not the system clock or a thread RNG.
 - Always return the error from a step with `?`, or match it and pass on what you don't handle (see [Handling Failures](#handling-failures)).
 
 ---
@@ -73,7 +73,7 @@ Both are at least once: a step that ran but whose result was never journaled, be
 <$CodeSample path="rust/sdk-workflows/src/lib.rs" region="child" />
 
 - `execute_child_workflow(type, input)` starts a child and waits for its result. `start_child_workflow(type, input)` returns a `ChildWorkflowHandle` straight away, so you can start several children before waiting on any of them; `handle.result()` waits, and the handle also has `send_event` and `cancel`.
-- `ChildWorkflowOptions` sets the child's `workflow_id`, `execution_timeout`, `task_queue` (the parent's by default) and `orphan_policy`: what happens to the child when the parent closes first. `OrphanPolicy::Cancel` (the default) asks the child to cancel, `Terminate` ends it at once, and `Abandon` leaves it running.
+- Options chain onto either call. They set the child's `workflow_id`, `execution_timeout`, `task_queue` (the parent's by default) and `orphan_policy`: what happens to the child when the parent closes first. `OrphanPolicy::Cancel` (the default) asks the child to cancel, `Terminate` ends it at once, and `Abandon` leaves it running.
 - Without a `workflow_id`, the child's id is derived from its position in the parent's code. Derive it from `ctx.workflow_id()` as above when you want it to be unique and recognizable.
 - A child that fails, is cancelled, terminated or times out surfaces in the parent as `WorkflowError::ChildWorkflowFailed`.
 
@@ -115,8 +115,8 @@ A workflow that returns an error fails. It is not retried unless it was started 
 <$CodeSample path="rust/sdk-workflows/src/lib.rs" region="queries" />
 
 - A **query** handler is a synchronous `Fn() -> R` that takes no arguments. Clients call it with `handle.query(name, ())`. It reads; it should not change state.
-- An **update** handler is an async `Fn(I) -> Future<Output = Result<R>>`. Clients call it with `handle.update(name, args)` and wait for its result, which is journaled.
-- Every workflow also answers the built-in queries `workflow_id`, `workflow_type`, `run_id`, `is_replaying`, `attempt`, `version`, `namespace`, `task_queue` and `workflow_info` (all of these as one JSON object).
+- An **update** handler is an async `Fn(I) -> Future<Output = Result<R>>`. Clients call it with `handle.update(name, args)` and wait for its result, which is journaled. What the handler changes in the state is kept, also after a replay.
+- Every workflow also answers the built-in queries `workflow_id`, `workflow_type`, `run_id`, `is_replaying`, `attempt`, `namespace`, `task_queue` and `workflow_info` (all of these as one JSON object).
 
 ---
 
@@ -126,7 +126,7 @@ A workflow that returns an error fails. It is not retried unless it was started 
 
 <$CodeSample path="rust/sdk-workflows/src/lib.rs" region="deterministic" />
 
-- `ctx.rand()` is seeded from the workflow id and advances with each draw: `uuid()`, `random()` (a float in `[0, 1)`), `random_range(range)`, `bool()`, `choose(&items)`, `choose_multiple(&items, n)` and `shuffle(&mut items)`.
+- `ctx.random()` is seeded from the workflow id and advances with each draw: `uuid()`, `random()` (a float in `[0, 1)`), `random_range(range)`, `bool()`, `choose(&items)`, `choose_multiple(&items, n)` and `shuffle(&mut items)`.
 - `ctx.time().now()` is seconds since the UNIX epoch, read from the journal: the workflow's start, then the moment the engine journaled each result, timer or event the workflow has received. It moves forward only as the workflow receives things, and is the same at each point on every replay. `started_at()`, `elapsed()`, `elapsed_secs()` and `elapsed_millis()` use the same clock.
 
 ### Logging
@@ -145,7 +145,6 @@ To change a workflow safely:
 
 - Let in-flight runs finish before deploying an incompatible change, or run the new code under a new workflow type (`#[workflow(name = "process_order_v2")]`) beside the old one.
 - Tag each worker with the code release it runs (`WorkerBuilder::version_id`), which the server records on each execution.
-- `ctx.version()` is a metadata label only. Don't branch on it.
 
 See [Determinism](/guides/core/workflows/determinism) for the concepts.
 
@@ -186,16 +185,15 @@ Each payload, a workflow or task input or result, an event or an update, is limi
 | `wait_for_event_with_timeout(name, duration)` | Same, or `None` after the timeout |
 | `execute_child_workflow(type, input)` | Start a child workflow and wait for its result |
 | `start_child_workflow(type, input)` | Start a child workflow and return a handle |
-| `execute_child_workflow_with_options` / `start_child_workflow_with_options` | The same with `ChildWorkflowOptions` |
+| `.workflow_id(id)`, `.task_queue(name)`, `.execution_timeout(duration)`, `.orphan_policy(policy)` | Options, chained onto either child workflow call |
 | `create_session(options)` | Pin tasks to one worker ([Sessions](/guides/sdk/rust/sessions)) |
 | `set_state(key, &value)` / `get_state(key)` | Per-run state, as JSON |
 | `register_query_handler(name, handler)` | Answer a query |
 | `register_update_handler(name, handler)` | Accept an update |
-| `rand()` / `time()` | Deterministic randomness and time |
+| `random()` / `time()` | Deterministic randomness and time |
 | `restart_fresh()` / `restart_fresh_with(input, options)` | End the run and start a fresh one |
 | `workflow_id()`, `run_id()`, `workflow_type()`, `namespace()`, `task_queue()`, `attempt()` | Metadata |
 | `is_replaying()` | Whether the activation is replaying journaled steps |
-| `version()` | Metadata label; don't branch on it |
 
 ---
 

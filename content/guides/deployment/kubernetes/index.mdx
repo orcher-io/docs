@@ -1,64 +1,80 @@
 ---
 id: 'kubernetes'
 title: 'Kubernetes Deployment'
-description: 'Deploy the Orcher orchestrator to Kubernetes with production-ready manifests, autoscaling, health checks, and monitoring'
+description: 'Run three Orcher engines as one cluster on Kubernetes, with API keys on'
 sidebar_label: 'Kubernetes'
 ---
 
-Orcher includes production-ready Kubernetes manifests in the engine repository's [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/main/infra/k8s/deploy) that deploy the orchestrator as a scalable Deployment with health checks, autoscaling, pod disruption budgets, and Prometheus integration. Manifests are managed with Kustomize for easy customization.
+The engine's repository has Kustomize files, in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.19/infra/k8s/deploy), that run three engines as one cluster. When an engine stops, the others take over its workflows. You bring the PostgreSQL database.
 
-- **Kustomize-based** — Single `kubectl apply -k .` deploys all resources with consistent labels and namespace
-- **Autoscaling** — HorizontalPodAutoscaler scales from 3 to 10 replicas based on CPU and memory utilization
-- **High availability** — Pod anti-affinity spreads replicas across nodes, PodDisruptionBudget ensures minimum 2 pods
-- **Security** — Non-root container, RBAC with minimal permissions, secrets for database credentials
-- **Monitoring** — Prometheus scrape annotations on pods, health check endpoints for liveness and readiness
+This page describes the files of engine 0.7.19.
 
----
+## Before you start
 
-## Prerequisites
+- Kubernetes 1.24 or newer, with `kubectl` and `kustomize`
+- A PostgreSQL database that the cluster can reach. The engines open up to 84 connections together, which fits PostgreSQL's default limit of 100.
+- A cluster that can download `ghcr.io/orcher-io/orcher`, or [your own copy of the image](/guides/deployment/kubernetes/production#image-registry)
 
-- Kubernetes cluster v1.24+
-- `kubectl` configured to access your cluster
-- The [engine image](/guides/deployment/docker), `ghcr.io/orcher-io/orcher`, or a copy of it in a registry your cluster can reach
+## 1. Get the files
 
----
+```bash
+git clone --depth 1 --branch v0.7.19 https://github.com/orcher-io/orcher.git
+cd orcher/infra/k8s/deploy
+```
 
-## Quick Start
-
-### 1. Create Namespace and Secrets
+## 2. Give the engines their database
 
 ```bash
 kubectl create namespace orcher
 
-kubectl create secret generic orcher-secrets \
-  --namespace=orcher \
-  --from-literal=database-url='postgresql://orcher:orcher@postgres:5432/orcher'
+kubectl create secret generic orcher-secrets --namespace=orcher \
+  --from-literal=database-url='postgresql://orcher:PASSWORD@db.example.com:5432/orcher?sslmode=require'
 ```
 
-### 2. Deploy with Kustomize
+## 3. Start the engines
 
 ```bash
-cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.17
+kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.19
 kubectl apply -k .
+kubectl rollout status deployment/orchestrator -n orcher
 ```
 
-This creates all resources in the `orcher` namespace: Deployment, Services, ConfigMap, RBAC, HPA, and PDB.
+A job creates the tables, and the engines wait until it has finished.
 
-### 3. Verify
+## 4. Create an API key
+
+The engines refuse every call without a key. Create the first one in an engine's pod:
 
 ```bash
-kubectl get pods -n orcher -l app=orchestrator
-kubectl get svc -n orcher -l app=orchestrator
-kubectl get hpa -n orcher
+kubectl exec -n orcher deployment/orchestrator -- \
+  orchestrator api-key create --name admin --scope '*'
 ```
 
----
+The key is shown once, so put it in your secret store. Use it to [create smaller keys](/guides/api/authentication#create-a-key) for your workers and services.
 
-## Next Steps
+## 5. Connect a worker
 
-- [Manifests](/guides/deployment/kubernetes/manifests) — Deployment, Service, ConfigMap, and RBAC manifests
-- [Autoscaling](/guides/deployment/kubernetes/autoscaling) — HPA, PDB, and Kustomize configuration
-- [Production](/guides/deployment/kubernetes/production) — Monitoring, scaling, security, and troubleshooting
-- [Docker](/guides/deployment/docker) — Run the engine image with Docker Compose
-- [Configuration](/guides/deployment/configuration) — Full configuration reference
+Inside the cluster, the engines are at `http://orchestrator.orcher.svc.cluster.local:50051`. Give each worker and client two variables:
+
+| Variable | Value |
+| --- | --- |
+| `ORCHER_API_KEY` | Its key, from a Secret |
+| `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS` | `true`. The SDKs send a key only over `https` unless you allow this. It's only for a network you trust: otherwise [put TLS in front](/guides/deployment/configuration/toml-reference#security) of the engines and leave it out. |
+
+[Deploy a worker](/guides/learning/backend-engineers/production#deploy-a-worker) has a manifest to start from.
+
+## Upgrade from files older than 0.7.18
+
+The older files ran the engines **without keys**. Once you apply the new ones, the engines refuse every worker and client that has none. So do it in this order:
+
+1. Create the keys, with the command of step 4. It works on the running engines.
+2. Give every worker and client the two variables of step 5.
+3. Apply the new files.
+
+[Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) has the rest of an upgrade.
+
+## Next steps
+
+- [Manifests](/guides/deployment/kubernetes/manifests): what each file sets up, and what to change
+- [Autoscaling](/guides/deployment/kubernetes/autoscaling): more engines, and the connections they need
+- [Production](/guides/deployment/kubernetes/production): metrics, network policies and troubleshooting

@@ -1,174 +1,119 @@
 ---
 id: creating-a-worker
-title: Creating a Worker
-description: Build and configure an Orcher worker using the SDK builder APIs across Rust, Python, and TypeScript
+title: Create a Worker
+description: 'Write the program that runs your workflows and tasks, choose its settings, and find out why it gets no work'
 ---
 
-## Creating a Worker
+A food delivery company takes orders from an app. Each order is a workflow with three tasks: charge the card, tell the restaurant, and send a courier.
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+The engine doesn't run that code. It remembers how far each order has come, and says what is next. A **worker** runs the code. It's a program of your own, with your workflows and tasks in it. It asks the engine for work, does it, and reports the result.
 
-<TabPanel id="rust" label="Rust">
+---
 
-```rust
-use orcher_sdk::prelude::*;
+## Write it
 
-#[workflow]
-async fn process_order(ctx: WorkflowContext, order: Order) -> Result<Receipt> {
-    let payment = ctx.execute_task(charge_payment, order.amount).await?;
-    ctx.execute_task(send_confirmation, payment.id).await
-}
+A worker needs two things: the address of the engine, and the name of the [task queue](/guides/operations/queue) it takes work from.
 
-#[task]
-async fn charge_payment(ctx: TaskContext, amount: f64) -> Result<PaymentId> {
-    Ok(PaymentId::new("pay_123"))
-}
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-#[task]
-async fn send_confirmation(ctx: TaskContext, payment_id: PaymentId) -> Result<Receipt> {
-    Ok(Receipt { id: payment_id })
-}
+<$CodeSample path="rust/core-workflows/src/meals.rs" region="worker" />
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
-    let worker = Worker::builder()
-        .server_url("http://localhost:50051")
-        .namespace("default")
-        .task_queue("orders")
-        .identity("order-worker-1")
-        .max_concurrent_workflows(100)
-        .max_concurrent_tasks(200)
-        .build()
-        .await?;
-
-    worker.run().await
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, Worker
-
-@workflow(name="process_order")
-async def process_order(ctx, order):
-    payment = await ctx.execute_task(charge_payment, amount=order["amount"])
-    return await ctx.execute_task(send_confirmation, payment_id=payment["id"])
-
-@task(name="charge_payment")
-async def charge_payment(ctx, amount):
-    return {"id": "pay_123"}
-
-@task(name="send_confirmation")
-async def send_confirmation(ctx, payment_id):
-    return {"id": payment_id}
-
-async def main():
-    worker = (
-        Worker.builder()
-        .server_url("http://localhost:50051")
-        .namespace("default")
-        .task_queue("orders")
-        .identity("order-worker-1")
-        .max_concurrent_workflows(100)
-        .max_concurrent_tasks(100)
-        .build()
-    )
-    await worker.run()
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
 <$CodeSample path="typescript/src/creating-a-worker/worker.ts" region="worker" />
 
-</TabPanel>
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
+<$CodeSample path="python/core_workflows/meals.py" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/meals.go" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Meals.java" region="worker" />
+
+  </TabPanel>
 </Tabs>
+
+The three tasks are ordinary [tasks](/guides/core/tasks), so they are left out here. The worker finds the workflows and tasks in its program by itself. In TypeScript and Python, the files that define them must be imported.
+
+`SIGTERM` is the signal that Docker and Kubernetes send before they stop a program. The worker then takes no new work, and gives the work it has 30 seconds to finish. Java does this without any code.
+
+## Try it
+
+Start an [engine](/guides/local-development/getting-started) and the worker, and order a meal:
+
+```bash
+orcher workflow start deliver_meal --task-queue meals --id meal-2041 --input '"meal-2041"'
+orcher workflow get meal-2041
+```
+
+You can start the workflow before the worker. The order then waits until a worker is there.
 
 ---
 
-## Configuration
+## Settings
 
-All SDKs support the same core configuration through their builder APIs. Defaults vary slightly between SDKs.
+The defaults are fine to start with. These are the ones you may want to change:
 
-### Core Options
+| Setting | Default | When to change it |
+| --- | --- | --- |
+| `namespace` | `default`. TypeScript has no default. | To keep test and production apart. The worker only gets work from its own [namespace](/guides/api/namespaces). |
+| `max_concurrent_tasks` | 200 in Rust, 100 in the others | Lower it when tasks calculate a lot or need much memory. Raise it when they mostly wait for other systems. |
+| `max_concurrent_workflows` | 100 | Rarely. An order that waits for something takes no place here. |
+| `shutdown_grace_time` | 30 seconds | When your tasks take longer than that. |
+| `version_id` | The variable `ORCHER_VERSION_ID` | Set it to the commit of your code, so that you can [release new code safely](/guides/core/journaling/versioning). |
+| `identity` | A name that the SDK makes up | To find the worker in lists and logs. The name of the pod is a good choice. |
+| `api_key` | None. Python reads `ORCHER_API_KEY`. | When the engine asks for a [key](/guides/api/authentication). Keep it in your secret store. |
 
-| Option | Rust | Python | TypeScript | Description |
-|--------|------|--------|-----------|-------------|
-| `server_url` | `localhost:50051` | (required) | (required) | Orchestrator gRPC address |
-| `namespace` | `default` | `default` | (required) | Multi-tenancy namespace |
-| `task_queue` | (required) | (required) | (required) | Queue this worker polls |
-| `identity` | auto (UUID) | auto (timestamp) | auto (host-pid-ts) | Human-readable worker identity |
-| `max_concurrent_workflows` | `100` | `100` | `100` | Max workflows executing simultaneously |
-| `max_concurrent_tasks` | `200` | `100` | `100` | Max tasks executing simultaneously |
-| `workflow_poller_count` | `4` | `2` | `4` | Parallel workflow pollers |
-| `task_poller_count` | `4` | `4` | `4` | Parallel task pollers |
-| `actor_poller_count` | `4` | `4` | `2` | Parallel actor pollers |
-| `heartbeat_interval` | `10s` | `10s` | — (not configurable) | Registration heartbeat interval |
-| `organization_id` | — | — | — | Organization for multi-tenancy |
-| `api_key` | — | — | — | API key authentication |
-| `build_id` | — | — | `versionId` (default `ORCHER_VERSION_ID`) | Version identifier for deployments |
+These are the names in Rust and Python. TypeScript and Java write them as `maxConcurrentTasks`, and Go as `MaxConcurrentTasks`.
 
-### Security Options
+With an address that starts with `https://`, the connection is encrypted. Use one whenever the engine is on another machine.
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+For all settings, including your own certificates and encrypted inputs, see the page of your language: [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) or [Java](/guides/sdk/java/worker).
 
-<TabPanel id="rust" label="Rust">
+---
 
-```rust
-Worker::builder()
-    .server_url("https://orchestrator:50051")
-    .task_queue("orders")
-    // Encrypt every payload with AES-256-GCM; clients need the same key
-    .with_encryption(&encryption_key)
-    // Custom interceptor for logging/auth
-    .interceptor(LoggingInterceptor::new())
-    .build()
-    .await?
+## The worker can't connect
+
+Run this on the machine of the worker, with the same address:
+
+```bash
+orcher namespace list --server http://localhost:50051
 ```
 
-</TabPanel>
+| The answer | What is wrong |
+| --- | --- |
+| A list of namespaces | The address is right, and the engine answers. |
+| `Cannot reach the ORCHER orchestrator` | Nothing answers at that address. The engine isn't running, or a firewall is in between. |
+| `mapped from HTTP status code 404` | That is the port of the REST API, 8080. Workers use 50051. |
 
-<TabPanel id="python" label="Python">
+If the engine asks for a key, put it in the variable `ORCHER_API_KEY` first.
 
-```python
-Worker.builder()
-    # TLS is enabled by using an https:// server URL (verified against system root CAs)
-    .server_url("https://orchestrator:50051")
-    .task_queue("orders")
-    .build()
+## The worker gets no work
+
+Ask the engine who takes work from the queue, and what waits there:
+
+```bash
+curl "http://localhost:8080/api/v1/task-queues/meals?namespace=default"
 ```
 
-</TabPanel>
+- **Your worker isn't in `pollers`.** It serves another queue or another namespace. Look for a typing error, because the engine doesn't warn about one.
+- **It is, but the program doesn't have the workflow.** In Rust, TypeScript and Python, the run fails at once and names the workflow it didn't find. In Go and Java, the run waits for a worker that has it. Check the spelling, and that the file with the workflow is part of the program.
+- **It is, and work waits longer and longer.** The workers can't keep up. [Count how many you need](/guides/learning/platform-engineers/scaling#1-count-the-workers).
 
-<TabPanel id="typescript" label="TypeScript">
-
-<$CodeSample path="typescript/src/creating-a-worker/security.ts" region="security" />
-
-</TabPanel>
-
-</Tabs>
+[Task queues](/guides/operations/queue#who-polls-a-queue-and-what-waits-on-it) explains the whole answer.
 
 ---
 
 ## Next Steps
 
-- [Connectivity](/guides/operations/workers/connectivity) — Registration, polling, heartbeats, and eager dispatch
-- [Scaling](/guides/operations/workers/scaling) — Horizontal scaling, recovery, and performance tuning
-- [Operations](/guides/operations/workers/operations) — Graceful shutdown, monitoring, and troubleshooting
+- [Run workers in production](/guides/operations/workers): releases, crashes, and how many you need
+- [Task queues](/guides/operations/queue): send some work to other machines

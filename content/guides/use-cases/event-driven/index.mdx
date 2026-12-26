@@ -1,95 +1,212 @@
 ---
 id: 'event-driven'
-title: 'Event Processing & Actors'
-description: 'Build event-driven systems and stateful actors with Orcher. Process event streams, manage per-entity state with single-writer guarantees, detect patterns with correlated events, and aggregate streams — all backed by durable execution.'
-sidebar_label: 'Event Processing & Actors'
+title: 'Event Processing'
+description: 'Follow something in the real world by the messages it sends, even when they come late, twice or not at all'
+sidebar_label: 'Event Processing'
 ---
 
-This guide covers two complementary patterns. **Event-driven workflows** react to things that happen — orders placed, payments received, sensors reporting — by executing durable task chains. **Actors** maintain per-entity state — shopping carts, counters, device twins — with single-writer guarantees. Both are backed by PostgreSQL: every event processed and every state change is journaled.
+A company sends a cooled box of vaccines from Oslo to a hospital in Nairobi. The trip takes four days. On the way, messages come in from all sides: the carrier picked the box up, customs is holding it, the box got too warm, the hospital has it.
 
-### An event becomes a durable reaction
+Each message needs an answer. Customs needs papers. A box that got too warm must be replaced at once. And the hardest case is when no message comes, because then nobody knows that something is wrong.
 
-A plain event handler is fire-and-forget: if the process dies partway through reacting, the half-done work is gone and the event is often lost with it. When the reaction is a workflow, the event is durable — the chain resumes at the step it reached, and the event is acknowledged only once its handler is safely journaled.
+A program that handles one message at a time can't see this. It doesn't know what came before, and it doesn't run at all when nothing comes. So give each box its own workflow. It lives as long as the trip, gets every message about its box, and remembers the ones before.
 
-<div className="not-prose my-8 max-w-lg mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">Handler vs. Durable Reaction</div>
-  </div>
-  <div className="grid grid-cols-2 gap-px bg-border-default">
-    <div className="bg-background px-4 py-3">
-      <div className="text-[10px] font-mono uppercase tracking-widest text-foreground-muted mb-2">Plain handler</div>
-      <div className="text-xs font-medium text-foreground mb-1">Fire-and-forget</div>
-      <p className="m-0 text-[10px] text-foreground-muted leading-relaxed">Crash mid-reaction loses the in-flight work — and often the event. At-least-once delivery means the retry re-runs everything, duplicates included.</p>
-    </div>
-    <div className="bg-background px-4 py-3">
-      <div className="text-[10px] font-mono uppercase tracking-widest text-foreground-muted mb-2">Event → workflow</div>
-      <div className="text-xs font-medium text-foreground mb-1">Journaled task chain</div>
-      <p className="m-0 text-[10px] text-foreground-muted leading-relaxed">Crash resumes at the reached step; completed steps replay from the journal. Delivery is at-least-once; completed steps are never repeated.</p>
-    </div>
-  </div>
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">No manual offset management, no lost events, and no completed step processed twice. A step a crash cuts off runs again, so make its effects idempotent (<Link href="/guides/core/guarantees#tasks-run-at-least-once">Guarantees</Link>).</span>
-  </div>
-</div>
-
-### One writer per entity
-
-The hardest part of stateful event processing is concurrency: two events for the same cart arriving at once can interleave and corrupt the state. Actors remove the problem by construction — all operations for one entity are serialized through a single writer, so each operation sees the previous one's committed result. No locks, no lost updates.
-
-<div className="not-prose my-8 max-w-md mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">Concurrent Ops on cart:42, Serialized</div>
-  </div>
-  {[
-    { label: 'add_item(A)', detail: 'arrives 10:00:00.000 → applied first · total = 1', icon: '1' },
-    { label: 'add_item(B)', detail: 'arrives 10:00:00.001 → waits, then applied · total = 2', icon: '2' },
-    { label: 'checkout()', detail: 'arrives 10:00:00.002 → sees total = 2, not a race', icon: '3' },
-  ].map((row, i, arr) => (
-    <div key={i}>
-      <div className="px-4 py-2 flex items-center gap-3">
-        <span className="w-5 h-5 flex items-center justify-center text-[10px] font-mono text-foreground-muted border border-default shrink-0">{row.icon}</span>
-        <div className="flex-1">
-          <span className="text-xs font-medium font-mono text-foreground">{row.label}</span>
-          <span className="text-[10px] text-foreground-muted ml-2">{row.detail}</span>
-        </div>
-      </div>
-      {i < arr.length - 1 && (
-        <div className="flex justify-start pl-6">
-          <div className="w-px h-2 bg-border-strong" />
-        </div>
-      )}
-    </div>
-  ))}
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">Different entities (cart:42, cart:99) still run fully in parallel — only same-entity ops serialize.</span>
-  </div>
-</div>
-
-The two patterns compose: an actor operation can start a child workflow, and an event-driven workflow can invoke actor operations.
+<StepsDiagram
+  label="Three trips. A normal one: picked up, held at customs, papers sent, delivered, vaccines released. One where the box gets too warm, so a new box is sent. One where no update comes three times for 12 hours each, so the carrier is asked and in the end a new box is sent"
+  caption="Three boxes, three trips. The same workflow handles all of them."
+  columns={[
+    {
+      title: 'A normal trip',
+      steps: [
+        { title: 'Picked up', note: 'nothing to do' },
+        { title: 'Held at customs', note: 'send the papers', accent: true },
+        { title: 'Delivered', note: 'tell the hospital', accent: true },
+      ],
+    },
+    {
+      title: 'The box gets too warm',
+      failure: true,
+      steps: [
+        { title: 'Picked up', note: 'nothing to do' },
+        { title: 'Too warm', note: 'send a new box', accent: true },
+      ],
+    },
+    {
+      title: 'The box is lost',
+      failure: true,
+      steps: [
+        { title: '12 hours of silence', note: 'ask the carrier', accent: true },
+        { title: '12 more hours', note: 'ask again', accent: true },
+        { title: '12 more hours', note: 'ask, then send a new box', accent: true },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-## Patterns
+## The workflow
 
-<div className="grid md:grid-cols-2 gap-4 mt-4 not-prose">
-  <Link href="/guides/use-cases/event-driven/order-processing" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Order Processing</h3>
-    <p className="text-sm text-foreground-light">React to domain events — orders created, payments received, cancellations — with durable task chains.</p>
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/shipment.rs" region="track" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/shipment.ts" region="track" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/shipment.py" region="track" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/shipment.go" region="track" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shipments.java" region="track" />
+
+  </TabPanel>
+</Tabs>
+
+Three things make this short:
+
+- **All updates have the same event name.** The workflow gets them one after the other, in the order they arrived. An update that comes while a task runs is kept until the workflow waits again.
+- **`seen` and `silent` are normal variables.** You don't store them anywhere. After a crash, the engine gives the workflow the same updates again, and the variables get the same values. [Automatic Journaling](/guides/core/journaling#how-a-run-uses-it) explains how.
+- **Silence is handled like an update.** When 12 hours pass without one, the workflow wakes up and asks the carrier.
+
+---
+
+## Pass each message on
+
+Start the workflow when you book the shipment, with the shipment's ID as the workflow ID. Your web server then needs only the shipment ID to pass a message on:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/shipment.rs" region="receive" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/shipment.ts" region="receive" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/shipment.py" region="receive" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/shipment.go" region="receive" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shipments.java" region="receive" />
+
+  </TabPanel>
+</Tabs>
+
+Answer the carrier with "OK" only after this call has returned. From then on, the engine has the update. If the call fails, answer with an error, and most carriers send the message again later. That can bring the same message twice, and this is why the workflow skips an ID it has seen.
+
+Check that a message really comes from the carrier before you pass it on. Most carriers sign their messages for this.
+
+Here is the full file, with the example further down, in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/shipment.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/shipment.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/shipment.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/shipment.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Shipments.java).
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| The same update comes twice | The workflow sees the ID again and skips it. Customs gets the papers once. |
+| All your workers are down when an update comes | The engine keeps it. The workflow gets it when a worker is back. |
+| The engine is down | The call fails, so your web server answers with an error and the carrier tries again. |
+| An update comes before the workflow was started | The call fails, because there is no workflow with this ID. Start the workflow before you hand the box to the carrier. |
+| An update comes after the end | The call fails with "Workflow is not running". Answer with "OK", or the carrier keeps trying. If the message still matters, such as "too warm" after the delivery, tell a person. |
+| Updates come in the wrong order | The workflow takes them in the order they arrive. If a step of yours depends on the real order, send the time along and compare it. |
+
+---
+
+## When two messages mean trouble
+
+Some messages only matter together. Someone changes the password of a bank account. That is normal. Someone sends 9,000 euros. That is normal too. But if both happen within an hour, a thief may have taken over the account.
+
+So the bank starts a workflow when a password changes. It watches the account until no money has moved for an hour:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/shipment.rs" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/shipment.ts" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/shipment.py" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/shipment.go" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shipments.java" region="watch" />
+
+  </TabPanel>
+</Tabs>
+
+- **Start it with the account in the workflow ID**, such as `watch-4711`. The payment system then knows where to send the transfer.
+- **Pass on a transfer before the money leaves.** If nobody is watching the account, the call fails with `WORKFLOW_NOT_FOUND`, or with "Workflow is not running" if the watch has ended. Then the password hasn't changed lately, so let the transfer go.
+- **You don't need a table of recent password changes**, or a job that searches it every minute. The workflow waits for the second message by itself, and ends when it doesn't come.
+
+The same idea works when the second message *should* come. A customer fills a shopping cart, and no order follows within an hour. Then the time running out is the sign, and the workflow sends a reminder.
+
+---
+
+## When a workflow is not the right tool
+
+One workflow per box works well, because a trip has an end and maybe fifty updates. Other streams of messages need something else:
+
+| What you have | Use |
+| --- | --- |
+| Something with no end and many small changes, such as a shopping cart or a counter | An [actor](/guides/core/actors), which keeps the state for one key and changes it one call at a time |
+| Numbers over all messages, such as sales in the last hour | A [schedule](/guides/api/schedules) that starts a workflow every hour, which reads them from your database |
+| One message that starts a job and needs nothing after it | A [background job](/guides/use-cases/background-tasks) |
+| Every click or sensor value, thousands per second | A tool made for streams. Let it send only what needs an answer, such as "too warm", to a workflow |
+
+Every update adds a few entries to the run's journal. If one workflow gets thousands of them, [keep the journal small](/guides/core/journaling#keep-it-small).
+
+---
+
+## Next Steps
+
+<div className="grid md:grid-cols-2 gap-6 mt-8">
+  <Link href="/guides/core/events/receiving-events" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Receiving Events</h3>
+      <p className="text-sm text-foreground-light">Wait for one event or several, with or without a deadline</p>
+    </div>
   </Link>
-  <Link href="/guides/use-cases/event-driven/stateful-actors" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Stateful Actors</h3>
-    <p className="text-sm text-foreground-light">Maintain per-entity state with single-writer guarantees.</p>
-  </Link>
-  <Link href="/guides/use-cases/event-driven/stream-aggregation" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Stream Aggregation</h3>
-    <p className="text-sm text-foreground-light">Aggregate high-volume event streams over time windows with durable timers.</p>
-  </Link>
-  <Link href="/guides/use-cases/event-driven/pattern-detection" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Pattern Detection</h3>
-    <p className="text-sm text-foreground-light">Correlate multiple events over time for fraud detection, abandoned carts, and SLA monitoring.</p>
-  </Link>
-  <Link href="/guides/use-cases/event-driven/best-practices" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Best Practices</h3>
-    <p className="text-sm text-foreground-light">Design guidelines, performance characteristics, and next steps.</p>
+
+  <Link href="/guides/patterns/long-running" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Long-Running Processes</h3>
+      <p className="text-sm text-foreground-light">Reminders, deadlines and waits that last for months</p>
+    </div>
   </Link>
 </div>

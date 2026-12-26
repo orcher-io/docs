@@ -1,47 +1,120 @@
 ---
 id: 'error-handling'
-title: 'Error Handling'
-description: 'Learn how to handle errors in Orcher workflows. Understand retry policies, compensation patterns, circuit breakers, and graceful degradation strategies.'
-sidebar_label: 'Error Handling'
+title: 'Dealing with Errors'
+description: 'What Orcher does when something fails, and what your code should do.'
+sidebar_label: 'Overview'
 ---
 
-Error handling is critical for building resilient workflows. Orcher provides multiple strategies for handling failures — from automatic retries with configurable backoff policies, to the saga pattern — where you pair each step with a compensating action to undo completed work on failure — to circuit breakers that prevent cascading failures. You can also implement graceful degradation with fallback data sources, set timeouts to bound long-running operations, and route persistent failures to dead letter queues for manual inspection. This guide covers each strategy with complete examples.
+Most failures need no code from you. This page shows what the engine takes care of, and where you have to decide.
+
+| What went wrong | What happens | What you do |
+| --- | --- | --- |
+| A worker or the engine crashes | Another worker goes on from the [journal](/guides/core/journaling) | Nothing |
+| A task fails, for example because a service is down | The engine tries it again, 3 times in all by default | Choose how long to keep trying |
+| A task fails in a way that trying again can't fix | It is tried again anyway, unless you say so | Mark the error as final |
+| A task has failed for good | The workflow gets the error | Do something else, undo earlier steps, or let the workflow fail |
+
+## Keep trying for long enough
+
+The default three attempts are over in a few seconds. That is enough for a dropped connection, but not for a service that is down for a while. Give such a task more attempts and longer waits. With 16 attempts and a maximum interval of 10 minutes, the engine keeps trying for about an hour. The waits don't hold up a worker.
+
+[Task Options](/guides/core/tasks/configuration#retries) shows how to set this. A task that is tried again must be [safe to repeat](/guides/core/tasks/idempotency).
+
+## Stop when trying again can't help
+
+An expired card is still expired a second later. Mark such an error as final, and give it a name. The task then fails at once, and the workflow can use the name to choose what to do:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/errors.rs" region="handle" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/errors.ts" region="handle" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/errors.py" region="handle" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/errors.go" region="handle" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Payments.java" region="handle" />
+
+  </TabPanel>
+</Tabs>
+
+A network error is still tried again. If it fails five times, this workflow doesn't handle it, so the workflow fails too.
+
+Check the name, not the message. A message is meant for people, and someone may reword it.
+
+## Undo earlier steps
+
+If the hotel is booked and the flight then fails, someone has to cancel the hotel. The [saga pattern](/guides/patterns/saga) runs the matching undo tasks in reverse order.
+
+## When a workflow has failed
+
+A failed workflow stays failed. The engine keeps its error and its journal, so you can see what happened:
+
+```bash
+orcher workflow list -s failed
+orcher workflow get order-1001
+orcher logs workflow/order-1001 --tasks
+```
+
+```text
+ TASK ID | TYPE       | STATUS   | ATTEMPT | STARTED  | DURATION
+---------+------------+----------+---------+----------+----------
+ task-0  | ship_order | ✗ Failed | 1       | just now | 18ms
+ task-0  | ship_order | ✗ Failed | 2       | just now | 19ms
+  task-0 └─ the shipping service is down
+  task-0 └─ the shipping service is down
+```
+
+Once the cause is fixed, you can go on from where it failed. **Reset** the run to the journal entry just before the failed task was scheduled. The steps before that keep their results, and the rest runs again:
+
+```bash
+orcher workflow history order-1001 --compact
+curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/reset \
+  -H "Content-Type: application/json" \
+  -d '{"targetEventId": 1, "reason": "shipping is back"}'
+```
+
+Here entry 2 scheduled `ship_order`, so the run is reset to entry 1. See [Reset a run](/guides/api/workflows#reset-a-run).
+
+There is no separate queue of failed tasks to empty. If you want a list of your own, for example of orders that a person must look at, catch the error in the workflow and add the order to it with a task.
+
+## Good habits
+
+- **Don't write your own retry loop** in a workflow. The task's retry settings do it, and they survive a crash.
+- **Don't count failures in a global variable.** Several workers run your workflows, and each has its own copy. To protect a busy service, use a [rate limit](/guides/core/tasks/rate-limits).
+- **Don't catch every error.** Handle the ones you have a plan for, and pass the rest on, so that a real problem shows up as a failed run.
+- **Say what failed in the message**, such as the order ID. Leave out secrets, because messages are stored.
 
 ---
+
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/error-handling/retry-compensation" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Retry & Compensation</h3>
-      <p className="text-sm text-foreground-light">Automatic retry with configurable backoff, plus saga compensation patterns you compose</p>
-    </div>
-  </Link>
-
   <Link href="/guides/core/error-handling/error-codes" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
       <h3 className="text-lg font-semibold mb-2">Error Codes</h3>
-      <p className="text-sm text-foreground-light">The code vocabulary shared across SDKs, and what to branch on instead of message text</p>
+      <p className="text-sm text-foreground-light">Tell errors apart in programs that start and query workflows</p>
     </div>
   </Link>
 
-  <Link href="/guides/core/error-handling/resilience-patterns" className="no-underline">
+  <Link href="/guides/patterns/saga" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Resilience Patterns</h3>
-      <p className="text-sm text-foreground-light">Circuit breakers, graceful degradation, and timeout handling</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/error-handling/dead-letter-queue" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Dead Letter Queue</h3>
-      <p className="text-sm text-foreground-light">Route persistent failures to a DLQ for manual inspection and replay</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/error-handling/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Troubleshooting</h3>
-      <p className="text-sm text-foreground-light">Guidelines for retry policies, idempotent compensation, logging, timeouts, and common issues</p>
+      <h3 className="text-lg font-semibold mb-2">Saga Pattern</h3>
+      <p className="text-sm text-foreground-light">Undo finished steps when a later one fails</p>
     </div>
   </Link>
 </div>

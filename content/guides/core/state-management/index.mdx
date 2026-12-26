@@ -1,68 +1,124 @@
 ---
 id: 'state-management'
-title: 'State Management'
-description: 'Learn how to manage workflow state in Orcher. Understand state persistence, workflow variables, state queries, and best practices.'
-sidebar_label: 'State Management'
+title: 'Managing State'
+description: 'Keep values in a workflow, let other programs read them, and change them from outside.'
+sidebar_label: 'Managing State'
 ---
 
-State management in Orcher allows workflows to maintain persistent key-value state that survives restarts, crashes, and replays. You can store progress indicators, intermediate results, and status flags using `set_state()` and `get_state()` — and external systems can query that state in real time via registered query handlers, all without blocking the workflow.
+A workflow keeps its state in ordinary variables. You don't save them anywhere. After a crash, a worker [replays](/guides/core/journaling) the workflow, and the same code builds the same values again.
 
-### Key Characteristics
+This page shows how to let other programs read those values, and how to change them from outside.
 
-- **Durable** — State is reconstructed from the journal on replay, so it survives crashes
-- **Scoped** — Each workflow execution has its own isolated state
-- **Type-Safe** — Compile-time type checking via serialization/deserialization (JSON)
-- **Queryable** — External systems can query state through `registerQueryHandler` without blocking execution
-- **Replay-Safe** — State is consistent across first execution and replay
+## Read a running workflow
 
-<StepsDiagram
-  label="As a workflow sets status to processing, runs a task, sets progress to 75 percent and sets status to done, a query at each point reads the state as it stands there"
-  caption="A query handler reads the state as it stands when the query arrives. It does not wait for the workflow, and the workflow does not wait for it."
-  columns={[
-    {
-      title: 'The workflow',
-      steps: [
-        { title: 'set_state("status", "processing")', code: true },
-        { title: 'execute_task(work)', code: true },
-        { title: 'set_state("progress", "75%")', code: true },
-        { title: 'set_state("status", "done")', code: true },
-      ],
-    },
-    {
-      title: 'What a query reads then',
-      steps: [
-        { title: 'status: "processing"', code: true },
-        { title: 'status: "processing"', code: true },
-        { title: 'status: "processing", progress: "75%"', code: true },
-        { title: 'status: "done", progress: "75%"', code: true, accent: true },
-      ],
-    },
-  ]}
-/>
+Register a **query** to let others ask a run how far it has come. This workflow imports a list of products and counts the finished ones:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/progress.rs" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/progress.ts" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/progress.py" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/progress.go" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Imports.java" region="workflow" />
+
+  </TabPanel>
+</Tabs>
+
+`done` is a plain counter. If the worker crashes after 20 products, the next one goes through those 20 results in the journal, counts to 20 again and goes on from there.
+
+Ask for the value from any program that has a client:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/progress.rs" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/progress.ts" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/progress.py" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/progress.go" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Imports.java" region="ask" />
+
+  </TabPanel>
+</Tabs>
+
+```text
+21 of 60
+```
+
+The question goes to a worker, which answers from the workflow's variables. The workflow doesn't stop for it, and nothing is added to the journal.
+
+### Good to know about queries
+
+- **Register the query first**, before the workflow waits for anything. Until then, asking gives an error.
+- **A worker must be running.** If none is, the query fails after 10 seconds.
+- **Only open runs answer.** When a run has ended, read its [result](/guides/core/workflows/lifecycle#check-on-a-run) instead.
+- **Only read in a query.** Don't change variables or run tasks in it.
+
+## Change a running workflow
+
+Send it an [event](/guides/core/events). The workflow waits for the event and changes its own variables, and because the event is in the journal, the change is still there after a crash. [Event Patterns](/guides/core/events/patterns) shows a workflow that can be paused and resumed this way.
+
+## Values by key
+
+The workflow context can also keep values by name, with `set_state` and `get_state` (`setState` and `getState` in TypeScript and Java, `SetState` and `GetState` in Go). Use it when a query is written outside the workflow function and can't see its variables.
+
+These values live in memory too, and replay builds them again. They aren't stored in the database, and only a query can show them to other programs. There are examples for [Rust](/guides/sdk/rust/workflows#queries-updates-and-workflow-state), [TypeScript](/guides/sdk/typescript/workflows#queries-and-state), [Python](/guides/sdk/python/workflows#state-queries-and-updates), [Go](/guides/sdk/go/workflows#queries-updates-and-workflow-state) and [Java](/guides/sdk/java/workflows#queries-updates-and-workflow-state).
+
+## Rules that keep state correct
+
+- **Build it only from the input, step results and events.** A value from the system clock or a global variable can differ on replay. [Determinism Rules](/guides/core/workflows/determinism) has the full list.
+- **Don't share it between runs.** Each run has its own variables. For state that many runs use, or that lives on after them, use an [actor](/guides/core/actors) or your own database.
+- **Hand it over when you restart fresh.** The new run starts with an empty journal, so pass what it needs as its input.
+- **Think about who can ask.** Anyone who can use the engine can run a query, so don't return secrets from one.
 
 ---
 
-## Explore State Management
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/state-management/basics" className="no-underline">
+  <Link href="/guides/core/events" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Setting & Getting State</h3>
-      <p className="text-sm text-foreground-light">Learn how to set, get, and persist state values across workflow executions and replays.</p>
+      <h3 className="text-lg font-semibold mb-2">Handling Events</h3>
+      <p className="text-sm text-foreground-light">Send values to a running workflow</p>
     </div>
   </Link>
 
-  <Link href="/guides/core/state-management/patterns" className="no-underline">
+  <Link href="/guides/core/actors" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">State Patterns</h3>
-      <p className="text-sm text-foreground-light">Common patterns for progress tracking, status machines, query handlers, and state vs variables.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/core/state-management/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Performance</h3>
-      <p className="text-sm text-foreground-light">Guidelines for descriptive keys, typed state, performance optimization, and troubleshooting.</p>
+      <h3 className="text-lg font-semibold mb-2">Actors</h3>
+      <p className="text-sm text-foreground-light">Keep state that outlives a single run</p>
     </div>
   </Link>
 </div>

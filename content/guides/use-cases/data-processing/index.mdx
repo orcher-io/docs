@@ -1,113 +1,259 @@
 ---
 id: 'data-processing'
-title: 'Data Pipelines & ETL'
-description: 'Build high-performance, reliable data pipelines with Orcher. Process millions of records with durable execution, automatic checkpointing, and parallel processing.'
-sidebar_label: 'Data Pipelines & ETL'
+title: 'Data Pipelines'
+description: 'Load files every night, copy changes every few minutes, and move huge tables, without losing or repeating work'
+sidebar_label: 'Data Pipelines'
 ---
 
-Data pipelines are one of the strongest use cases for durable workflow orchestration. Orcher lets you write ETL logic as regular async functions with automatic checkpointing at every task boundary — no duplicate processing, no manual state management.
+A company has 300 shops. Every night, each shop sends a file with what it sold that day. At seven in the morning, the buyers look at the numbers and order fresh food for the next day.
 
-### Checkpointed by default
+Most nights are fine. But one night, three files are broken, and someone has to repair them. Another night, the server crashes when half of the shops are done. If the buyers see only half of the sales, they order too little, and the shelves stay empty.
 
-Every batch you process through `execute_task` is journaled in PostgreSQL. If your pipeline crashes midway through a million records, it resumes from the exact batch where it left off — completed batches replay from the journal instead of re-running.
+A script that starts at two in the morning can load the files. It can't wait for a person, and after a crash it doesn't know what is done. A workflow can do both.
 
-<div className="not-prose my-8 max-w-md mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">Durable Batch Pipeline</div>
-  </div>
-  {[
-    { label: 'Batch 001', detail: 'Processed — journaled', icon: '✓', state: 'done' },
-    { label: 'Batch 002', detail: 'Processed — journaled', icon: '✓', state: 'done' },
-    { label: 'Batch 003', detail: 'Worker crashed mid-batch', icon: '✗', state: 'crash' },
-    { label: 'Batch 003', detail: 'Retried — resumes exactly here', icon: '↻', state: 'resume' },
-    { label: 'Batch 004', detail: 'Pending', icon: '○', state: 'pending' },
-  ].map((step, i, arr) => (
-    <div key={i}>
-      <div className={`px-4 py-2 flex items-center gap-3 ${step.state === 'crash' ? 'bg-red-500/5' : ''} ${step.state === 'resume' ? 'bg-surface-75' : ''}`}>
-        <span className={`w-5 h-5 flex items-center justify-center text-[10px] shrink-0 ${step.state === 'crash' ? 'text-red-400' : 'text-foreground-muted'}`}>{step.icon}</span>
-        <div className="flex-1">
-          <span className="text-xs font-medium text-foreground">{step.label}</span>
-          <span className="text-[10px] text-foreground-muted ml-2">{step.detail}</span>
-        </div>
-      </div>
-      {i < arr.length - 1 && (
-        <div className="flex justify-start pl-6">
-          <div className="w-px h-2 bg-border-strong" />
-        </div>
-      )}
-    </div>
-  ))}
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">Batches 001–002 are never re-executed — their results replay from the journal.</span>
-  </div>
-</div>
-
-### Parallel where it counts
-
-Combine checkpointing with fan-out/fan-in to process partitions concurrently: a parent workflow fans out one child task per partition, workers pull them in parallel, and the parent gathers the results before loading.
-
-<div className="not-prose my-8 max-w-md mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">Fan-Out / Fan-In ETL</div>
-  </div>
-  <div className="px-4 py-3 flex flex-col items-center gap-1">
-    <div className="border px-4 py-1.5 text-xs font-medium text-foreground">Extract</div>
-    <div className="text-[10px] text-foreground-muted leading-none py-0.5">▼ fan-out</div>
-    <div className="grid grid-cols-3 gap-2 w-full">
-      {['Partition A', 'Partition B', 'Partition C'].map((p) => (
-        <div key={p} className="border border-dashed px-2 py-1.5 text-center">
-          <div className="text-[10px] font-medium text-foreground">{p}</div>
-          <div className="text-[9px] text-foreground-muted">transform</div>
-        </div>
-      ))}
-    </div>
-    <div className="text-[10px] text-foreground-muted leading-none py-0.5">▼ fan-in</div>
-    <div className="border px-4 py-1.5 text-xs font-medium text-foreground">Aggregate & Load</div>
-  </div>
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">Each partition is an independent, journaled task — one failure retries alone.</span>
-  </div>
-</div>
-
-Multi-source aggregation runs each source as a child workflow, scheduled syncs use durable timers instead of external cron — and all of it is backed by a single PostgreSQL instance.
+<StepsDiagram
+  label="One night: load 300 shops at the same time, wait up to two hours for the data team to repair broken files, load only those files again, then publish all shops at once and tell the buyers"
+  caption="On a good night, the two steps in the middle are left out."
+  columns={[
+    {
+      title: 'One night',
+      steps: [
+        { title: 'Load 300 files', note: 'all at the same time' },
+        { title: 'Wait for repairs', note: 'only if files are broken, up to 2 hours', accent: true },
+        { title: 'Load the repaired files', note: 'only those', accent: true },
+        { title: 'Publish', note: 'all shops at once' },
+        { title: 'Tell the buyers', note: 'and name the missing shops' },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-### Patterns
+## The workflow
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/nightly_sales.rs" region="nightly" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/nightly-sales.ts" region="nightly" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/nightly_sales.py" region="nightly" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/nightly_sales.go" region="nightly" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/NightlySales.java" region="nightly" />
+
+  </TabPanel>
+</Tabs>
+
+The workflow does three things that a simple script does not:
+
+- **One broken file doesn't stop the night.** Each shop has its own task. When a task has failed for good, the workflow notes the shop and goes on with the others.
+- **It waits for people.** The data team repairs the files and [sends the event](/guides/core/events/receiving-events#send-the-event) `repaired`. If nobody answers in two hours, the workflow goes on, and the buyers are told which shops are missing.
+- **The buyers never see half a night.** The files go into a draft table first. The workflow copies the day to the real table when everything is loaded.
+
+---
+
+## Make each load safe to repeat
+
+A worker can crash after it saved the rows of a shop, and before the engine heard about it. The task then runs again. If it only added rows, that shop's sales would count twice. So it deletes the rows of this shop and day first:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/nightly_sales.rs" region="load" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/nightly-sales.ts" region="load" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/nightly_sales.py" region="load" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/nightly_sales.go" region="load" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/NightlySales.java" region="load" />
+
+  </TabPanel>
+</Tabs>
+
+Two kinds of errors need two answers:
+
+- **A few bad rows are normal.** Someone typed a price below zero. Put these rows aside, load the rest, and let a person look at them later.
+- **A file that makes no sense is an error.** Let the task fail. Orcher tries it again, which helps if the file was still being sent, and after five tries the workflow asks the data team.
+
+Here is the full file, with the examples further down, in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/nightly_sales.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/nightly-sales.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/nightly_sales.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/nightly_sales.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/NightlySales.java). One of its shops is `lagos`, and its file is always broken, so you can see what happens then. Shorten the two hours before you try it.
+
+---
+
+## Start it every night
+
+A schedule in the engine starts the workflow, so you don't need a cron server:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/schedules \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "nightly-sales",
+    "cronExpression": "0 2 * * *",
+    "timezone": "Europe/Oslo",
+    "taskTemplate": { "workflowType": "nightly_sales", "taskQueue": "sales", "input": "yesterday" }
+  }'
+```
+
+A schedule gives every run the same input, here `"yesterday"`. The first task turns this into a date. The engine keeps the result, so the whole run works on the same day, even if it goes on past midnight.
+
+This also helps when an old day has to be loaded again, because you can start the same workflow with a date:
+
+```bash
+orcher workflow start nightly_sales --task-queue sales --input '"2026-12-01"'
+```
+
+If the last night is still running when the next one should start, the engine skips the new start. [Overlap policy](/guides/api/schedules#overlap-policy) has the other choices.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| A worker crashes when 100 of 300 shops are done | Another worker loads the other 200. The 100 are not loaded again. |
+| A worker crashes in the middle of a file | Only that file is loaded again. |
+| The database is down for a minute | Each task tries again on its own, after a longer pause each time. |
+| All your workers are down at two in the morning | The engine starts the run anyway. It waits in the queue until a worker is back. |
+| The data team is asleep | After two hours the workflow publishes what it has, and says what is missing. |
+| A file is repaired the next day | Start the workflow with that date. It replaces the whole day. |
+
+---
+
+## Copy only what changed
+
+Some data can't wait for the night. When the head office changes a price, the shops need it within minutes. Copying all prices every five minutes would be a waste, so this workflow copies only the changes since the last time:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/nightly_sales.rs" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/nightly-sales.ts" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/nightly_sales.py" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/nightly_sales.go" region="sync" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/NightlySales.java" region="sync" />
+
+  </TabPanel>
+</Tabs>
+
+The main database gives each change a number, one higher than the last. The workflow remembers the number of the last change it copied. This **position** is a normal variable. After a crash it is still there, and no change is skipped.
+
+- **Start this workflow once.** Between two rounds it sleeps, and doesn't take up a worker. A slow round only moves the next one, so two rounds never run at the same time.
+- **Look back a little if you use a time instead of a number.** A change can be saved a moment after others with a later time. Read the last few minutes again each round, and make sure that copying a change twice does no harm.
+- **It starts fresh once a day.** Each round adds to the run's [journal](/guides/core/journaling#keep-it-small). The new run has the same workflow ID, takes over the position, and starts with an empty journal.
+
+---
+
+## Move a huge table
+
+The company also wants to move ten years of old sales to a new database. That is 40 million rows, too many for one task. This workflow moves them in batches of 10,000:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/nightly_sales.rs" region="move" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/nightly-sales.ts" region="move" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/nightly_sales.py" region="move" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/nightly_sales.go" region="move" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/NightlySales.java" region="move" />
+
+  </TabPanel>
+</Tabs>
+
+If a worker crashes after 30 million rows, the next one goes on with the batch that was running. The finished batches are not copied again.
+
+- **Ask for rows after the last ID.** Skipping the first 30 million rows each time gets slower with every batch.
+- **How large should a batch be?** Start with one that takes a few seconds. A larger batch means fewer steps, but more work to repeat after a failure.
+- **To go faster**, cut the IDs into ranges, such as one for each year. Start a workflow for each range, and let it stop at the end of its range.
+
+---
+
+## When there is more data
+
+- **The data stays out of the workflow.** Pass the name of a file or a shop, and let the task read it. Inputs and results are kept in the run's [journal](/guides/core/journaling#keep-it-small), which should stay small.
+- **One huge file.** Cut it into parts, and load them at the same time like the shops, or one after the other like the old sales.
+- **Thousands of files.** [Very long lists](/guides/patterns/fan-out-fan-in#very-long-lists) shows how to group them.
+- **A database that can't take 300 loads at once.** Set a [rate limit](/guides/core/tasks/rate-limits). It holds for all your workers together.
+
+Orcher decides what runs, when, and what happens after a failure. It doesn't move or join the data itself. For heavy work, let a task start the query in your data warehouse and wait for it.
+
+---
+
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/use-cases/data-processing/batch-processing" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Batch Processing</h3>
-      <p className="text-sm text-foreground-light">Break large datasets into manageable chunks with automatic checkpointing at every task boundary.</p>
+  <Link href="/guides/patterns/fan-out-fan-in" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Fan-Out/Fan-In</h3>
+      <p className="text-sm text-foreground-light">Run a task for each item in a list, and collect the results</p>
     </div>
   </Link>
 
-  <Link href="/guides/use-cases/data-processing/parallel-etl" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Parallel ETL</h3>
-      <p className="text-sm text-foreground-light">Process data in parallel with fan-out/fan-in patterns for maximum throughput.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/data-processing/scheduled-sync" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Scheduled Sync</h3>
-      <p className="text-sm text-foreground-light">Incremental data sync using change data capture patterns with durable timers.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/data-processing/data-validation" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Data Validation</h3>
-      <p className="text-sm text-foreground-light">Validate, transform, and quarantine data with configurable rules and error handling.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/data-processing/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Performance</h3>
-      <p className="text-sm text-foreground-light">Production tips, performance optimization, and real-world examples for data pipelines.</p>
+  <Link href="/guides/api/schedules" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Schedules</h3>
+      <p className="text-sm text-foreground-light">Time zones, pausing, and the runs a schedule has started</p>
     </div>
   </Link>
 </div>

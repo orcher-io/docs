@@ -1,7 +1,12 @@
 // Derived from https://github.com/supabase/supabase; modified by The Orcher Authors. See NOTICE.
 import { cn, IconGitHubSolid } from 'ui'
 
-import { GITHUB_DISCUSSIONS_URL, GITHUB_DOCS_ISSUES_URL, GITHUB_ORG_URL } from '~/lib/constants'
+import {
+  DISCORD_URL,
+  GITHUB_DISCUSSIONS_URL,
+  GITHUB_DOCS_ISSUES_URL,
+  GITHUB_ORG_URL,
+} from '~/lib/constants'
 
 const linkClassName = 'text-xs text-foreground-lighter hover:underline'
 
@@ -15,6 +20,9 @@ const Footer = ({ className }: { className?: string }) => (
           </a>
           <a href={GITHUB_DISCUSSIONS_URL} className={linkClassName}>
             Discussions
+          </a>
+          <a href={DISCORD_URL} className={linkClassName}>
+            Discord
           </a>
           <a href={GITHUB_DOCS_ISSUES_URL} className={linkClassName}>
             Report a docs issue

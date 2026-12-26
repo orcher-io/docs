@@ -53,27 +53,26 @@ A key has no limits until you set them on the namespace:
 | `rate_limit.<key>.tokens_per_minute` | Tokens used per minute, as your workflows and tasks report them |
 | `rate_limit.<key>.max_in_flight` | Tasks running at once |
 
-Engine 0.7.17 takes these settings only over gRPC. With [grpcurl](https://github.com/fullstorydev/grpcurl):
+Send the ones to change:
 
 ```bash
-git clone --depth 1 https://github.com/orcher-io/protos.git
-
-grpcurl -plaintext -import-path protos/proto -proto namespace_service.proto \
+curl -X PUT http://localhost:8080/api/v1/namespaces/default \
+  -H "Content-Type: application/json" \
   -d '{
-    "name": "default",
     "data": {
       "rate_limit.openai.requests_per_minute": "500",
       "rate_limit.openai.tokens_per_minute": "200000"
     }
-  }' \
-  localhost:50051 orcher.v1.NamespaceService/UpdateNamespace
+  }'
 ```
 
-For an engine with TLS and API keys, leave out `-plaintext` and add `-H "authorization: Bearer $ORCHER_API_KEY"`. The key needs the `namespaces:manage` scope.
+- **Values are strings.** The engine refuses a value that isn't a number above 0, and a name that isn't in the table. `max_in_flight` must be a whole number.
+- **Settings you leave out stay as they are.** To remove a limit, set it to `null`. The answer shows what is set now.
+- **The engines pick up a change within about 5 seconds.** No restart is needed.
 
-- Values are strings. A value that isn't a number above 0 is ignored.
-- Each call **replaces all the settings** of the namespace, so always send the full list. The answer shows what is set now.
-- The engines pick up a change within about 5 seconds.
+With [API keys](/guides/api/authentication), add `-H "Authorization: Bearer $ORCHER_API_KEY"`. The key needs the `namespaces:manage` scope.
+
+This needs engine 0.7.19. Older engines answer 200 but don't set the limits.
 
 ## What the task does
 
@@ -115,7 +114,7 @@ The task has two things to tell the engine: that the provider refused the call, 
 
 - **A full minute can be used at once.** With 10 requests per minute, the first 10 tasks start together, and then one starts every 6 seconds.
 - **One task can go over the token limit.** A task starts as long as any tokens are left, even if it expects to use more. The tasks after it wait longer.
-- **`max_in_flight` isn't exact.** In a test on engine 0.7.17, a limit of 1 sometimes let 4 tasks run at once. Don't use it to protect something that breaks when two tasks run together. An [actor](/guides/core/actors)'s exclusive operations run one at a time.
+- **`max_in_flight` is exact with one engine.** With several, they can pass it by up to one task for each engine. Engines before 0.7.18 can pass it even alone. For something that breaks when two tasks run together, use an [actor](/guides/core/actors) instead: its exclusive operations run one at a time.
 - **Several engines share a limit.** Each takes an equal part of it, so the limit is used in full only when tasks reach all engines.
 
 ---

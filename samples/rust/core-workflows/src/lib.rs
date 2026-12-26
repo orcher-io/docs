@@ -1,9 +1,24 @@
 //! The first workflow a reader writes, and the client that starts it.
 
+pub mod claims;
+pub mod customer_file;
+pub mod error_codes;
+pub mod errors;
 pub mod event_patterns;
 pub mod events;
+pub mod fan_out;
+pub mod flights;
+pub mod hiring;
+pub mod meals;
+pub mod nightly_sales;
+pub mod office;
 pub mod patterns;
+pub mod progress;
+pub mod renewal;
+pub mod saga;
+pub mod shipment;
 pub mod status;
+pub mod videos;
 
 // [start:define]
 use orcher_sdk::prelude::*;

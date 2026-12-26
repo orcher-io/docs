@@ -22,7 +22,7 @@ async def invoice(ctx: WorkflowContext, customer: str) -> dict:
     if ctx.time.elapsed() >= timedelta(days=30):
         await ctx.execute_task(send_reminder, email=f"{customer}@example.com")
 
-    if not ctx.replaying:
+    if not ctx.is_replaying:
         log.info("invoice %s sent for review to %s", number, reviewer)
 
     return {"number": number, "issued_at": issued_at.isoformat(), "reviewer": reviewer}

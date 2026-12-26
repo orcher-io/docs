@@ -1,28 +1,43 @@
 ---
 id: data-engineers-learning-path
 title: 'Learning Path: Data Engineers'
-description: 'Build reliable, high-performance data pipelines with Orcher. Learn batch processing, incremental sync, CDC, parallel ETL, and error handling patterns with automatic checkpointing: completed steps are never repeated.'
+description: 'Build data pipelines that go on after a crash, wait for people, and never load a batch twice'
 sidebar_label: 'Data Engineers'
 ---
 
-Orcher gives data engineers durable execution backed by PostgreSQL — no message broker and no separate scheduler to run. Every step in your pipeline is automatically journaled, so if a server crashes at record 847,392 of a million-row import, execution resumes at 847,393. Completed tasks are replayed from the journal rather than re-executed, so recovery never repeats finished work — make external writes idempotent so a task retried before recording its result stays safe. This guide walks you through the patterns that matter most for data engineering: batch processing, incremental sync, CDC, parallel fan-out, and production error handling.
+A job loads a million rows, and the server dies at row 850,000. Do you start again from the beginning? Do you know which rows are saved? And who finds out that it stopped?
+
+With Orcher, the job is a workflow, and each batch is a task. The engine writes down every task that is done. After a crash, another worker goes on with the batch that was running, and the finished ones are not repeated.
 
 <div className="not-prose my-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
-  <div><span className="text-foreground-muted">Prerequisites</span> <span className="text-foreground">Basic SQL, any programming language</span></div>
-  <div><span className="text-foreground-muted">Time to complete</span> <span className="text-foreground">2–3 hours</span></div>
-  <div><span className="text-foreground-muted">You'll build</span> <span className="text-foreground">A crash-safe, parallel ETL pipeline</span></div>
+  <div><span className="text-foreground-muted">You need</span> <span className="text-foreground">Basic SQL and one of the five languages</span></div>
+  <div><span className="text-foreground-muted">Time</span> <span className="text-foreground">About an hour</span></div>
 </div>
+
+## What replaces what
+
+| What you have today | With Orcher |
+| --- | --- |
+| A cron job that starts the load | A [schedule](/guides/api/schedules) |
+| A table that says how far the load got | The run's [journal](/guides/core/journaling) |
+| A script that you start again by hand after a crash | Nothing. The run goes on by itself. |
+| Retry loops around calls to other systems | A [retry policy](/guides/core/tasks/configuration#retries) on the task |
+| A scheduler that starts step two after step one | A [workflow](/guides/core/workflows), which is normal code with loops and conditions |
+| An email that asks someone to repair a file, and a second script for afterwards | A workflow that [waits for the answer](/guides/core/events/receiving-events) and goes on |
+
+Your databases, your files and your SQL stay where they are. Orcher doesn't move or join the data itself. It decides what runs, when, and what happens after a failure. For heavy work, let a task start the query in your data warehouse and wait for it.
+
+One thing stays your job. A task can run a second time if a worker crashes at the wrong moment, so [every write must be safe to repeat](/guides/core/tasks/idempotency). The examples show how.
 
 ## The path
 
-Four parts, each building on the last — from a first checkpointed pipeline to a production deployment. Follow them in order, or jump to the stage that matches what you're building.
+If you are new to Orcher, read [Understanding Orcher](/guides/core/understanding) first, and run the [quickstart](/guides/getting-started/quickstart). Then follow these pages in order, or go to the one that fits your work.
 
 <div className="not-prose my-8 max-w-2xl mx-auto">
   {[
-    { n: '01', href: '/guides/learning/data-engineers/etl-pipelines', title: 'ETL Pipelines & Checkpointing', body: 'Your first pipeline. Extract → transform → load as journaled tasks, and crash recovery you get for free.', learn: 'the checkpoint model' },
-    { n: '02', href: '/guides/learning/data-engineers/batch-processing', title: 'Batch & Incremental Processing', body: 'Chunk millions of rows, sync only what changed with cursor pagination, and capture changes with CDC.', learn: 'batching · incremental sync · CDC' },
-    { n: '03', href: '/guides/learning/data-engineers/parallel-processing', title: 'Parallel Processing & Error Handling', body: 'Fan out across workers for throughput, handle partial failures, and schedule recurring pipelines.', learn: 'fan-out · errors · schedules' },
-    { n: '04', href: '/guides/learning/data-engineers/production', title: 'Production Best Practices', body: 'Tune performance, add monitoring, and deploy with confidence.', learn: 'performance · monitoring · deploy' },
+    { n: '01', href: '/guides/learning/data-engineers/etl-pipelines', title: "Import a Customer's File", body: 'Check a file with a million rows, ask the customer about the bad ones, save it in batches, and undo it.', learn: 'batches · progress · undo' },
+    { n: '02', href: '/guides/use-cases/data-processing', title: 'Data Pipelines', body: 'Load the files of 300 shops every night, copy only what changed, and move 40 million rows to a new database.', learn: 'parallel · schedules · sync' },
+    { n: '03', href: '/guides/learning/data-engineers/production', title: 'Going to Production', body: 'What to check before the first real run, and how to notice that data is missing or late.', learn: 'checks · alerts · speed' },
   ].map((s, i, arr) => (
     <div key={s.n}>
       <Link href={s.href} className="no-underline group flex gap-4 border p-5 hover:bg-surface-75 transition-colors">
@@ -41,5 +56,3 @@ Four parts, each building on the last — from a first checkpointed pipeline to 
     </div>
   ))}
 </div>
-
-Every pattern here has a reference companion in the [Data Pipelines & ETL](/guides/use-cases/data-processing) use-case guide — this path is the guided walk-through; that section is the deep dive to return to.

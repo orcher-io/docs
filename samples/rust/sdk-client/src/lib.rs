@@ -130,9 +130,11 @@ pub async fn start_once(client: &Client, order_id: &str) -> Result<WorkflowHandl
             run_id,
             ..
         })) => {
-            client
-                .get_workflow_handle_with_run_id(workflow_id, run_id)
-                .await
+            let handle = client.get_workflow_handle(workflow_id).await?;
+            Ok(match run_id {
+                Some(run_id) => handle.for_run(run_id),
+                None => handle,
+            })
         }
         Err(e) => Err(e),
     }
@@ -172,7 +174,10 @@ pub async fn work_with_a_handle(client: &Client) -> Result<()> {
 
     // Deliver an event to `ctx.wait_for_event("approval")`.
     handle
-        .send_event("approval", serde_json::json!({ "approved": true, "approver": "kim" }))
+        .send_event(
+            "approval",
+            serde_json::json!({ "approved": true, "approver": "kim" }),
+        )
         .await?;
 
     // Run a query handler. The SDK sends the argument, but a Rust workflow's
@@ -191,7 +196,9 @@ pub async fn work_with_a_handle(client: &Client) -> Result<()> {
 
     // Wait for the result, but give up waiting after five minutes. The
     // workflow keeps running either way.
-    let output: OrderOutput = handle.result_with_timeout(std::time::Duration::from_secs(300)).await?;
+    let output: OrderOutput = handle
+        .result_with_timeout(std::time::Duration::from_secs(300))
+        .await?;
     println!("{} finished: {}", output.order_id, output.status);
     Ok(())
 }
@@ -241,16 +248,16 @@ pub async fn running_orders(client: &Client) -> Result<Vec<String>> {
 // [end:list]
 
 // [start:errors]
-use orcher_sdk::error::WorkflowError;
-
-pub async fn report(handle: &WorkflowHandle) {
+pub async fn report(handle: &WorkflowHandle) -> Result<()> {
     match handle.result::<OrderOutput>().await {
         Ok(output) => println!("{} {}", output.order_id, output.status),
-        Err(Error::Workflow(WorkflowError::Canceled)) => println!("cancelled"),
-        Err(Error::Workflow(WorkflowError::NotFound { workflow_id, .. })) => {
-            println!("no workflow {workflow_id}")
-        }
-        Err(e) => println!("failed [{}]: {e}", e.code()),
+        Err(e) if e.code() == ErrorCode::WorkflowNotFound => println!("no such workflow"),
+        Err(e) if e.code() == ErrorCode::WorkflowExecutionFailed => println!("failed: {e}"),
+        Err(e) if e.code() == ErrorCode::WorkflowCanceled => println!("cancelled"),
+        // Another try may work, for example once the engine is back.
+        Err(e) if e.is_retryable() => println!("try again later: {e}"),
+        Err(e) => return Err(e),
     }
+    Ok(())
 }
 // [end:errors]

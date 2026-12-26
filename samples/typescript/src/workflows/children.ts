@@ -18,11 +18,11 @@ export const parent = workflow({
   name: 'parent',
   run: async (ctx: WorkflowContext, order: Order): Promise<string> => {
     // Start the child and wait for its result.
-    return ctx.executeChildWorkflow<string>('shipOrder', order.orderId, {
-      workflowId: `ship-${order.orderId}`,
-      timeout: Duration.fromHours(1),
-      parentClosePolicy: ParentClosePolicy.ABANDON, // keep running if the parent ends
-    });
+    return ctx
+      .executeChildWorkflow<string>('shipOrder', order.orderId)
+      .workflowId(`ship-${order.orderId}`)
+      .executionTimeout(Duration.fromHours(1))
+      .orphanPolicy(ParentClosePolicy.ABANDON); // keep running if the parent ends
   },
 });
 // [end:execute-child]

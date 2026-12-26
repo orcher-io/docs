@@ -73,7 +73,7 @@ curl "http://localhost:8080/api/v1/namespaces?limit=100"
 
 ## Change a namespace
 
-`description` and `retentionDays` can change. What you leave out stays as it is.
+`description`, `retentionDays` and `data` can change. What you leave out stays as it is.
 
 ```bash
 curl -X PUT http://localhost:8080/api/v1/namespaces/staging \
@@ -81,11 +81,22 @@ curl -X PUT http://localhost:8080/api/v1/namespaces/staging \
   -d '{"retentionDays": 7}'
 ```
 
+`data` holds settings that the engine reads, such as [rate limits](/guides/core/tasks/rate-limits#set-the-limits), and any keys of your own. A string sets a key, and `null` removes it:
+
+```bash
+curl -X PUT http://localhost:8080/api/v1/namespaces/staging \
+  -H "Content-Type: application/json" \
+  -d '{"data": {"rate_limit.openai.max_in_flight": "3", "team": null}}'
+```
+
+Changing `data` this way needs engine 0.7.19.
+
 ## How long runs are kept
 
-The engine deletes a run some time after it ends, 90 days [by default](/guides/operations/storage/operations#automatic-clean-up). `retentionDays` gives a namespace its own period instead, shorter or longer. Open runs are never deleted.
+The engine deletes a run some time after it ends, 90 days [by default](/guides/operations/storage#automatic-clean-up). `retentionDays` gives a namespace its own period instead, shorter or longer. Open runs are never deleted.
 
-- **With a shorter period, some data stays longer than the run.** In engine 0.7.18, the run itself goes after the namespace's period. Its journal and its task records, which hold the inputs and results, go after the engine's `journal_entries` and `task_executions` limits. If data must be gone sooner, lower those too.
+- **The whole run goes together.** Its journal and its task records, which hold the inputs and results, are deleted with it, except for [one table in engine 0.7.20](/guides/operations/storage#automatic-clean-up). Before engine 0.7.19, they stayed until the engine's own `journal_entries` and `task_executions` limits.
+- **The longest period is 36,500 days.** The engine refuses more.
 - **To go back to the engine's period**, set `retentionDays` to 0. The answer then has no `retentionDays`.
 - **`retentionPeriodDays` is an older field.** The engine still returns it, but ignores it when you create a namespace. Read and set `retentionDays`.
 - **After an upgrade to engine 0.7.18, set the period again.** Older engines stored a period and never applied it, so 0.7.18 starts every namespace on the engine's own.

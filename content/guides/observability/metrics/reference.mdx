@@ -5,7 +5,7 @@ description: 'The Prometheus metrics that the Orcher engine reports, with their 
 sidebar_label: 'Metric Reference'
 ---
 
-These are the metrics engine 0.7.17 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
+These are the metrics engine 0.7.19 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
 
 Counters start from zero when an engine restarts, and each engine counts only its own work. Add them up across engines. `orcher_workflows_executing` and the two `oldest_ready` gauges come from the shared database, so every engine reports the same number. Use `max` for those.
 
@@ -15,7 +15,7 @@ Counters start from zero when an engine restarts, and each engine counts only it
 | --- | --- | --- | --- |
 | `orcher_workflows_executing` | Gauge | `namespace`, `workflow_type` | Open runs, counted in the database at each scrape |
 | `orcher_workflows_oldest_ready_seconds` | Gauge | `namespace` | Age of the oldest run that is ready but not picked up by a worker |
-| `orcher_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | Time from the start of a run to a worker taking it. A run that is taken again later counts again, still from its start, so this isn't the wait of a task |
+| `orcher_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | How long a run waited for a worker each time it was ready to continue. Time spent sleeping doesn't count. Before engine 0.7.19, this was measured from the start of the run |
 | `orcher_workflows_completed_total` | Counter | `namespace`, `workflow_type` | Runs that completed |
 | `orcher_workflows_failed_total` | Counter | `namespace`, `workflow_type` | Runs whose workflow failed |
 | `orcher_stale_completions_total` | Counter | `namespace` | Answers refused because the worker no longer held the run |
@@ -29,6 +29,7 @@ Counters start from zero when an engine restarts, and each engine counts only it
 | `orcher_tasks_completed_total` | Counter | `namespace`, `task_type` | Tasks that completed |
 | `orcher_tasks_failed_total` | Counter | `namespace`, `task_type` | Tasks that failed |
 | `orcher_task_duration_seconds` | Histogram | `namespace`, `task_type` | How long tasks ran |
+| `orcher_task_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | How long each attempt of a task waited for a worker, once it was due. The wait before a retry doesn't count. Needs engine 0.7.19 |
 | `orcher_tasks_oldest_ready_seconds` | Gauge | `namespace` | Age of the oldest task that is ready but not picked up |
 
 ## Polling
@@ -92,8 +93,8 @@ Reported only with [clustering](/guides/operations/orchestrator/high-availabilit
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
 | `orcher_info` | Gauge | `version` | Always 1. The label has the engine version |
-| `orcher_ready` | Gauge | none | 1 if the engine takes requests |
-| `orcher_live` | Gauge | none | 1 if the engine is alive |
+| `orcher_ready` | Gauge | none | 1 if the engine takes requests, as `/health/ready` says |
+| `orcher_live` | Gauge | none | 1 if the engine is alive, as `/health/live` says |
 | `orcher_system_healthy` | Gauge | none | 1 if every part of the engine is healthy |
 
 ## Next steps

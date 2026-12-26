@@ -9,3 +9,4 @@ publish.workspace = true
 orcher-sdk.workspace = true
 serde.workspace = true
 tokio.workspace = true
+futures.workspace = true

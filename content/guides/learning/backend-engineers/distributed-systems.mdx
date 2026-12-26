@@ -53,7 +53,7 @@ Three things to decide for each step:
 
 Until the compensations are done, other systems can see the half-finished state. A saga is not isolated like a transaction. If that is a problem, reserve first and confirm at the end, when the service allows it.
 
-[Saga patterns](/guides/patterns/saga) covers more forms, such as steps that run in parallel.
+The [saga pattern](/guides/patterns/saga) page shows a saga that adds each compensation first, and what happens when you cancel one.
 
 ## Wait for a person
 
@@ -121,7 +121,7 @@ Orcher never goes on without its database. It would rather stop than lose track 
 
 ## The journal is not your event store
 
-If you know event sourcing, the journal looks familiar: it is a list of events, and the state is rebuilt from it. But it belongs to the engine. It holds the steps of a run, not the history of your business, and finished runs are [deleted after a time](/guides/operations/storage/operations#automatic-clean-up).
+If you know event sourcing, the journal looks familiar: it is a list of events, and the state is rebuilt from it. But it belongs to the engine. It holds the steps of a run, not the history of your business, and finished runs are [deleted after a time](/guides/operations/storage#automatic-clean-up).
 
 If you need to know next year who approved an order, save that in your own database, in a task.
 

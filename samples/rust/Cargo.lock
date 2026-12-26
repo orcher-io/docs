@@ -1234,9 +1234,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk"
-version = "0.18.7"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "296a74b673debb4671c6d1c45a7a082799e123d348a33a312f3498b887d99cca"
+checksum = "4f4bf5111ea984d3a24a1c91ecaf571d7f02bfb71f9b23e5a8164c8cd44bae04"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1297,9 +1297,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-macros"
-version = "0.18.7"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4fdb080a2dfef1f06086a62b12905f32e2467fe1344ab046780e6a032edfa204"
+checksum = "361a00d193c865086af13f969dd79208a8dcd397e978c45c32bf14b1587743ca"
 dependencies = [
  "ctor",
  "darling",
@@ -1726,12 +1726,14 @@ dependencies = [
  "orcher-sdk",
  "serde",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
 name = "sample-core-workflows"
 version = "0.0.0"
 dependencies = [
+ "futures",
  "orcher-sdk",
  "serde",
  "tokio",

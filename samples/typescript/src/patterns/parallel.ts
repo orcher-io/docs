@@ -28,7 +28,10 @@ export const priceCatalog = workflow({
     // One child workflow per region, each with its own journal.
     const children = [];
     for (const [region, skus] of Object.entries(regions)) {
-      children.push(await ctx.startChildWorkflow<number>('priceRegion', { skus }, { workflowId: `${ctx.workflowId()}-${region}` }));
+      const child = await ctx
+        .startChildWorkflow<number>('priceRegion', { skus })
+        .workflowId(`${ctx.workflowId()}-${region}`);
+      children.push(child);
     }
     const totals = await Promise.all(children.map((child) => child.result()));
     return totals.reduce((sum, total) => sum + total, 0);

@@ -1,67 +1,121 @@
 ---
 id: workers
-title: Workers
-description: Understand how Orcher workers poll for work, execute workflows and tasks, scale horizontally, and shut down gracefully
+title: Run Workers in Production
+description: 'Release new code, survive a crash and handle a busy evening without losing an order'
+sidebar_label: 'Overview'
 ---
 
-A worker is an SDK **Worker** instance — your application process running the Orcher SDK. Workers are not separate infrastructure. You define workflows and tasks in code, build a Worker with the builder API, and call `worker.run()`. The Worker connects to the orchestrator via gRPC, polls for work, executes your handlers, and reports results.
+It's Friday, half past six. A food delivery company gets 20 orders a second, and three [workers](/guides/operations/workers/creating-a-worker) run them: charge the card, tell the restaurant, send a courier.
 
-- **Stateless** — All workflow state lives in the orchestrator's PostgreSQL database, not in the worker
-- **Scalable** — Add or remove workers dynamically with no state migration
-- **Multi-language** — Same worker model across Rust, Python, and TypeScript SDKs
-- **Self-registering** — Workers register their capabilities on startup and deregister on shutdown
+Then a developer releases a fix. One of the machines dies. And the engine restarts for an upgrade. No order may get lost, and nobody may pay twice.
+
+This works because **a worker keeps nothing that you need**. After each step, the engine saves the result in its database. If a worker is gone, another one asks for the work, and goes on after the last saved step.
+
+<StepsDiagram
+  label="The first worker dies after the restaurant was told, and the second one goes on from there"
+  columns={[
+    {
+      title: 'Worker 1',
+      steps: [
+        { title: 'pay_meal', note: 'saved', code: true },
+        { title: 'tell_restaurant', note: 'saved', code: true },
+      ],
+      end: 'machine dies',
+    },
+    {
+      title: 'Worker 2',
+      steps: [{ title: 'send_courier', note: 'goes on from here', code: true }],
+      end: 'delivered',
+    },
+  ]}
+/>
 
 ---
 
-## Concepts
+## What can go wrong
 
-### Worker
+| What happens | What Orcher does |
+| --- | --- |
+| **You stop a worker**, to release or to have fewer. | It takes no new work, and has 30 seconds to finish what it has. The other workers do the rest. |
+| **A worker crashes** in the middle of a task. | The engine notices, and the task runs again on another worker. That takes about 5 seconds, and [up to 40 for some tasks](/guides/core/guarantees#tasks-run-at-least-once). |
+| **The engine restarts.** | The workers try again until it's back, and then report what they finished in the meantime. |
+| **All workers are down.** | The orders wait. When a worker is back, they go on. |
+| **More orders come in than the workers can do.** | They wait in the queue until a worker is free. |
 
-A Worker is the top-level object you create from the SDK. It encapsulates everything needed to poll for and execute work: the gRPC connection, registered workflow and task handlers, concurrency limits, and poller threads. A single OS process runs one Worker.
+A task that was cut off runs again from its start. The card may have been charged just before the crash, so the payment provider must be able to tell that it's the same payment. [Tasks that are safe to run twice](/guides/core/tasks/idempotency) shows how.
 
-### Task Queue
+<Admonition type="note" title="A stopped worker can cause a repeat too">
 
-Each Worker polls a single **task queue** — a named channel through which the orchestrator routes work to workers. When a workflow dispatches a task, the orchestrator places it on the task queue specified in the workflow configuration. Only workers polling that queue will receive the work.
+In the current SDKs, a worker that is asked to stop can lose the result of a task that it finished while stopping. The engine then runs that task again, about 40 seconds later. So make tasks safe to run twice, even if your workers never crash.
 
-Use separate task queues to isolate workloads with different resource requirements:
+</Admonition>
 
-```rust
-// CPU-intensive work — lower concurrency, deploy on compute-optimized instances
-let compute_worker = WorkerBuilder::new()
-    .task_queue("compute")
-    .max_concurrent_tasks(50)
-    .build().await?;
+---
 
-// I/O-intensive work — higher concurrency, deploy on network-optimized instances
-let io_worker = WorkerBuilder::new()
-    .task_queue("io-tasks")
-    .max_concurrent_tasks(500)
-    .build().await?;
+## Put it in a container
+
+The stop signal must reach your program. Start it directly, not through a shell:
+
+```dockerfile
+# Right: the program gets the signal
+CMD ["./meal-worker"]
+
+# Wrong: the shell gets it, and your program is killed later
+# CMD ./meal-worker
 ```
 
-### Worker Identity
+On Kubernetes, a worker is a Deployment without a Service, because nobody connects to it. These lines matter most:
 
-Every Worker has an identity string used for logging, debugging, and correlating work back to specific processes. If you don't set one explicitly, each SDK generates a default:
-
-| SDK | Default Format | Example |
-|-----|---------------|---------|
-| Rust | `orcher-rust-{uuid}` | `orcher-rust-7e27ab5c-...` |
-| Python | `python-worker-{nanoseconds}` | `python-worker-1710532800000000000` |
-| TypeScript | `worker-{hostname}-{pid}-{timestamp}` | `worker-ip-10-0-1-42-1-1710532800000` |
-
-In containerized environments, the auto-generated identity may not be useful — containers often have PID 1 and random hostnames. Set an explicit identity that links back to your deployment context:
-
-```rust
-WorkerBuilder::new()
-    .identity(&format!("order-worker-{}", std::env::var("POD_NAME").unwrap_or_default()))
-    // ...
+```yaml
+spec:
+  replicas: 3
+  template:
+    spec:
+      # Longer than the 30 seconds that the worker gives its tasks
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: worker
+          image: registry.example.com/meal-worker:4f2a9c1
+          env:
+            - name: ORCHER_VERSION_ID
+              value: "4f2a9c1"
 ```
+
+[Deploy a worker](/guides/learning/backend-engineers/production#deploy-a-worker) has the whole file, with the key and the memory limits.
+
+---
+
+## Release new code
+
+Some orders are open while you release. They began with the old code, and it matters whether the new code can continue them:
+
+- **You only changed what happens inside a task.** Any worker can go on with any order. Replace the workers one after another.
+- **You changed the steps of a workflow**, for example with a new task between two others. An open order may no longer fit the new code. Start the new workers next to the old ones, and let Orcher check which orders can move. [Release new code](/guides/learning/backend-engineers/production#release-new-code) has the steps.
+
+If your workers have a version ID, every release works the second way: an open order waits for a worker with its version until you promote the new one.
+
+---
+
+## How many workers?
+
+At least two, so that one can fail. For more, count how many tasks run at the same time. The company has 20 orders a second with three tasks of half a second each:
+
+```text
+20 orders × 3 tasks × 0.5 seconds = 30 tasks at the same time
+```
+
+One worker runs 100 tasks at once by default, or 200 in Rust. So it could do this alone, and three workers leave plenty for a crash and a better Friday.
+
+**Add workers** when tasks wait longer and longer. The metric `orcher_tasks_oldest_ready_seconds` says how long the oldest one has waited, and [an alert](/guides/observability/metrics/alerting) can tell you. You need no other change: a new worker asks for work as soon as it starts.
+
+**Remove workers** when tasks never wait and the machines have little to do.
+
+Slow work can hold up fast work when both share the same workers. Give it a [queue of its own](/guides/operations/queue). For big days, [Scaling and Performance](/guides/learning/platform-engineers/scaling) shows how to plan and what to try before.
 
 ---
 
 ## Next Steps
 
-- [Creating a Worker](/guides/operations/workers/creating-a-worker) — Builder API and configuration options
-- [Connectivity](/guides/operations/workers/connectivity) — Registration, polling, heartbeats, and eager dispatch
-- [Scaling](/guides/operations/workers/scaling) — Horizontal scaling, recovery, and performance tuning
-- [Operations](/guides/operations/workers/operations) — Graceful shutdown, monitoring, and troubleshooting
+- [Create a worker](/guides/operations/workers/creating-a-worker): the code, the settings, and help when it gets no work
+- [Task queues](/guides/operations/queue): send work to the right machines
+- [What Orcher guarantees](/guides/core/guarantees): what is saved, and what can run twice

@@ -56,6 +56,7 @@ Options:
 | `CORS_ALLOWED_ORIGINS` | — | Origins, separated by commas, whose web pages may call the REST API |
 | `ORCHER_ORCHESTRATOR_CONFIG` | — | Path to the TOML config file (also `--config`) |
 | `ORCHER_INSECURE` | `false` | Allow listening on a non-loopback address without authentication (also `--insecure`) |
+| `ORCHER_SHUTDOWN_DRAIN_SECS` | `25` | How long a [stopping engine](/guides/operations/orchestrator/monitoring#graceful-shutdown) lets open calls finish |
 
 #### Storage
 

@@ -1,134 +1,207 @@
 ---
 id: 'distributed-systems'
-title: 'Microservice Orchestration & Distributed Systems'
-description: 'Coordinate microservices and distributed systems with Orcher. Build reliable distributed workflows with child workflows, saga patterns, and event gates for human approvals.'
-sidebar_label: 'Microservice Orchestration'
+title: 'Service Orchestration'
+description: "Lead one order through the systems of several teams, and undo the work if it can't be finished"
+sidebar_label: 'Service Orchestration'
 ---
 
-Coordinating multiple microservices into a reliable end-to-end transaction is one of the hardest problems in distributed systems. A payment service might succeed while the inventory service fails, leaving your data inconsistent and your customers confused. Orcher solves this by letting you write distributed workflows as regular code — with every cross-service call journaled to PostgreSQL.
+A company moves to a new office and orders internet. For the customer, this is one order. For the provider, it is work for four teams: the network team reserves a line, the warehouse sends a router, a technician visits the building, and the billing team starts to charge.
 
-### The transaction state, made explicit
+Each team has its own system. Often these systems only send each other messages, and nobody sees the whole order. Then the technician finds out that the line can't be built, but the message to the billing team gets lost. The customer pays for months for internet that never came.
 
-The classic distributed failure isn't that a service goes down — it's that afterwards *nobody knows where the transaction stands*. When every service call runs through a journaled task, that question always has an answer.
+Someone has to know where the order stands and what comes next. That can be a workflow. It asks each team in turn, waits for the answers, and gives everything back if the order can't be finished.
 
-<div className="not-prose my-8 max-w-md mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">One Transaction, Three Services</div>
-  </div>
-  {[
-    { label: 'payment-service', detail: 'Charge accepted — journaled', icon: '✓', state: 'done' },
-    { label: 'inventory-service', detail: 'Call fails — service is down', icon: '✗', state: 'crash' },
-    { label: 'the journal knows', detail: 'Payment done, inventory not, shipping never called', icon: '=', state: 'resume' },
-    { label: 'resume or roll back', detail: 'Retry inventory when it recovers — or compensate the payment', icon: '→', state: 'done' },
-  ].map((row, i, arr) => (
-    <div key={i}>
-      <div className={`px-4 py-2 flex items-center gap-3 ${row.state === 'crash' ? 'bg-red-500/5' : ''} ${row.state === 'resume' ? 'bg-surface-75' : ''}`}>
-        <span className={`w-5 h-5 flex items-center justify-center text-[10px] shrink-0 ${row.state === 'crash' ? 'text-red-400' : 'text-foreground-muted'}`}>{row.icon}</span>
-        <div className="flex-1">
-          <span className="text-xs font-medium font-mono text-foreground">{row.label}</span>
-          <span className="text-[10px] text-foreground-muted ml-2">{row.detail}</span>
-        </div>
-      </div>
-      {i < arr.length - 1 && (
-        <div className="flex justify-start pl-6">
-          <div className="w-px h-2 bg-border-strong" />
-        </div>
-      )}
-    </div>
-  ))}
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">No reconciliation jobs, no "did it happen?" — both recovery paths start from a known state.</span>
-  </div>
-</div>
-
-Either recovery path is durable: retries pick up exactly the calls that never completed, and rollback runs [saga compensations](/guides/use-cases/distributed-systems/saga-pattern) in reverse order — themselves journaled, so an interrupted rollback resumes instead of restarting.
-
-### Compose along service boundaries
-
-Child workflows let the orchestration mirror your architecture: one child per service, each owning its service's steps, retries, and failure handling — independently testable, reusable across parent workflows.
-
-<div className="not-prose my-8 max-w-xl mx-auto">
-  <div className="flex justify-center">
-    <div className="border bg-surface-100 px-6 py-3 text-center">
-      <div className="text-xs font-medium font-mono text-foreground">order_fulfillment</div>
-      <div className="text-[10px] text-foreground-muted mt-1">parent — owns the end-to-end transaction</div>
-    </div>
-  </div>
-  <div className="flex justify-center">
-    <div className="flex items-center gap-1.5">
-      <div className="w-px h-6 bg-border-strong" />
-      <span className="text-[10px] font-mono text-foreground-muted">start_child_workflow × 3</span>
-    </div>
-  </div>
-  <div className="grid grid-cols-3 gap-3">
-    {[
-      { name: 'payment_flow', svc: 'payment-service' },
-      { name: 'inventory_flow', svc: 'inventory-service' },
-      { name: 'shipping_flow', svc: 'shipping-service' },
-    ].map((c) => (
-      <div key={c.name} className="flex flex-col">
-        <div className="border bg-surface-75 px-2 py-2.5 text-center flex-1">
-          <div className="text-[11px] font-medium font-mono text-foreground">{c.name}</div>
-          <div className="text-[10px] text-foreground-muted mt-1">own journal · retries · tests</div>
-        </div>
-        <div className="flex justify-center">
-          <div className="flex items-center gap-1.5">
-            <div className="w-px h-4 bg-border-strong" />
-            <span className="text-[9px] font-mono text-foreground-muted">gRPC</span>
-          </div>
-        </div>
-        <div className="border bg-background px-2 py-1.5 text-center">
-          <div className="text-[10px] text-foreground-light">{c.svc}</div>
-        </div>
-      </div>
-    ))}
-  </div>
-  <p className="text-[10px] text-foreground-muted text-center mt-3 mb-0">The services stay stateless — the transaction's state lives in the workflows that call them.</p>
-</div>
-
-See [Child Workflows for Service Composition](/guides/use-cases/distributed-systems/child-workflows) for the composition mechanics, and [Multi-Service Deployment](/guides/use-cases/distributed-systems/multi-service-deployment) for running the children in parallel across services or regions.
-
-### Waiting on other systems
-
-Distributed transactions rarely stay inside your infrastructure. A step may need a webhook from a third party, a human approval, or a callback that arrives hours later — [event gates](/guides/use-cases/distributed-systems/event-gates) pause the workflow at zero resource cost until the answer arrives or a timeout decides for it.
+<StepsDiagram
+  label="Two orders. In the first, the line is reserved, the router is sent and the technician visits, the office is online, and billing starts. In the second, the technician finds that the line can not be built, so the router is taken back, the line is released, and nobody pays"
+  caption="The same workflow leads both orders to a clean end."
+  columns={[
+    {
+      title: 'The office gets online',
+      steps: [
+        { title: 'Reserve a line', note: 'network team' },
+        { title: 'Send a router', note: 'warehouse' },
+        { title: 'Visit the building', note: 'technicians, takes days', accent: true },
+        { title: 'Start billing', note: 'billing team' },
+      ],
+    },
+    {
+      title: "The line can't be built",
+      failure: true,
+      steps: [
+        { title: 'Reserve a line', note: 'network team' },
+        { title: 'Send a router', note: 'warehouse' },
+        { title: 'Visit the building', note: 'the technician says no', accent: true },
+        { title: 'Take the router back', note: 'warehouse' },
+        { title: 'Release the line', note: 'network team' },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-### Patterns
+## The order
+
+Each team offers its work as a workflow. The order is a workflow too, and it starts the others as its **child workflows**:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/office.rs" region="connect" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/office.ts" region="connect" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/office.py" region="connect" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/office.go" region="connect" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Offices.java" region="connect" />
+
+  </TabPanel>
+</Tabs>
+
+- **The task queue says which team does the work.** The network team runs workers for the queue `network`, the warehouse for `warehouse`. The order only needs to know the name of the workflow and the queue.
+- **The router and the visit run side by side.** Both are started first, and then the order waits for both.
+- **"Impossible" is an answer, not an error.** It is a normal end of a visit, so the workflow handles it with an `if`. The [saga pattern](/guides/patterns/saga) shows how to undo steps when one of them fails with an error.
+
+---
+
+## The work of one team
+
+What happens inside a visit is the business of the technicians. They can change it without asking anyone, as long as the name, the input and the result stay the same:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/office.rs" region="visit" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/office.ts" region="visit" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/office.py" region="visit" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/office.go" region="visit" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Offices.java" region="visit" />
+
+  </TabPanel>
+</Tabs>
+
+The order gives the visit an ID made from the office, such as `berlin-visit`. The technician's app uses this ID to [send the event](/guides/core/events/receiving-events#send-the-event) `visited`.
+
+Here is the full file, with all teams and the example further down, in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/office.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/office.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/office.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/office.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Offices.java).
+
+---
+
+## Each team in its own language
+
+The teams don't have to use the same language. We ran this example with the order in Python and the network, the warehouse, the technicians and billing in Go.
+
+In Rust, TypeScript and Python, a child workflow is started by its name, so there is nothing more to do. In Go and Java, you first describe the other team's workflow, with its name and types but without code. The guides for [Go](/guides/sdk/go/workflows#tasks-on-other-workers) and [Java](/guides/sdk/java/workflows#tasks-on-other-workers) show how.
+
+---
+
+## All places or none
+
+Sometimes the same work has to be done in several places, and only counts if it worked in all of them. The billing team has a new version of its system, which runs in Europe, America and Asia. If one region stays on the old version, customers get different prices. So either all three get the new version, or none:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/office.rs" region="release" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/office.ts" region="release" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/office.py" region="release" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/office.go" region="release" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Offices.java" region="release" />
+
+  </TabPanel>
+</Tabs>
+
+- **All regions finish before the workflow decides.** It doesn't undo a region while another one is still installing.
+- **The region that failed goes back too.** Nobody knows how far it got.
+- **The way back must be safe to repeat.** After a crash, a region can be asked twice to go back to the old version.
+
+[Data Pipelines](/guides/use-cases/data-processing) loads many shops at the same time too, but makes the other choice: one shop that fails doesn't stop the others.
+
+---
+
+## Child workflow or task?
+
+| Use | When |
+| --- | --- |
+| A [task](/guides/core/tasks) | One call, such as asking an API. The code runs on your own workers. |
+| A child workflow | Another team owns the work, or it has several steps, or it takes days. It has its own history, and you can start it and test it alone. |
+
+If a team has no Orcher workers, call its API from a task.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| All workers of the warehouse are down | The router waits in the queue `warehouse`. The visit goes on, and the order waits until both are done. |
+| The worker that leads the order crashes | Another worker takes over. The teams don't notice, and no team is asked twice. |
+| The technician doesn't come | After a week, the visit is booked again. The order simply waits longer. |
+| The billing system is down for an hour | The billing team's task tries again on its own, after a longer pause each time. |
+| A crash while the router is being taken back | The workflow goes on where it was. The line is still released. |
+| A team's workflow fails for good | The order gets an error. If you don't handle it, the order fails too, and you see which team it was. |
+
+---
+
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/use-cases/distributed-systems/child-workflows" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Child Workflows</h3>
-      <p className="text-sm text-foreground-light">Break complex orchestrations into smaller, independently testable components mapped to microservice boundaries.</p>
+  <Link href="/guides/patterns/parent-child" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Parent-Child Workflows</h3>
+      <p className="text-sm text-foreground-light">Start child workflows, wait for them, and handle their errors</p>
     </div>
   </Link>
 
-  <Link href="/guides/use-cases/distributed-systems/saga-pattern" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Saga Pattern</h3>
-      <p className="text-sm text-foreground-light">Track completed steps and run compensating actions in reverse order when a multi-service transaction fails.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/distributed-systems/event-gates" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Event Gates</h3>
-      <p className="text-sm text-foreground-light">Pause workflows until external input arrives, with timeouts that automatically escalate or reject.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/distributed-systems/multi-service-deployment" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Multi-Service Deployment</h3>
-      <p className="text-sm text-foreground-light">Coordinate operations across multiple services or regions in parallel, with rollback on failure.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/distributed-systems/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Performance</h3>
-      <p className="text-sm text-foreground-light">Guidelines for idempotent compensation, shallow hierarchies, timeouts, and performance benchmarks.</p>
+  <Link href="/guides/patterns/saga" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Saga</h3>
+      <p className="text-sm text-foreground-light">Undo finished steps when a later one fails</p>
     </div>
   </Link>
 </div>

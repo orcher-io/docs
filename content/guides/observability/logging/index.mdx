@@ -1,119 +1,222 @@
 ---
 id: 'logging'
-title: 'Logging'
-description: 'Configure structured logging for the Orcher orchestrator'
+title: 'Follow One Run Through Your Logs'
+description: 'Put the workflow ID in every log line, collect the logs of your workers and of the engine, and find everything about one run with one search'
 sidebar_label: 'Logging'
 ---
 
-The engine logs with the Rust `tracing` crate: structured, leveled events. Logs are output to stdout in a configurable format — compact single-line for development, structured JSON for production, or pretty multi-line for debugging.
+A customer sent back a pair of shoes two weeks ago, and the money has not arrived. The shop says that it asked for the refund. The payment service says that it never got the question. Somewhere between the website, the workers and the payment service is the answer, and each of them writes its own log.
 
-- **Structured fields** — Key-value pairs attached to every log event via `tracing` spans and fields
-- **Four output formats** — Compact (default), JSON (production), Pretty (debugging), Bunyan (Node.js compatibility)
-- **Environment variable config** — `LOG_LEVEL` and `LOG_FORMAT` control behavior, with `RUST_LOG` for fine-grained filtering
-- **Per-crate filtering** — Set different log levels for Orcher modules, SQLx, Tokio, and other dependencies
+If every line about this return has the ID of its workflow run in it, one search shows them all, in the right order. This page sets that up.
 
 ---
 
-## Configuration
+## Who logs what
 
-### Environment Variables
+| Where | What is in it | How you read it |
+| --- | --- | --- |
+| **The log of a run** | What the engine did for one run: each task that started, and the error of each try that failed | `orcher logs`, or **Logs** on the run's page in the dashboard |
+| **Your workers** | What your own tasks print, and any crash in your code | Where your workers run, or in your log system |
+| **The engine** | What the engine itself does, for all runs together | Where the engine runs, or in your log system |
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error` |
-| `LOG_FORMAT` | `compact` | Output format: `compact`, `json`, `pretty`, `bunyan` |
-| `RUST_LOG` | — | Fine-grained filter (overrides `LOG_LEVEL` when set) |
-
-`--log-level` and `--log-format` on the `orchestrator` command do the same as the first two.
+Start with the first. Orcher keeps it for you, and you don't have to set up anything:
 
 ```bash
-# Development (add your usual -e DATABASE_URL=... and -p flags to each)
-docker run -e LOG_LEVEL=debug ghcr.io/orcher-io/orcher:0.7.17
-
-# Production
-docker run -e LOG_LEVEL=info -e LOG_FORMAT=json ghcr.io/orcher-io/orcher:0.7.17
-
-# Debugging
-docker run -e LOG_LEVEL=trace -e LOG_FORMAT=pretty ghcr.io/orcher-io/orcher:0.7.17
+orcher logs workflow/return-1001                 # the last 100 lines
+orcher logs workflow/return-1001 --tail 20       # the last 20 lines
+orcher logs workflow/return-1001 --since 2h      # the last two hours
+orcher logs workflow/return-1001 --follow        # keep printing
 ```
 
-### Per-Crate Filtering
+`--since` also takes a point in time, such as `2026-12-26T12:30:00Z`. These lines are kept for [30 days](/guides/operations/storage#automatic-clean-up).
 
-Use `RUST_LOG` to set different levels per module. This takes priority over `LOG_LEVEL`:
-
-```bash
-# Verbose workflow logging, quiet storage and SQLx
-RUST_LOG="orcher_core=debug,orcher_storage=warn,sqlx=warn,orcher=info"
-
-# Trace polling internals only
-RUST_LOG="orcher_dispatch::polling=trace,orcher=info"
-
-# Quiet everything except errors, with debug for your workflow
-RUST_LOG="warn,orcher_core::engine=debug"
-```
+The log of a run says **that** the refund task ran. What the payment service answered is only in the lines that your own code writes.
 
 ---
 
-## Log Formats
+## Put the workflow ID in your lines
 
-### Compact (Default)
+The task asks the payment service for the refund. It logs before and after, and it hands its workflow ID to the payment service:
 
-Single-line, human-readable output. Best for local development:
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
+<$CodeSample path="rust/core-tasks/src/logging.rs" region="log" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-tasks/refund-log.ts" region="log" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_tasks/refund_log.py" region="log" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firsttask/refund_log.go" region="log" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-tasks/src/Refunds.java" region="log" />
+
+  </TabPanel>
+</Tabs>
+
+`payments` stands for the client of your payment service.
+
+- **Log from tasks.** The workflow function [runs again](/guides/core/workflows/best-practices#log-from-tasks) each time the run goes on, and its lines would repeat.
+- **Pass the ID on.** If the payment service writes it in its own log, the search finds those lines too. Many teams send it as the `X-Request-Id` header.
+- **Log the run ID as well.** The workflow ID is the name that you chose, such as `return-1001`. The run ID is made by Orcher, and it's the one that the [engine's lines](#find-everything-about-one-run) have.
+- **Leave out personal data.** Card numbers, addresses and passwords don't belong in a log.
+
+Now the answer is easy to see. If there is a line "asking for the refund" and no "refund accepted", the call failed, and the log of the run shows the error of each try. If both are there, the payment service has the refund, and its ID is in the line.
+
+### Make sure the lines come out
+
+| Language | What to do |
+| --- | --- |
+| Rust | Nothing is printed until you install a `tracing` subscriber. [See how](/guides/local-development/debugging-workflows#worker-logs). `tracing_subscriber::fmt().json()` prints JSON, and needs the crate's `json` feature. |
+| TypeScript | `ctx.logger()` uses `console.log`, which spreads one entry over several lines. That is good on your own machine. In production, use a logger that writes JSON, such as pino, and give it `ctx.workflowId()` and `ctx.runId()`. |
+| Python | Python shows only warnings until you set the level. The sample below sets it, and prints JSON. |
+| Go | `ctx.Logger()` uses `slog.Default()`. For JSON, give the worker a logger with [`Logger(...)`](/guides/sdk/go/worker). |
+| Java | `System.Logger` prints at `INFO`. Use the logging library of your application if you want JSON. |
+
+In Python, `ctx.logger` puts the workflow ID beside the message and not in it, so the format has to print it:
+
+<$CodeSample path="python/core_tasks/refund_log.py" region="setup" />
+
+Rust, TypeScript and Python workers also print lines of the SDK itself, for each connection and each piece of work. In TypeScript and Python they are plain text, also when your own lines are JSON. Set `RUST_LOG=warn` for the worker to see only its problems. In Rust this also hides your own `info` lines, so name your crate too: `RUST_LOG=warn,my_shop=info`.
+
+---
+
+## Set up the engine's log
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `LOG_LEVEL` | `info` | How much to write: `error`, `warn`, `info`, `debug` or `trace` |
+| `LOG_FORMAT` | `compact` | How a line looks |
+| `RUST_LOG` | not set | Sets the level for single parts of the engine. It **replaces** `LOG_LEVEL`. |
+
+In production, use JSON, so that your log system can read the fields:
+
+```bash
+LOG_LEVEL=info
+LOG_FORMAT=json
 ```
-2024-01-15T10:30:45Z INFO orchestrator: Starting service version=0.1.0
-2024-01-15T10:30:45Z INFO orcher_core: Task submitted task_id=123 priority=high
-2024-01-15T10:30:46Z DEBUG orcher_core: Processing workflow workflow_id=abc
-```
 
-### JSON (Production)
-
-Structured JSON for log aggregation systems (ELK, Splunk, CloudWatch, Loki):
+This is one line, spread out to make it easier to read:
 
 ```json
-{"timestamp":"2024-01-15T10:30:45Z","level":"INFO","target":"orchestrator","message":"Starting service","fields":{"version":"0.1.0"}}
-{"timestamp":"2024-01-15T10:30:45Z","level":"INFO","target":"orcher_core","message":"Task submitted","fields":{"task_id":"123","priority":"high"}}
+{
+  "timestamp": "2026-12-26T12:34:08.935919Z",
+  "level": "INFO",
+  "fields": {
+    "message": "Workflow execution failure persisted to database",
+    "workflow_id": "01a2b258-11d3-7f61-9d7a-29dcaaddff4e",
+    "execution_id": "01a2b258-11d3-7f61-9d7a-29dcaaddff4e",
+    "error_message": "[TASK_EXECUTION_FAILED] Task 'pack' failed after 2 attempts: the size of this item is missing"
+  },
+  "target": "orcher_core::grpc::services::execution"
+}
 ```
 
-### Pretty (Debugging)
+| Format | Use it for |
+| --- | --- |
+| `compact` | Your own machine. One line of text for each event. |
+| `pretty` | Your own machine, when lines get too long. An event takes several lines. |
+| `json` | Production. |
+| `bunyan` | The same as `json`, but shorter: it leaves out the `spans` list. |
 
-Multi-line, colorized output with file locations and span context:
+**How much is it?** At `info`, the engine writes dozens of lines for one short run. A system with many runs can use `warn`: then only problems are written, and the log of each run still has its steps.
 
+**Look closer at one part.** While you search for a problem, set one part to `debug` and keep the rest as it was. Parts that you don't name write nothing, so begin with a level for all:
+
+```bash
+RUST_LOG="info,sqlx=warn,orcher_core=debug"
 ```
-  2024-01-15T10:30:45.123456Z  INFO orchestrator
-    at src/main.rs:42
-    in orchestrator::main
-  Starting service
-    version: 0.1.0
-```
-
-### Bunyan
-
-JSON output compatible with the Bunyan log format used by Node.js applications. Useful for mixed-language stacks.
 
 ---
 
-## Log Levels
+## Find everything about one run
 
-From most to least verbose:
+Send the output of the workers and the engine to one place. They print to the standard output, so any collector works: Fluent Bit, Vector or Alloy on Kubernetes, or the log service of your cloud.
 
-| Level | Use Case | Example |
-|-------|----------|---------|
-| `trace` | Deep internals — poll loops, cache lookups, individual SQL queries | `Polling queue: attempting claim queue=payments` |
-| `debug` | Detailed operational info — execution steps, durations, state changes | `Workflow execution completed execution_id=abc duration_ms=1234` |
-| `info` | Normal operations — service startup, workflow starts, task completions | `Starting workflow execution workflow=order_processing` |
-| `warn` | Potential problems — high queue depth, retry attempts, degraded state | `Queue depth exceeds threshold queue=payments depth=5000` |
-| `error` | Failures requiring attention — execution failures, connection errors | `Workflow execution failed execution_id=abc error=timeout` |
+<Admonition type="caution">
 
-**Production recommendation:** Use `info` level. Switch to `debug` when investigating specific issues. Avoid `trace` in production — it generates high log volume.
+In the engine's own lines, `workflow_id` and `execution_id` both hold the **run ID**, not the ID that you chose. A search for `return-1001` finds your workers' lines, and hardly any of the engine's.
+
+</Admonition>
+
+So look up the run ID first, and search for both:
+
+```bash
+orcher workflow get return-1001    # it's the "Execution ID"
+```
+
+Grafana Loki, with the label that your collector gives to the lines:
+
+```text
+{namespace="shop"} |~ "return-1001|01a2b258-11d3-7f61-9d7a-29dcaaddff4e"
+```
+
+CloudWatch Logs Insights:
+
+```text
+fields @timestamp, @message
+| filter @message like /return-1001|01a2b258-11d3-7f61-9d7a-29dcaaddff4e/
+| sort @timestamp asc
+```
+
+### Don't sound an alarm for each error line
+
+The engine writes an `ERROR` line each time a task fails, also when the next try works. For a service that is down for a minute, that is a lot of lines and no harm. Use the [metrics alerts](/guides/observability/metrics/alerting) instead. They fire when runs fail, or when work waits.
+
+---
+
+## Search the logs of many runs
+
+The logs of the runs are in the engine's database. If you can read it, one query looks through all of them. These are the most common errors of the last hour:
+
+```sql
+SELECT l.message, COUNT(*) AS lines, COUNT(DISTINCT l.execution_id) AS runs
+FROM workflow_execution_logs l
+WHERE l.level = 'error'
+  AND l.timestamp > NOW() - INTERVAL '1 hour'
+GROUP BY l.message
+ORDER BY lines DESC
+LIMIT 20;
+```
+
+To see which runs they belong to, join the table with `workflow_executions`:
+
+```sql
+SELECT l.timestamp, w.workflow_id, l.message
+FROM workflow_execution_logs l
+JOIN workflow_executions w ON w.execution_id = l.execution_id
+WHERE l.level = 'error'
+  AND l.timestamp > NOW() - INTERVAL '1 hour'
+ORDER BY l.timestamp DESC
+LIMIT 50;
+```
+
+The tables can change between engine versions, so don't build an application on them.
+
+---
+
+## If you see no lines
+
+- **From the engine:** see if `RUST_LOG` is set. It replaces `LOG_LEVEL`, and hides each part that it doesn't name.
+- **From a task:** see if the [logger is set up](#make-sure-the-lines-come-out), and if the task ran at all: `orcher workflow tasks return-1001`.
+- **From a run:** the ID may be in another namespace. Add `--namespace`.
 
 ---
 
 ## Next Steps
 
-- [Structured Logging](/guides/observability/logging/structured-logging) — Using tracing fields, `#[instrument]`, and span context
-- [Viewing Logs](/guides/observability/logging/viewing-logs) — CLI commands, Docker, and database queries
-- [Log Aggregation](/guides/observability/logging/aggregation) — Kubernetes, Grafana Loki, Elasticsearch, and performance
-- [Metrics](/guides/observability/metrics) — Prometheus metrics for monitoring
-- [Tracing](/guides/observability/tracing) — OpenTelemetry spans from the Python SDK
-- [Debugging](/guides/observability/debugging) — Debug workflow execution
+- [Debugging Workflows](/guides/observability/debugging): what a run is waiting for, or why it failed
+- [Metrics](/guides/observability/metrics): numbers and alerts for the whole system
+- [Tracing](/guides/observability/tracing): OpenTelemetry spans from the Python SDK

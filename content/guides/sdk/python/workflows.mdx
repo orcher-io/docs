@@ -17,7 +17,7 @@ Decorate an `async` function whose first parameter is the `WorkflowContext`:
 
 <$CodeSample path="python/workflows/defining.py" region="function" />
 
-`name` is required, and is the type clients start. `version` is a label recorded on the execution for logs and metrics (see [Changing workflow code](#changing-workflow-code)); `description` is free text.
+`name` is required, and is the type clients start. `description` is free text.
 
 A class with an `async def run(self, ctx, ...)` method works too, and keeps its type under the decorator:
 
@@ -99,7 +99,7 @@ No worker is busy while a timer runs, so a workflow can wait for days or months.
 
 <$CodeSample path="python/workflows/children.py" region="handles" />
 
-Children run on the parent's task queue unless you pass `task_queue=`. Without a `workflow_id` the SDK derives one from the step's position, which is the same on every replay; give one when you want to address the child yourself. A child's `args` follow the same rules as a workflow's [input](#inputs-and-results).
+Options chain onto either call: `.workflow_id(id)`, `.task_queue(name)`, `.retry_policy(policy)`, `.execution_timeout(timedelta)` and `.orphan_policy(policy)`. Children run on the parent's task queue by default. Without a `workflow_id` the SDK derives one from the step's position, which is the same on every replay; give one when you want to address the child yourself. `orphan_policy` says what happens to the child when the parent ends first: `OrphanPolicy.CANCEL` (the default) asks it to cancel, `TERMINATE` ends it at once, and `ABANDON` leaves it running. A child's `args` follow the same rules as a workflow's [input](#inputs-and-results).
 
 A handle can also send the child an event or cancel it. Both are journaled, so a replay doesn't repeat them:
 
@@ -151,11 +151,7 @@ An update handler receives arguments from a client and returns a result to it:
 
 <$CodeSample path="python/workflows/query_client.py" region="client" />
 
-<Admonition type="caution">
-
-State an update handler sets lasts only until the workflow's next activation, which rebuilds state by replaying the workflow code. To change what a workflow does, send it an [event](#events) and have the workflow act on it.
-
-</Admonition>
+What the handler changes in the workflow's state is kept, also when the workflow is replayed later.
 
 ---
 
@@ -167,7 +163,7 @@ State an update handler sets lasts only until the workflow's next activation, wh
 
 - `ctx.time.now()` is not the wall clock. It starts at the moment the engine journaled the workflow's start, and moves forward each time the workflow receives something it waited for (a task result, a fired timer, a child's outcome or an event) to when the engine journaled that. It doesn't move while the code runs between those points. `ctx.time.started_at()` never moves, and `ctx.time.elapsed()` is the difference.
 - `ctx.random` is seeded from the run's ids and offers `random()`, `randint(a, b)`, `choice(seq)`, `shuffle(seq)`, `sample(population, k)` and `uuid()` (a string).
-- `ctx.replaying` is `True` while the code is catching up with the journal. Use it to keep logs from repeating on every replay, never to change what the workflow does.
+- `ctx.is_replaying` is `True` while the code is catching up with the journal. Use it to keep logs from repeating on every replay, never to change what the workflow does.
 
 ---
 
@@ -191,7 +187,7 @@ Step ids come from each step's position in the code and its name (`charge_1`, `t
 - Or put the new logic under a new workflow name and start new runs there, leaving old runs on the old code.
 - Or [reset](#reset) affected runs to a point before the change.
 
-`ctx.version` returns the `version=` label from `@workflow`. It is not a replay mechanism: don't branch on it.
+The `version=` label on `@workflow` is for people and metrics. It has no effect on how a run replays.
 
 ---
 
@@ -223,7 +219,7 @@ orcher workflow history order-12345
 
 <$CodeSample path="python/workflows/metadata.py" region="metadata" />
 
-`ctx.info` also has `attempt` and `started_at`. `ctx.execution` returns the `workflow_id` and `run_id` as a `WorkflowExecution`.
+`ctx.attempt` is there too, and `ctx.info` has all of these and `started_at` as one record. `ctx.execution` returns the `workflow_id` and `run_id` as a `WorkflowExecution`.
 
 ---
 
@@ -235,9 +231,9 @@ orcher workflow history order-12345
 | `await ctx.execute(name, fn)` | Run a no-argument function once and journal its result |
 | `await ctx.sleep(timedelta)` | Durable timer |
 | `await ctx.sleep_with_id(id, timedelta)` | Durable timer with an id you choose |
-| `await ctx.execute_child_workflow(type, *, workflow_id=None, args=(), task_queue=None)` | Start a child workflow and return its result |
-| `await ctx.start_child_workflow(type, *, workflow_id=None, args=(), task_queue=None)` | Start a child workflow and return a `ChildWorkflowHandle` (`result()`, `send_event()`, `cancel()`) |
-| `await ctx.cancel_child(workflow_id)` | Cancel a child workflow |
+| `await ctx.execute_child_workflow(type, args=())` | Start a child workflow and return its result |
+| `await ctx.start_child_workflow(type, args=())` | Start a child workflow and return a `ChildWorkflowHandle` (`result()`, `send_event()`, `cancel()`) |
+| `.workflow_id(id)`, `.task_queue(name)`, `.retry_policy(policy)`, `.execution_timeout(timedelta)`, `.orphan_policy(policy)` | Options, chained onto either child workflow call |
 | `await ctx.wait_for_event(name)` | Wait for an event and return its payload |
 | `await ctx.wait_for_event_with_timeout(name, timedelta)` | The same, raising `TimeoutError` at the deadline |
 | `await ctx.send_event(workflow_id, name, data=None)` | Send an event to another workflow |
@@ -248,9 +244,9 @@ orcher workflow history order-12345
 | `ctx.restart_fresh(input=None, *, workflow_type=None, task_queue=None)` | End this run and start a new one with an empty journal |
 | `ctx.time` | Replay-safe clock: `now()`, `started_at()`, `elapsed()` |
 | `ctx.random` | Replay-safe random numbers |
-| `ctx.replaying` | Whether the code is catching up with the journal |
-| `ctx.info` / `ctx.execution` | `WorkflowInfo` / `WorkflowExecution` |
-| `ctx.version` | The `@workflow` version label |
+| `ctx.is_replaying` | Whether the code is catching up with the journal |
+| `ctx.workflow_id`, `ctx.run_id`, `ctx.workflow_type`, `ctx.task_queue`, `ctx.namespace`, `ctx.attempt` | Details of this run |
+| `ctx.info` / `ctx.execution` | The same details as one `WorkflowInfo` / `WorkflowExecution` |
 
 ---
 

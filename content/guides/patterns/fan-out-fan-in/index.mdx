@@ -1,277 +1,112 @@
 ---
 id: 'fan-out-fan-in'
 title: 'Fan-Out/Fan-In Pattern'
-description: 'Execute work in parallel and aggregate results using the Fan-Out/Fan-In pattern in Orcher'
-sidebar_label: 'Overview'
+description: 'Run a task for each item in a list, all at the same time, and collect the results'
+sidebar_label: 'Fan-Out/Fan-In'
 ---
 
-The Fan-Out/Fan-In pattern splits work across multiple parallel operations (fan-out) and then collects and aggregates their results (fan-in). This maximizes throughput by executing independent operations concurrently — the total latency equals the slowest operation rather than the sum of all operations. Use this pattern when you need to process multiple items in a batch, call multiple APIs simultaneously, aggregate data from distributed sources, run independent validation checks in parallel, or perform map-reduce style dataset transformations.
+It is the end of the month, and thousands of customers have to be billed. Every one needs an invoice. The finance team looks at the invoices, and then every card is charged. Some cards will be declined, and nobody may be charged twice, even if a server dies in the middle.
+
+One customer after another takes hours. Instead, start a task for each customer at once (**fan out**), and wait until all have ended (**fan in**). The tasks run on whichever workers are free, so more workers make it faster.
 
 <FanOutDiagram
-  label="A workflow starts five operations at once, waits for all of them, aggregates the results, then completes"
-  start="Workflow start"
-  branches={[{ title: 'Op 1' }, { title: 'Op 2' }, { title: 'Op 3' }, { title: 'Op 4' }, { title: 'Op 5' }]}
-  join="Aggregate results"
+  label="A workflow starts one task per customer at once, waits for all of them, and then goes on to the next step"
+  start="List the customers"
+  branches={[{ title: 'Ada' }, { title: 'Bob' }, { title: 'Eve' }, { title: 'Kim' }, { title: 'Max' }]}
+  join="Ask the finance team"
   out="fan-out"
   back="fan-in"
-  after="workflow complete"
+  after="then charge everyone the same way"
 />
 
 ---
 
-## Basic Fan-Out/Fan-In
+## Month-end billing as one workflow
 
-The simplest form of fan-out/fan-in dispatches all tasks at once and waits for every result. Each item is processed independently as a separate task, and the workflow collects all results into a single aggregated response. This approach works well when the number of items is moderate (under a few hundred) and you can tolerate all-or-nothing semantics — if any task fails, the workflow fails.
+The workflow fans out twice, once for the invoices and once for the charges. In between, it waits for the finance team:
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-<TabPanel id="rust" label="Rust">
+<$CodeSample path="rust/core-workflows/src/fan_out.rs" region="billing" />
 
-```rust
-use orcher_sdk::prelude::*;
-use anyhow::Result;
-use serde::{Deserialize, Serialize};
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct BatchInput {
-    job_id: String,
-    items: Vec<String>,
-}
+<$CodeSample path="typescript/src/core-workflows/fan-out.ts" region="billing" />
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ItemResult {
-    item_id: String,
-    processed: bool,
-    value: i32,
-}
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct BatchResult {
-    job_id: String,
-    total_items: usize,
-    total_value: i32,
-    results: Vec<ItemResult>,
-}
+<$CodeSample path="python/core_workflows/fan_out.py" region="billing" />
 
-// Task to process a single item
-#[task(name = "process_item")]
-pub async fn process_item(
-    _ctx: TaskContext,
-    item_id: String,
-) -> Result<ItemResult> {
-    let value = item_id.len() as i32 * 10;
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-    Ok(ItemResult {
-        item_id,
-        processed: true,
-        value,
-    })
-}
+<$CodeSample path="go/firstworkflow/fan_out.go" region="billing" />
 
-// Basic fan-out/fan-in workflow
-#[workflow(name = "batch_processor", version = "1.0.0")]
-pub async fn batch_processor(
-    ctx: WorkflowContext,
-    input: BatchInput,
-) -> Result<BatchResult> {
-    println!("Processing batch {} with {} items", input.job_id, input.items.len());
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-    // Fan-Out: Start processing all items in parallel
-    let mut task_futures = Vec::new();
+<$CodeSample path="java/core-workflows/src/Billing.java" region="billing" />
 
-    for item in &input.items {
-        let task = ctx.execute_task(process_item, item.clone());
-        task_futures.push(task);
-    }
-
-    // Fan-In: Wait for all tasks to complete
-    let mut results = Vec::new();
-    let mut total_value = 0;
-
-    for task in task_futures {
-        let result: ItemResult = task.await?;
-        total_value += result.value;
-        results.push(result);
-    }
-
-    println!("Batch processing complete: {} items, total value: {}",
-        results.len(), total_value);
-
-    Ok(BatchResult {
-        job_id: input.job_id,
-        total_items: results.len(),
-        total_value,
-        results,
-    })
-}
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import {
-  Workflow, Tasks, Task, WorkflowContext, TaskContext, createTaskRefs
-} from '@orcher/sdk';
-
-interface BatchInput {
-  jobId: string;
-  items: string[];
-}
-
-interface ItemResult {
-  itemId: string;
-  processed: boolean;
-  value: number;
-}
-
-interface BatchResult {
-  jobId: string;
-  totalItems: number;
-  totalValue: number;
-  results: ItemResult[];
-}
-
-@Tasks()
-class BatchTasks {
-  // Task to process a single item
-  @Task({ name: 'processItem' })
-  async processItem(ctx: TaskContext, itemId: string): Promise<ItemResult> {
-    const value = itemId.length * 10;
-
-    return {
-      itemId,
-      processed: true,
-      value,
-    };
-  }
-}
-
-const tasks = createTaskRefs(BatchTasks);
-
-// Basic fan-out/fan-in workflow
-@Workflow()
-class BatchProcessor {
-  async run(ctx: WorkflowContext, input: BatchInput): Promise<BatchResult> {
-    console.log(`Processing batch ${input.jobId} with ${input.items.length} items`);
-
-    // Fan-Out: Start processing all items in parallel
-    const taskPromises = input.items.map((item) =>
-      ctx.executeTask(tasks.processItem, item),
-    );
-
-    // Fan-In: Wait for all tasks to complete
-    const results = await Promise.all(taskPromises);
-
-    const totalValue = results.reduce((sum, r) => sum + r.value, 0);
-
-    console.log(`Batch processing complete: ${results.length} items, total value: ${totalValue}`);
-
-    return {
-      jobId: input.jobId,
-      totalItems: results.length,
-      totalValue,
-      results,
-    };
-  }
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import workflow, task, WorkflowContext, TaskContext
-
-# Task to process a single item
-@task(name="process_item")
-async def process_item(ctx: TaskContext, item_id: str) -> dict:
-    value = len(item_id) * 10
-
-    return {
-        "item_id": item_id,
-        "processed": True,
-        "value": value,
-    }
-
-# Basic fan-out/fan-in workflow
-@workflow(name="batch_processor", version="1.0.0")
-async def batch_processor(ctx: WorkflowContext, input: dict) -> dict:
-    print(f"Processing batch {input['job_id']} with {len(input['items'])} items")
-
-    # Fan-Out: Start processing all items in parallel
-    task_futures = []
-    for item in input["items"]:
-        task_futures.append(ctx.execute_task(process_item, item_id=item))
-
-    # Fan-In: Wait for all tasks to complete
-    results = []
-    total_value = 0
-
-    for task_future in task_futures:
-        result = await task_future
-        total_value += result["value"]
-        results.append(result)
-
-    print(f"Batch processing complete: {len(results)} items, total value: {total_value}")
-
-    return {
-        "job_id": input["job_id"],
-        "total_items": len(results),
-        "total_value": total_value,
-        "results": results,
-    }
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
+
+The two rounds treat a failure differently, and that is the choice you have to make for each fan-out:
+
+- **An invoice that can't be made stops everything.** The error isn't caught, so the workflow fails before anyone is charged.
+- **A card that is declined stops nobody else.** The workflow notes the invoice and goes on. It only does so when the error says that **the task failed**. Every other error is passed on. One of them tells the workflow that someone cancelled it, and it should then stop.
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/fan_out.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/fan-out.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/fan_out.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/fan_out.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Billing.java). One of its customers is named `no-money`, so you can see a declined card in the result. Each task is tried several times first, so that takes about half a minute.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| A worker crashes after 1,000 of 5,000 charges | The other workers go on with the rest. Nobody who is done is charged again. |
+| A worker crashes in the middle of a charge | Only that task runs again. Send the invoice ID along, so that the [card is charged once](/guides/core/tasks/idempotency). |
+| The payment service is down for a minute | Each task tries again on its own, after a longer pause each time. |
+| The finance team is on holiday | The workflow waits, for days if it has to. It doesn't take up a worker. |
+| Someone starts the same month twice | The second start is refused, if you use the month as the workflow ID and [never let an ID run twice](/guides/core/workflows/best-practices#take-the-workflow-id-from-your-own-data). |
+
+---
+
+## Don't overload a service
+
+The tasks don't all run at the same moment. By default a Rust worker runs 200 at once and the other workers 100, and the rest wait in the queue. You can change that number for a worker in [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker). It counts for each worker, so two workers run twice as many.
+
+If your payment service allows only so many calls, use a [rate limit](/guides/core/tasks/rate-limits). It holds for all workers together, and can limit both the calls per minute and the calls at the same time.
+
+---
+
+## Very long lists
+
+The workflow's [journal](/guides/core/journaling) has three entries for each task that works the first time. In our test, billing 5,000 customers took 30,000 entries and about 5 MB. Large inputs and results count too, and a run that grows over 32 MiB can fail. For a longer list, choose one of these:
+
+- **A task for each batch.** Good for many small and quick items. But if one item fails, the whole batch is tried again, so the task must be [safe to repeat](/guides/core/tasks/idempotency).
+- **A child workflow for each part of the list.** Good when you want each item retried on its own. Every child has its own journal. See how in [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
+
+And don't pass the list itself around when it is large. Pass where it is, and let the tasks read their part.
 
 ---
 
 ## Next Steps
 
-<div className="grid md:grid-cols-2 gap-4 mt-8">
-  <Link href="/guides/patterns/fan-out-fan-in/rate-limiting" className="no-underline">
+<div className="grid md:grid-cols-2 gap-6 mt-8">
+  <Link href="/guides/core/tasks/rate-limits" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Rate-Limited Fan-Out</h3>
-      <p className="text-sm text-foreground-light">Control concurrency to avoid overwhelming downstream systems</p>
+      <h3 className="text-lg font-semibold mb-2">Rate Limits</h3>
+      <p className="text-sm text-foreground-light">Share a provider&apos;s limits between all workers</p>
     </div>
   </Link>
 
-  <Link href="/guides/patterns/fan-out-fan-in/partial-failures" className="no-underline">
+  <Link href="/guides/core/error-handling" className="no-underline">
     <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Partial Failure Handling</h3>
-      <p className="text-sm text-foreground-light">Continue processing when individual items fail</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/fan-out-fan-in/dynamic" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Dynamic Fan-Out</h3>
-      <p className="text-sm text-foreground-light">Determine parallelism from runtime data</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/fan-out-fan-in/nested" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Nested Fan-Out/Fan-In</h3>
-      <p className="text-sm text-foreground-light">Hierarchical parallel processing with child workflows</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/patterns/fan-out-fan-in/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Performance</h3>
-      <p className="text-sm text-foreground-light">Guidelines, performance tuning, and real-world use cases</p>
+      <h3 className="text-lg font-semibold mb-2">Dealing with Errors</h3>
+      <p className="text-sm text-foreground-light">Retry a task, or handle its failure in the workflow</p>
     </div>
   </Link>
 </div>

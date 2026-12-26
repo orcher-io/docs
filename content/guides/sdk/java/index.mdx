@@ -22,8 +22,8 @@ With Gradle:
 
 ```kotlin
 dependencies {
-    implementation("io.orcher:orcher-sdk:0.1.1")
-    annotationProcessor("io.orcher:orcher-processor:0.1.1")
+    implementation("io.orcher:orcher-sdk:0.1.2")
+    annotationProcessor("io.orcher:orcher-processor:0.1.2")
 }
 ```
 
@@ -34,7 +34,7 @@ With Maven:
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-sdk</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2</version>
   </dependency>
 </dependencies>
 <build>
@@ -47,7 +47,7 @@ With Maven:
           <path>
             <groupId>io.orcher</groupId>
             <artifactId>orcher-processor</artifactId>
-            <version>0.1.1</version>
+            <version>0.1.2</version>
           </path>
         </annotationProcessorPaths>
       </configuration>
@@ -62,7 +62,7 @@ Don't leave out the annotation processor: without it, the worker doesn't know yo
 
 The SDK brings the Rust core as a native library for Linux, including Alpine, macOS and Windows, on x86-64 and arm64. Each platform is a package of its own. To make a program smaller, exclude those it doesn't run on, such as `io.orcher:orcher-native-windows-x86_64`.
 
-The library is unpacked to Java's temporary folder when the program starts. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to the path of a copy.
+The library is unpacked when the program starts: to Java's temporary folder on Linux and macOS, and to `%LOCALAPPDATA%\orcher` on Windows. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to the path of a copy.
 
 Java 24 and later warn when a library loads native code. Start Java with `--enable-native-access=ALL-UNNAMED` to allow it.
 
@@ -130,3 +130,4 @@ gradle run -Pmain=shop.StartOrder
 - [Actors](/guides/sdk/java/actors): keyed objects with durable state
 - [Sessions](/guides/sdk/java/sessions): a series of tasks on one worker
 - [Patterns](/guides/sdk/java/patterns): sagas, fan-out, approvals
+- [Compatibility and Support](/guides/core/compatibility): which engine versions work with the SDK, and for how long

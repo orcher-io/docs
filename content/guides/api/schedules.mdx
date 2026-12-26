@@ -56,7 +56,7 @@ The status code is 201. In requests, the fields inside `taskTemplate` are camelC
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | required | A unique name |
+| `name` | required | A name that no other schedule in the namespace has |
 | `cronExpression` | required | When to start, see below |
 | `taskTemplate.workflowType` | required | The workflow to start |
 | `taskTemplate.taskQueue` | `default` | The queue its workers poll |
@@ -174,7 +174,7 @@ Runs that have already started continue in all three cases.
 
 ## Schedule or timer loop?
 
-Use a schedule for plain recurring starts. If each round needs state from the one before, use one long workflow with a durable timer, as in [Scheduled Jobs](/guides/use-cases/background-tasks/scheduled-jobs).
+Use a schedule for plain recurring starts. If each round needs state from the one before, use one workflow that does a round, [sleeps](/guides/patterns/long-running), and goes on with the next.
 
 ## Next steps
 

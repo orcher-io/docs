@@ -2,56 +2,51 @@
 
 // [start:basic]
 use orcher_sdk::prelude::*;
+use orcher_sdk::Encryption;
 
 /// `key` is 32 random bytes from your secret store.
 pub async fn client(key: &[u8; 32]) -> Result<Client> {
     Ok(Client::connect("http://localhost:50051")
         .await?
-        .with_encryption(key))
+        .encryption(Encryption::new(*key)))
 }
 
 pub async fn worker(key: &[u8; 32]) -> Result<Worker> {
     Worker::builder()
         .server_url("http://localhost:50051")
         .task_queue("orders")
-        .with_encryption(key)
+        .encryption(Encryption::new(*key))
         .build()
         .await
 }
 // [end:basic]
 
 // [start:rotation]
-use std::sync::Arc;
-
-use orcher_sdk::payload::codec::{CodecChain, EncryptionPayloadCodec};
-
 /// Writes with the 2026 key and still reads what the 2025 key wrote.
-pub fn rotated(current: &[u8; 32], previous: &[u8; 32]) -> Arc<CodecChain> {
-    let encryption = EncryptionPayloadCodec::new(current)
-        .with_key_id("2026")
-        .with_decryption_key("2025", previous);
-    Arc::new(CodecChain::new().with_codec(encryption))
+pub fn rotated(current: [u8; 32], previous: [u8; 32]) -> Encryption {
+    Encryption::new(current)
+        .key_id("2026")
+        .decryption_key("2025", previous)
 }
 
-pub async fn rotated_worker(chain: Arc<CodecChain>) -> Result<Worker> {
+pub async fn rotated_worker(encryption: Encryption) -> Result<Worker> {
     Worker::builder()
         .server_url("http://localhost:50051")
         .task_queue("orders")
-        .with_codec_chain(chain)
+        .encryption(encryption)
         .build()
         .await
 }
 // [end:rotation]
 
 // [start:compression]
-use orcher_sdk::payload::codec::GzipPayloadCodec;
+use orcher_sdk::Compression;
 
-/// Applied in order when sending: compress, then encrypt.
-pub fn compressed_and_encrypted(key: &[u8; 32]) -> Arc<CodecChain> {
-    Arc::new(
-        CodecChain::new()
-            .with_codec(GzipPayloadCodec::default())
-            .with_codec(EncryptionPayloadCodec::new(key).with_key_id("2026")),
-    )
+/// Payloads are compressed first and encrypted last.
+pub async fn compressed_and_encrypted(encryption: Encryption) -> Result<Client> {
+    Ok(Client::connect("http://localhost:50051")
+        .await?
+        .compression(Compression::Gzip)
+        .encryption(encryption))
 }
 // [end:compression]

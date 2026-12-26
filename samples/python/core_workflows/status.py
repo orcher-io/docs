@@ -5,7 +5,7 @@ from orcher import Client, WorkflowStatus
 
 
 async def show_order(client: Client, workflow_id: str) -> None:
-    handle = await client.get_workflow(workflow_id)
+    handle = client.get_workflow_handle(workflow_id)
     run = await handle.describe()
 
     print(f"status: {run.status.name}")

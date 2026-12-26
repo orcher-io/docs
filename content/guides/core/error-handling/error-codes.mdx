@@ -1,188 +1,100 @@
 ---
 id: 'error-codes'
 title: 'Error Codes'
+description: 'Tell errors apart in programs that start and query workflows'
 sidebar_label: 'Error Codes'
 ---
 
-Every failure an SDK raises carries a **code**. For orchestration failures the
-code is the same in every language, which makes it the thing to branch on when
-the same condition has to be handled in Rust, Python and TypeScript alike — a
-missing workflow is `WORKFLOW_NOT_FOUND` in all three, and the conformance suite
-asserts that on every release.
+When your program starts a workflow or asks for its result, the call can fail. Each error carries a **code** that says why. Check the code, not the message: messages are written for people, and their wording changes.
 
-The class you catch is idiomatic to your language and differs between them.
+This page is about programs that use a client. For a task that fails inside a workflow, see [Dealing with Errors](/guides/core/error-handling).
 
 ---
 
-## The two vocabularies
+## Check a code
 
-Codes come from two sets, and which one you see tells you what went wrong.
+A workflow ID can have only one open run. So if a customer clicks "Buy" twice, the second start fails with `WORKFLOW_ALREADY_EXISTS`. Here that isn't a problem, so the program handles this one code and passes every other error on:
 
-| | Example codes | What it means |
-| --- | --- | --- |
-| **Orchestration** | `WORKFLOW_NOT_FOUND`, `WORKFLOW_ALREADY_EXISTS`, `TASK_EXECUTION_FAILED` | Something about your workflow or task. The request reached the server and the server had an answer. |
-| **Transport** | TypeScript: `UNAVAILABLE`, `DEADLINE_EXCEEDED`. Rust: `CONNECTION_FAILED`, `REQUEST_TIMEOUT` | Something about the call itself. The server may never have seen it. |
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-The distinction matters when deciding whether to retry. A transport failure means
-try again — the server was unreachable and your workflow may be perfectly
-healthy. `WORKFLOW_NOT_FOUND` means the server answered, and retrying will
-produce the same answer.
+<$CodeSample path="rust/core-workflows/src/error_codes.rs" region="start" />
 
-Transport codes are spelled differently per SDK today, so branch on the
-orchestration codes for logic you intend to port, and treat transport failures
-as a category rather than by exact name.
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
----
+<$CodeSample path="typescript/src/core-workflows/error-codes.ts" region="start" />
 
-## Matching on a code
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+<$CodeSample path="python/core_workflows/error_codes.py" region="start" />
 
-<TabPanel id="rust" label="Rust">
+  </TabPanel>
+  <TabPanel id="go" label="Go">
 
-```rust
-match client.get_workflow_handle("order-123").await {
-    Ok(handle) => { /* ... */ }
-    Err(e) => match e.code() {
-        ErrorCode::WorkflowNotFound => { /* no such workflow */ }
-        ErrorCode::ConnectionFailed => { /* transport — worth retrying */ }
-        _ => return Err(e),
-    },
-}
-```
+<$CodeSample path="go/firstworkflow/error_codes.go" region="start" />
 
-</TabPanel>
+  </TabPanel>
+  <TabPanel id="java" label="Java">
 
-<TabPanel id="python" label="Python">
+<$CodeSample path="java/core-workflows/src/PlaceOrder.java" region="start" />
 
-```python
-from orcher import WorkflowError
-
-try:
-    handle = await client.get_workflow("order-123")
-except WorkflowError as e:
-    if e.code.name == "WORKFLOW_NOT_FOUND":
-        ...  # no such workflow
-    else:
-        raise
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { ExecutionErrorCode, ErrorCode } from '@orcher/sdk';
-
-try {
-  await handle.status();
-} catch (e: any) {
-  if (e.code === ExecutionErrorCode.WORKFLOW_NOT_FOUND) {
-    // no such workflow
-  } else if (e.code === ErrorCode.Unavailable) {
-    // transport — worth retrying
-  } else {
-    throw e;
-  }
-}
-```
-
-</TabPanel>
-
+  </TabPanel>
 </Tabs>
 
-<Admonition type="note">
+---
 
-Python spells its codes as an enum whose members carry the name — compare
-`e.code.name`, or the member itself. TypeScript exposes two enums because it
-carries both vocabularies: `ExecutionErrorCode` for orchestration codes and
-`ErrorCode` for transport ones.
+## The codes you will meet
 
-</Admonition>
+| What happened | Code |
+|---|---|
+| No workflow has this ID | `WORKFLOW_NOT_FOUND` |
+| The ID has an open run | `WORKFLOW_ALREADY_EXISTS` |
+| The workflow failed | `WORKFLOW_EXECUTION_FAILED` |
+| It was cancelled | `WORKFLOW_CANCELED` |
+| It was terminated | `WORKFLOW_TERMINATED` |
+| It ran past its time limit | `WORKFLOW_TIMEOUT` |
+| You stopped waiting for the result | `TIMEOUT` |
+| The engine can't be reached | `UNAVAILABLE` |
+| The API key is wrong | `UNAUTHENTICATED` |
+| The API key lacks a permission | `PERMISSION_DENIED` |
+
+In Go, when your context ends first, you get the context's own error, such as `context.DeadlineExceeded`.
+
+These are the codes of Rust SDK 0.19.0, Python SDK 0.6.0 and later. Older versions of those two use other codes and give several of these cases the same one, so upgrade before you rely on a code.
 
 ---
 
-## Catching by class
+## Should you try again?
 
-Matching on the class is the natural thing to write, and it works — a missing
-workflow arrives as a workflow error in every SDK, not as a generic failure.
+| Error | What to do |
+|---|---|
+| The engine can't be reached | Try again after a short wait. |
+| You stopped waiting | The workflow is still running. Ask for the result again whenever you like. |
+| The workflow ended without a result | Asking again gives the same answer. Find out why it failed, then start it again or [reset it](/guides/api/workflows#reset-a-run). |
+| A wrong key or a missing permission | Fix the key. Trying again doesn't help. |
 
-<Tabs
-  scrollable
-  size="small"
-  type="underlined"
-  defaultActiveId="rust"
-  queryGroup="language"
->
+If the connection breaks while you start a workflow, you can't know if the engine got the request. Send the same start again **with the same workflow ID**. If the first one got through and is still running, you get `WORKFLOW_ALREADY_EXISTS`, and nothing runs twice. A finished workflow's ID can be used again by default, so for work that must never repeat, start it with a policy that [rejects used IDs](/guides/core/guarantees).
 
-<TabPanel id="rust" label="Rust">
-
-```rust
-use orcher_sdk::error::{ClientError, Error};
-
-match result {
-    Err(Error::Client(ClientError::WorkflowNotFound { workflow_id, .. })) => { /* ... */ }
-    Err(e) => return Err(e),
-    Ok(v) => v,
-}
-```
-
-</TabPanel>
-
-<TabPanel id="python" label="Python">
-
-```python
-from orcher import WorkflowError, ClientError, OrcherError
-
-try:
-    result = await handle.result()
-except WorkflowError as e:      # the workflow itself failed
-    ...
-except ClientError as e:        # the call failed
-    ...
-except OrcherError as e:        # anything this SDK raises
-    ...
-```
-
-</TabPanel>
-
-<TabPanel id="typescript" label="TypeScript">
-
-```typescript
-import { WorkflowError, ClientError, OrcherError } from '@orcher/sdk';
-
-try {
-  await handle.result();
-} catch (e) {
-  if (e instanceof WorkflowError) {
-    // the workflow itself failed
-  } else if (e instanceof ClientError) {
-    // the call failed
-  } else if (e instanceof OrcherError) {
-    // anything this SDK raises
-  }
-}
-```
-
-</TabPanel>
-
-</Tabs>
-
-`OrcherError` is the base of everything the TypeScript and Python SDKs raise, so
-catching it is the way to say "any orcher failure" without listing subclasses.
+A client error also says if another try can help: `Retryable` in Go, `isRetryable()` in Java and TypeScript, `is_retryable()` in Rust and `is_retryable` in Python.
 
 ---
 
-## Why not match on the message
+## Next Steps
 
-Messages are written for people and get reworded. A check like
-`if "not found" in str(e)` passes review, works in testing, and breaks silently
-the day someone improves the wording — with no compiler or test to catch it.
+<div className="grid md:grid-cols-2 gap-6 mt-8">
+  <Link href="/guides/core/error-handling" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Dealing with Errors</h3>
+      <p className="text-sm text-foreground-light">Retry a task, or handle its failure in the workflow</p>
+    </div>
+  </Link>
 
-Codes exist so you never have to do that.
+  <Link href="/guides/core/workflows/lifecycle" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Workflow Lifecycle</h3>
+      <p className="text-sm text-foreground-light">What each status means, and how to look it up</p>
+    </div>
+  </Link>
+</div>

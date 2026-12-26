@@ -122,15 +122,14 @@ async fn fulfill_order(ctx: WorkflowContext, order_id: String) -> Result<String>
         .await?;
 
     // Or start it with options, keep the handle, and wait later.
-    let options = ChildWorkflowOptions::new()
+    let invoice = ctx
+        .start_child_workflow("send_invoice", order_id)
         // Derive the child's id from the parent's so it is the same on replay
         // and unique per parent.
         .workflow_id(format!("{}-invoice", ctx.workflow_id()))
         .execution_timeout(std::time::Duration::from_secs(600))
         // Leave the child running if the parent closes first.
-        .orphan_policy(OrphanPolicy::Abandon);
-    let invoice = ctx
-        .start_child_workflow_with_options("send_invoice", order_id, options)
+        .orphan_policy(OrphanPolicy::Abandon)
         .await?;
     let invoice_id: String = invoice.result().await?;
 
@@ -252,8 +251,8 @@ pub struct Ticket {
 #[workflow]
 async fn open_ticket(ctx: WorkflowContext, subject: String) -> Result<Ticket> {
     // Seeded from the workflow id: a replay draws the same values.
-    let id = format!("T-{}", ctx.rand().uuid());
-    let priority: u8 = ctx.rand().random_range(1..=5);
+    let id = format!("T-{}", ctx.random().uuid());
+    let priority: u8 = ctx.random().random_range(1..=5);
 
     // Seconds since the UNIX epoch, read from the journal rather than the
     // clock: the same at this point on every replay.

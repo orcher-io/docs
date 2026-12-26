@@ -3,6 +3,7 @@ import { Clock, Heart, Server, SquareStack, Telescope } from 'lucide-react'
 
 import {
   IconBranching,
+  IconDiscord,
   IconGitHub,
   IconGitBranch,
   IconMenuApi,
@@ -91,6 +92,8 @@ function getMenuIcon(menuKey: string, width: number = 16, height: number = 16, c
       return <IconGitBranch width={width} height={height} className={className} />
     case 'github':
       return <IconGitHub width={width} height={height} className={className} />
+    case 'discord':
+      return <IconDiscord width={width} height={height} className={className} />
     case 'support':
       return <IconSupport width={width} height={height} className={className} />
     case 'security':
