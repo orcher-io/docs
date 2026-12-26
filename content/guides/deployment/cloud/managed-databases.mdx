@@ -1,51 +1,106 @@
 ---
 id: 'managed-databases'
 title: 'Managed Databases'
-description: 'Configure managed PostgreSQL for Orcher cloud deployments'
+description: 'What to order at AWS, Google Cloud or Azure, how to connect the engine, and what happens to your workflows when the database switches to its copy'
 sidebar_label: 'Managed Databases'
 ---
 
-## PostgreSQL
+It's Friday, 4 in the afternoon, before a holiday. At 40 airports, people queue for their [rental cars](/guides/deployment/cloud). The machine with the database breaks.
 
-Use your cloud provider's managed PostgreSQL service for automated backups, failover, and patching:
+With a database on your own machine, somebody now looks for a backup. With a managed one that has a copy in another data centre, the cloud switches to the copy by itself. That takes a minute or two. What happens to the rentals meanwhile?
 
-| Provider | Service | Minimum Version |
-|----------|---------|----------------|
-| AWS | RDS for PostgreSQL | 15+ |
-| GCP | Cloud SQL for PostgreSQL | 15+ |
-| Azure | Azure Database for PostgreSQL Flexible Server | 15+ |
+---
 
-Configuration recommendations:
+## What happens during the switch
 
-| Parameter | Recommendation | Rationale |
-|-----------|---------------|-----------|
-| Instance size | 2 vCPU / 8 GB RAM minimum | Workflow state queries are CPU-bound |
-| Storage | 100 GB SSD (gp3 or equivalent) | Journal and execution logs grow over time |
-| `max_connections` | 200+ | Room for every engine's [connections](/guides/operations/storage#connections) and your own sessions |
-| `shared_buffers` | 25% of RAM | Standard PostgreSQL tuning |
-| High availability | Multi-AZ / regional | Automated failover for production |
-| Backups | Daily automated, 7–30 day retention | Point-in-time recovery |
+We started 10 workflows a second with four tasks each. Then we cut the engine off from its database without a goodbye, as when a machine dies. After 70 seconds, the database came back at another address behind the same name.
 
-Connection string format:
+| | What we saw |
+| --- | --- |
+| **Workflows that had started** | All of them completed. They stood still, and went on by themselves. |
+| **Tasks** | 3 of about 1,400 ran twice. Make each task [safe to run twice](/guides/core/tasks/idempotency). |
+| **New workflows** | Refused, with `UNAVAILABLE` or a timeout, until the database was back. |
+| **The engine** | Didn't need a restart. It worked again about 20 seconds after the database did. |
+
+So nothing is lost that the engine has accepted. The one thing to prepare is **the application that starts the rentals**. Let it try again for a few minutes, with the same workflow ID each time. Then a rental that did start isn't [started a second time](/guides/core/guarantees).
+
+How long the switch takes, according to the clouds: [60 to 120 seconds on AWS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html), [about 60 on Google Cloud](https://docs.cloud.google.com/sql/docs/postgres/high-availability), and [60 to 120 on Azure](https://learn.microsoft.com/en-us/azure/postgresql/high-availability/concepts-high-availability).
+
+**Don't let a health check restart the engine for this.** While the database is away, `/health/ready` answers 503 and `/health/live` still answers 200. Restart an engine only when [`/health/live`](/guides/operations/orchestrator/monitoring#is-it-working) fails.
+
+---
+
+## What to order
+
+| | AWS | Google Cloud | Azure |
+| --- | --- | --- | --- |
+| **Service** | RDS for PostgreSQL | Cloud SQL for PostgreSQL | Database for PostgreSQL, Flexible Server |
+| **The copy is called** | Multi-AZ | High availability (regional) | Zone-redundant high availability |
+
+- **Version:** PostgreSQL 14 or newer.
+- **Backups:** daily, and with point-in-time recovery. The copy doesn't replace them. If somebody deletes the wrong rows, the copy deletes them too.
+- **Size:** 2 CPUs, 8 GB of memory and 100 GB of SSD are enough to start with. Let the disk grow by itself. Then [work out your own number](/guides/operations/storage#how-large-will-it-get).
+- **Connections:** clouds choose `max_connections` by the size of the machine, so look before you start: `SHOW max_connections`. It must be above [what all engines open together](/guides/operations/storage#connections).
+
+---
+
+## Connect the engine
+
+The engine takes the whole address in one setting:
 
 ```bash
-DATABASE_URL="postgresql://orcher:PASSWORD@your-instance.region.rds.amazonaws.com:5432/orcher?sslmode=require"
+DATABASE_URL="postgresql://orcher:PASSWORD@rentals.abc123.eu-west-1.rds.amazonaws.com:5432/orcher?sslmode=require"
 ```
 
-Always enable SSL (`sslmode=require` or `sslmode=verify-full`) for managed database connections.
+**Write special characters in the password as codes.** Passwords made by a cloud often have some. A `/` in the password makes the engine look for a machine that doesn't exist. This prints the password as the address needs it:
 
-## Connection poolers
+```bash
+python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' 'p@ss/w:rd#1'
+# p%40ss%2Fw%3Ard%231
+```
 
-Give the engine the database's own address, not a pooler's. The engine keeps its own pool, and a [pooler in transaction mode](/guides/operations/storage#connection-poolers) doesn't deliver its notifications, so it refuses to start.
+**Use the database's own address, not a pooler's.** The engine keeps its own connections. With a [pooler in transaction mode](/guides/operations/storage#connection-poolers), it refuses to start.
 
-- **AWS:** use the RDS instance's endpoint, not RDS Proxy.
-- **GCP:** the Cloud SQL Auth Proxy is fine. It secures the connection and doesn't pool.
-- **Azure:** use port 5432. Port 6432 is Flexible Server's built-in PgBouncer.
+| | Use | Don't use |
+| --- | --- | --- |
+| **AWS** | The endpoint of the RDS instance | RDS Proxy |
+| **Google Cloud** | The private IP address, or the Cloud SQL Auth Proxy. That one only encrypts, and doesn't pool. | Managed connection pooling |
+| **Azure** | Port `5432` | Port `6432`, which is PgBouncer |
+
+### Check who answers
+
+`sslmode=require` encrypts the connection. It doesn't check that the machine at the other end is really your database. `sslmode=verify-full` does, and needs the file with the cloud's certificates. On AWS, download [the file for all regions](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html), give it to the engine, and add its path:
+
+```text
+?sslmode=verify-full&sslrootcert=/etc/orcher/global-bundle.pem
+```
+
+Without the file, the engine stops with `invalid peer certificate: UnknownIssuer`.
+
+### Try the address first
+
+This connects, and shows which tables are still missing. Run it from a machine that reaches the database:
+
+```bash
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.20 orcher-migrate status
+```
+
+---
+
+## Practise it
+
+Each cloud lets you switch by hand. On AWS, for example:
+
+```bash
+aws rds reboot-db-instance --db-instance-identifier rentals --force-failover
+```
+
+Do it on a test system, while test workflows run. Look at what your application does with the errors, and at whether [an alert](/guides/observability/metrics/alerting) reaches somebody.
 
 ---
 
 ## Next Steps
 
-- [Cloud Providers](/guides/deployment/cloud/providers) — AWS, GCP, and Azure deployment guides
-- [Operations](/guides/deployment/cloud/operations) — High availability, monitoring, and secrets management
-- [Cloud Platforms Overview](/guides/deployment/cloud) — Architecture and container image setup
+- [AWS, Google Cloud and Azure](/guides/deployment/cloud/providers): start the engine
+- [The database](/guides/operations/storage): size, clean-up and connections
+- [Restore a backup](/guides/operations/orchestrator/upgrades#restore): for when the copy doesn't help
