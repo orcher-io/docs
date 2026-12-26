@@ -1,71 +1,95 @@
 ---
 id: 'cloud'
-title: 'Cloud Platforms'
-description: 'Deploy Orcher to AWS, GCP, and Azure using managed databases, container services, and the provided Kubernetes manifests'
-sidebar_label: 'Cloud Platforms'
+title: 'Run Orcher in the Cloud'
+description: 'Which services of AWS, Google Cloud and Azure to use for the engine, its database and your workers, and which ones do not fit'
+sidebar_label: 'Overview'
 ---
 
-Orcher runs on any cloud platform that supports containers and PostgreSQL. The orchestrator is a stateless gRPC/HTTP server — all state lives in PostgreSQL. This means you can run it on managed Kubernetes (EKS, GKE, AKS), container services (ECS, Cloud Run), or plain VMs, connecting to managed PostgreSQL.
+A company rents out 3,000 cars at 40 airports. Each rental is a workflow: hold the deposit, hand over the car, wait days or weeks until it's back, check it for damage, and charge the card.
 
-- **Stateless orchestrator** — No local state; scale horizontally behind a load balancer
-- **Managed databases** — Use RDS, Cloud SQL, or Azure Database for PostgreSQL instead of self-managed instances
-- **Container registry** — CI pushes images to GitHub Container Registry (ghcr.io); mirror to ECR, GCR, or ACR for production
-- **Kubernetes-first** — Production manifests in `infra/k8s/deploy/` work on any managed Kubernetes service
+The company is moving everything to the cloud. The cloud offers dozens of ways to run a program. Which one should hold the rentals, when a customer at the desk wants the keys now, and some rentals stay open for a month?
+
+You have three things to place: the **database**, the **engine** and your **workers**.
+
+<StepsDiagram
+  label="Workers and applications reach the engine through a load balancer, and only the engine reaches the database"
+  columns={[
+    {
+      title: 'Your programs',
+      steps: [
+        { title: 'Workers' },
+        { title: 'Applications' },
+      ],
+      end: 'https',
+    },
+    {
+      title: 'Engine',
+      steps: [
+        { title: 'Load balancer' },
+        { title: 'Orcher' },
+      ],
+      end: 'port 5432',
+    },
+    {
+      title: 'Database',
+      steps: [
+        { title: 'PostgreSQL' },
+        { title: 'Its copy' },
+      ],
+      end: 'keeps it all',
+    },
+  ]}
+/>
 
 ---
 
-## Architecture
+## What to use
 
-A cloud deployment consists of two components:
+| | AWS | Google Cloud | Azure |
+| --- | --- | --- | --- |
+| **Database** | RDS for PostgreSQL | Cloud SQL for PostgreSQL | Database for PostgreSQL, Flexible Server |
+| **Several engines** | EKS | GKE | AKS |
+| **One engine** | ECS | A virtual machine | A virtual machine |
+| **Workers** | Wherever your own programs run | The same | The same |
 
-1. **Orchestrator** — Stateless container(s) running the `orchestrator` binary. Exposes gRPC (50051) for SDK workers, HTTP (8080) for the REST API and health checks, and metrics (9464).
-2. **PostgreSQL** — Primary data store for workflow state, journal, task executions. Use a managed service with automated backups and failover.
+**Spend your care on the database.** It holds every rental, and nothing else does. Order one that keeps a copy in another data centre and switches to it by itself: [Managed Databases](/guides/deployment/cloud/managed-databases).
 
-SDK workers run wherever your application code runs (ECS tasks, Kubernetes pods, serverless functions, VMs) and connect to the orchestrator's gRPC endpoint.
+**Use Kubernetes for several engines.** EKS, GKE and AKS are all Kubernetes, so [the same files](/guides/deployment/kubernetes) work on each of them. When an engine dies, the others go on with its rentals.
+
+**One engine is a good start.** If it stops, the rentals stand still until it's back, and then go on where they were. For the car company, that is a few minutes in which no desk can hand over a car. Decide if that's acceptable to you.
+
+[AWS, Google Cloud and Azure](/guides/deployment/cloud/providers) has the steps for each of them.
 
 ---
 
-## Container Image
+## What doesn't fit
 
-Every release is published as `ghcr.io/orcher-io/orcher`, for `linux/amd64` and `linux/arm64`. [Docker](/guides/deployment/docker) describes the image and its tags.
+The engine isn't a website. It works all the time, also when nobody calls it: it's the engine that notices that a car should have been back at noon. So don't put it on a service that:
 
-### Mirror to Cloud Registry
+- **Stops a program when nobody calls it.** Then nobody watches the clock either.
+- **Gives a program one port.** The engine has two: `50051` for workers and `8080` for the dashboard and the REST API.
+- **Starts more copies by itself.** Each engine needs [its own name and address](/guides/operations/orchestrator/high-availability#1-tell-the-engines-about-each-other). Without them, the engines don't know about each other.
 
-For production, mirror to your cloud provider's registry:
+That rules out AWS Lambda. It rules out **Google Cloud Run** too, which passes requests to one port of a program and starts copies by itself.
 
-```bash
-docker pull ghcr.io/orcher-io/orcher:0.7.20
+These rules are for the engine. A worker doesn't listen on any port, and you can start as many as you like. It does have to keep running, because it asks the engine for work.
 
-# AWS ECR
-aws ecr get-login-password | docker login --username AWS --password-stdin 123456789.dkr.ecr.us-east-1.amazonaws.com
-docker tag ghcr.io/orcher-io/orcher:0.7.20 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.20
-docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.20
+---
 
-# GCP Artifact Registry
-docker tag ghcr.io/orcher-io/orcher:0.7.20 us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.20
-docker push us-docker.pkg.dev/your-project/orcher/orchestrator:0.7.20
+## Before the first real customer
 
-# Azure ACR
-az acr login --name yourregistry
-docker tag ghcr.io/orcher-io/orcher:0.7.20 yourregistry.azurecr.io/orcher:0.7.20
-docker push yourregistry.azurecr.io/orcher:0.7.20
-```
-
-Update the Kustomize image reference to pull from your cloud registry:
-
-```bash
-cd infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=123456789.dkr.ecr.us-east-1.amazonaws.com/orcher:0.7.20
-kubectl apply -k .
-```
+- **Only the engine reaches the database.** Allow port `5432` from the engine and from nowhere else. Workers never need it.
+- **Calls are encrypted.** Put a certificate on the load balancer. The SDKs refuse to send an API key over plain `http`.
+- **The load balancer lets a quiet call wait.** Workers keep a call open while they wait for work. Some load balancers cut it after a minute.
+- **The password isn't in a file.** Keep the database address in AWS Secrets Manager, Google Secret Manager or Azure Key Vault. ECS reads it from there by itself. On Kubernetes, [External Secrets](https://external-secrets.io) copies it into the Secret that the engine's files use.
+- **Port `9464` stays private.** It serves [metrics](/guides/observability/metrics) without asking for a key. On Kubernetes, [let Prometheus read the pods](/guides/deployment/kubernetes/production#monitoring). On ECS, run the collector in the same task, where it reaches `localhost:9464`.
+- **Logs are JSON.** Set `LOG_FORMAT=json`, so that you can [search them by field](/guides/observability/logging) in CloudWatch, Cloud Logging or Azure Monitor.
+- **You have broken it once.** Make the database switch to its copy, and stop an engine, while test rentals are running.
 
 ---
 
 ## Next Steps
 
-- [Managed Databases](/guides/deployment/cloud/managed-databases) — PostgreSQL settings and connections
-- [Cloud Providers](/guides/deployment/cloud/providers) — AWS, GCP, and Azure deployment guides
-- [Operations](/guides/deployment/cloud/operations) — High availability, monitoring, and secrets management
-- [Docker](/guides/deployment/docker) — Run the engine image with Docker Compose
-- [Kubernetes](/guides/deployment/kubernetes) — Kubernetes manifests reference
-- [Configuration](/guides/deployment/configuration) — Full configuration reference
+- [Managed Databases](/guides/deployment/cloud/managed-databases): what to order, and what happens when it switches
+- [AWS, Google Cloud and Azure](/guides/deployment/cloud/providers): the steps for each
+- [Deploying to production](/guides/learning/platform-engineers/deploying): the whole way, from an empty database to the first worker
