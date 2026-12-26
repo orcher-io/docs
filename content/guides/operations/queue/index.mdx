@@ -21,13 +21,13 @@ A **task queue** is how you say that. It's a named line of work, such as `claims
     {
       title: 'claims',
       steps: [
-        { title: 'settle_claim', note: 'the claim itself, and the letter', code: true },
+        { title: 'settle_claim', note: 'claim and letter', code: true },
       ],
       end: 'ordinary machines',
     },
     {
       title: 'gpu',
-      steps: [{ title: 'estimate_damage', note: 'the model reads the photos', code: true }],
+      steps: [{ title: 'estimate_damage', note: 'reads the photos', code: true }],
       end: 'machines with a graphics card',
     },
     {
@@ -207,7 +207,7 @@ orcher queue stats gpu
 
 ## Next Steps
 
-- [Parent and child workflows](/guides/patterns/parent-child): errors, time limits and many children
+- [Parent and child workflows](/guides/patterns/parent-child): errors, and one parent with many children
 - [Scale your workers](/guides/learning/platform-engineers/scaling): how many you need, and when to add more
 - [Debugging Workflows](/guides/observability/debugging): when a run waits and you don't know why
 - [Task queues in the REST API](/guides/api/task-queues)
