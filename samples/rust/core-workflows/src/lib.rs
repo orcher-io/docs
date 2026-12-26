@@ -1,5 +1,6 @@
 //! The first workflow a reader writes, and the client that starts it.
 
+pub mod customer_file;
 pub mod error_codes;
 pub mod errors;
 pub mod event_patterns;
