@@ -112,7 +112,7 @@ A waiting workflow doesn't take up a worker either. In our test, 10,000 waiting 
 
 - **Give a wait for a person a deadline.** People forget. Decide what happens then: remind them, ask someone else, or close the case.
 - **Plan for new code.** You will probably deploy while someone is being hired. Unless you give your workers a release, open workflows go on with the new code. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow without breaking them.
-- **Look things up late.** The first day can move. The example reads the date just before it sleeps. If the date can move after that, send an event when it does, and wait for that event instead of sleeping.
+- **Look things up late.** The first day can move. The example reads the date just before it sleeps. If it can still move after that, wait for an event with a deadline instead, and send the event when the date changes.
 - **Don't loop for years.** Every round adds to the [journal](/guides/core/journaling#keep-it-small). Use a schedule for work that never ends.
 
 ---
