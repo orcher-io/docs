@@ -187,6 +187,16 @@ async function redirects() {
       destination: "/guides/patterns/fan-out-fan-in",
       permanent: true,
     },
+    {
+      source: "/guides/operations/queue/:page(configuration|monitoring)",
+      destination: "/guides/operations/queue",
+      permanent: true,
+    },
+    {
+      source: "/guides/operations/queue/polling",
+      destination: "/guides/operations/workers/scaling",
+      permanent: true,
+    },
   ];
   return basePath
     ? [

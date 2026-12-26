@@ -1,46 +1,213 @@
 ---
 id: 'queue'
-title: 'Queues'
-description: 'Understand how Orcher task queues route work from the orchestrator to workers'
-sidebar_label: 'Queues'
+title: 'Task Queues: Send Work to the Right Machines'
+description: 'Give each kind of work its own task queue, so that slow or special work gets the machines it needs and holds up nothing else'
+sidebar_label: 'Queue Configuration'
 ---
 
-A **queue** in Orcher is a named work distribution channel that connects the orchestrator to SDK workers. Each worker polls a single task queue for workflows, tasks, and actor operations.
+An insurance company settles thousands of car claims a day. A customer reports an accident and sends photos. A model looks at the photos and estimates the damage, the bank pays the money, and the customer gets a letter.
 
-- **Decoupled dispatch** — The orchestrator inserts work into queues; workers poll independently
-- **Load distribution** — Multiple workers can poll the same queue for horizontal scaling
-- **Work isolation** — Different task types use different queues for resource-appropriate scaling
-- **Multi-tenancy** — Namespaces isolate queues between environments and tenants
+One claim, but it needs three kinds of machines:
 
-Workers specify their task queue when building the Worker. When a workflow starts or a task is dispatched, the orchestrator routes it to the matching queue, and the next available worker picks it up.
+- The model needs a **graphics card**. Those machines are expensive, so the company has only a few of them.
+- The bank only talks to machines in the **payments network**.
+- Everything else runs on **ordinary machines**.
+
+A **task queue** is how you say that. It's a named line of work, such as `claims`, `gpu` or `payments`. Each run waits in one of them, and each worker takes work from one of them.
+
+<StepsDiagram
+  label="One claim uses three task queues, and each queue has its own workers"
+  columns={[
+    {
+      title: 'claims',
+      steps: [
+        { title: 'settle_claim', note: 'claim and letter', code: true },
+      ],
+      end: 'ordinary',
+    },
+    {
+      title: 'gpu',
+      steps: [{ title: 'estimate_damage', note: 'reads the photos', code: true }],
+      end: 'graphics card',
+    },
+    {
+      title: 'payments',
+      steps: [{ title: 'pay_claim', note: 'the bank pays', code: true }],
+      end: 'bank network',
+    },
+  ]}
+/>
 
 ---
 
-## How Queues Work
+## Send a step to another queue
 
-### Dispatch: The Outbox Pattern
+**A task always runs on the queue of its own workflow.** To move a step to other machines, put it into a [child workflow](/guides/patterns/parent-child), and name the queue when you start the child:
 
-When a workflow step produces new tasks, the orchestrator inserts them atomically using the **outbox pattern**:
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
 
-1. Workflow state change and outbox entry are written in a single PostgreSQL transaction
-2. The `OutboxProcessor` claims the entry (lease-based, with expiry for crash safety)
-3. The task is dispatched to workers via the polling manager or eager dispatch
-4. If the worker doesn't claim it in time, the lease expires and another processor retries
+<$CodeSample path="rust/core-workflows/src/claims.rs" region="claim" />
 
-This guarantees **at-least-once delivery** — no work is silently lost, even if the orchestrator crashes mid-dispatch.
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
 
-### Polling
+<$CodeSample path="typescript/src/core-workflows/claims.ts" region="claim" />
 
-Workers poll for work using gRPC long-polling. They call `poll_workflow_execution()` or `poll_task_execution()` with a 60-second long-polling timeout. The orchestrator uses `SELECT FOR UPDATE SKIP LOCKED` for atomic, contention-free claiming. When no work is available, the call blocks until notified or the timeout expires.
+  </TabPanel>
+  <TabPanel id="python" label="Python">
 
-### Eager Dispatch
+<$CodeSample path="python/core_workflows/claims.py" region="claim" />
 
-When a worker reports a workflow step that schedules tasks on the run's own queue, the engine can hand it those tasks in the reply, as many as the worker has free slots for. The worker then doesn't have to poll for them. See [Eager Dispatch](/guides/getting-started/architecture#eager-dispatch).
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/claims.go" region="claim" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Claims.java" region="claim" />
+
+  </TabPanel>
+</Tabs>
+
+Without a queue, a child runs on the queue of its parent.
+
+You choose the queue of the claim itself when you start it:
+
+```bash
+orcher workflow start settle_claim --task-queue claims --id claim-2041 --input '"claim-2041"'
+```
+
+There is nothing to create first. A queue is there as soon as someone uses its name. That also means that nobody warns you about a typing error: work for `payment` waits forever if the workers serve `payments`.
+
+---
+
+## Give each queue its workers
+
+A worker serves one queue. You don't need three programs for that. Build one, and let its settings say which work it takes:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/claims.rs" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/claims.ts" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/claims.py" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/claims.go" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Claims.java" region="worker" />
+
+  </TabPanel>
+</Tabs>
+
+Then run it three times, on the machines that fit. This is a shortened Compose file, and it works the same with three Deployments on Kubernetes:
+
+```yaml
+services:
+  claims:
+    image: insurance-worker
+    environment: { TASK_QUEUE: claims, MAX_TASKS: 100 }
+  gpu:
+    image: insurance-worker
+    environment: { TASK_QUEUE: gpu, MAX_TASKS: 2 }
+  payments:
+    image: insurance-worker
+    environment: { TASK_QUEUE: payments, MAX_TASKS: 20 }
+```
+
+`MAX_TASKS` is how many tasks one worker runs at the same time. A graphics card has room for two photos, so it's 2 there. Tasks that only wait for another system cost little, so 100 is fine. [How many tasks at a time?](/guides/learning/platform-engineers/scaling#how-many-tasks-at-a-time)
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| After a hail storm, ten thousand claims arrive at once. | The photos wait in `gpu`, and each worker there takes two at a time. The letters and payments of other claims go on, because they have their own workers. |
+| All workers for `payments` are down. | The claims wait at that step. When a worker is back, they go on, and no photo is looked at twice. |
+| A worker stops in the middle of a task. | The task runs again on another worker of the same queue. |
+| Nobody serves the queue, because its name is wrong. | The child waits. If you give it an execution timeout, it ends after that time, and the claim gets an error that it can handle. |
+
+---
+
+## When do I need another queue?
+
+Start with one. Add another when you can say yes to one of these:
+
+- The work needs **other machines**: a graphics card, a lot of memory, or a network that the others can't reach.
+- The work is **slow and there's a lot of it**, and it would hold up work that has to be fast.
+- **Another team** does the work, with its own program. [One order, four teams](/guides/use-cases/distributed-systems) shows this.
+
+You don't need one for these:
+
+- **More speed.** Start more workers for the same queue. They share its work.
+- **A limit from a provider**, such as 100 emails a second. Use a [rate limit](/guides/core/tasks/rate-limits).
+- **Test and production.** Use a [namespace](/guides/api/namespaces) for each. The same queue name in two namespaces is two queues, and neither gets the other's work.
+
+---
+
+## Who polls a queue, and what waits on it
+
+Ask the engine:
+
+```bash
+curl "http://localhost:8080/api/v1/task-queues/gpu?namespace=default"
+```
+
+```json
+{
+  "taskQueue": "gpu",
+  "namespace": "default",
+  "pollers": [
+    {
+      "kind": "task",
+      "workerInstanceId": "976f506a-41cb-4b00-b57a-af0ec78049cf",
+      "identity": "gpu-worker-7d9f-task-driver-poller-0",
+      "lastSeen": "2026-12-26T12:52:03.192485Z"
+    }
+  ],
+  "backlog": {
+    "workflowActivations": { "waiting": 0, "capped": false, "oldestSubmittedAt": null },
+    "tasks": { "waiting": 12, "capped": false, "oldestCreatedAt": "2026-12-26T12:51:09.104512Z" }
+  }
+}
+```
+
+- **`pollers`** are the workers that asked for work in the last 60 seconds. If the list is empty, no worker serves this queue. A worker that just stopped is listed for up to a minute.
+- **`backlog.tasks`** are tasks that wait for a free worker, and **`backlog.workflowActivations`** are runs that do.
+- **`oldestCreatedAt`** and **`oldestSubmittedAt`** say since when the oldest one waits. This is the number to watch. Many waiting tasks are fine if none of them waits long.
+- **`capped`** is `true` when there are more than the engine counts. `waiting` is then the least that it can be.
+
+If work waits longer and longer while workers are there, they can't keep up. [Add workers](/guides/learning/platform-engineers/scaling), or find out why the tasks have become slow.
+
+The CLI shows the runs of a queue, and how they ended:
+
+```bash
+orcher queue list --queue gpu
+orcher queue stats gpu
+```
 
 ---
 
 ## Next Steps
 
-- [Configuring Queues](/guides/operations/queue/configuration) — Assign workers, isolate workloads, and use namespaces
-- [Polling](/guides/operations/queue/polling) — Tune pollers and configure retries
-- [Monitoring & Troubleshooting](/guides/operations/queue/monitoring) — CLI commands, auto-scaling, and common issues
+- [Parent and child workflows](/guides/patterns/parent-child): errors, and one parent with many children
+- [Scale your workers](/guides/learning/platform-engineers/scaling): how many you need, and when to add more
+- [Debugging Workflows](/guides/observability/debugging): when a run waits and you don't know why
+- [Task queues in the REST API](/guides/api/task-queues)
