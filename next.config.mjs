@@ -50,6 +50,12 @@ async function headers() {
 async function redirects() {
   const moved = [
     {
+      source:
+        "/guides/use-cases/financial-workflows/:page(best-practices|fraud-detection|payment-processing|refund-processing|subscription-billing)",
+      destination: "/guides/use-cases/financial-workflows",
+      permanent: true,
+    },
+    {
       source: "/guides/core/journaling/replay-safety",
       destination: "/guides/core/workflows/determinism",
       permanent: true,

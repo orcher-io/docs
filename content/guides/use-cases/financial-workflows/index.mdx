@@ -1,124 +1,165 @@
 ---
 id: 'financial-workflows'
-title: 'Payment Workflows & Financial Processing'
-description: 'Build reliable payment processing with Orcher. Handle transactions, refunds, fraud detection, and financial reconciliation with durable execution: each completed step is recorded once and never repeated on recovery.'
+title: 'Payment Workflows'
+description: 'Take a payment from the risk check to the refund, and never charge twice'
 sidebar_label: 'Payment Workflows'
 ---
 
-Payment processing is where durable execution matters most — a crashed server mid-charge can mean a customer charged twice, an order stuck in limbo, or revenue lost to unreconciled transactions. Orcher journals every task's result, so a completed charge, refund or inventory operation is never repeated when a run recovers; the tasks pass idempotency keys so a retry after a crash can't repeat them either.
+A company renews its yearly software plan for 12,000 euros. The payment looks unusual, so a person has to check it first. Then the card is declined, because it has expired. The customer gets an email, adds a new card two days later, and the payment goes through. Three weeks later, they ask for their money back.
 
-### Charged once
+Every step is simple. The hard part is everything in between. A server can crash just after the card was charged. The payment service can take the money and then not answer. And for weeks, something has to remember where each payment is.
 
-The nightmare scenario is a crash in the gap between charging the card and recording that you did. With journaled tasks the gap doesn't exist for the workflow: once `charge_payment` completes, its result is in the journal, and no replay will ever run it again.
+With Orcher, you write the whole life of a payment as one function. The engine remembers where each one is.
 
-<div className="not-prose my-8 max-w-md mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">Crash After the Charge</div>
-  </div>
-  {[
-    { label: 'charge_payment', detail: '$49.00 captured — journaled', icon: '✓', state: 'done' },
-    { label: 'server crashes', detail: 'Before the confirmation email', icon: '✗', state: 'crash' },
-    { label: 'replay', detail: 'charge_payment returns the journaled charge — card not touched', icon: '↻', state: 'resume' },
-    { label: 'send_confirmation', detail: 'Resumes at the next unfinished step', icon: '✓', state: 'done' },
-  ].map((row, i, arr) => (
-    <div key={i}>
-      <div className={`px-4 py-2 flex items-center gap-3 ${row.state === 'crash' ? 'bg-red-500/5' : ''} ${row.state === 'resume' ? 'bg-surface-75' : ''}`}>
-        <span className={`w-5 h-5 flex items-center justify-center text-[10px] shrink-0 ${row.state === 'crash' ? 'text-red-400' : 'text-foreground-muted'}`}>{row.icon}</span>
-        <div className="flex-1">
-          <span className="text-xs font-medium font-mono text-foreground">{row.label}</span>
-          <span className="text-[10px] text-foreground-muted ml-2">{row.detail}</span>
-        </div>
-      </div>
-      {i < arr.length - 1 && (
-        <div className="flex justify-start pl-6">
-          <div className="w-px h-2 bg-border-strong" />
-        </div>
-      )}
-    </div>
-  ))}
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">A recorded charge is never run again. A charge a crash cuts off runs again, and its idempotency key stops the gateway charging twice (<Link href="/guides/core/guarantees#tasks-run-at-least-once">Guarantees</Link>).</span>
-  </div>
-</div>
-
-### Rollback is a flow, not a scramble
-
-Multi-step money movement fails halfway: the charge succeeded, but inventory is gone or the shipping service is down. The saga pattern gives every step a compensating action, and the workflow runs them in reverse — automatically, with the same durability as the forward path.
-
-<div className="not-prose my-8 max-w-md mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">Saga Compensation</div>
-  </div>
-  {[
-    { label: 'charge_payment', detail: 'Completed — journaled', icon: '✓', state: 'done' },
-    { label: 'reserve_inventory', detail: 'Completed — journaled', icon: '✓', state: 'done' },
-    { label: 'create_shipment', detail: 'Fails — retries exhausted', icon: '✗', state: 'crash' },
-    { label: 'release_inventory', detail: 'Compensation — reverses step 2', icon: '↺', state: 'resume' },
-    { label: 'refund_payment', detail: 'Compensation — reverses step 1', icon: '↺', state: 'resume' },
-  ].map((row, i, arr) => (
-    <div key={i}>
-      <div className={`px-4 py-2 flex items-center gap-3 ${row.state === 'crash' ? 'bg-red-500/5' : ''} ${row.state === 'resume' ? 'bg-surface-75' : ''}`}>
-        <span className={`w-5 h-5 flex items-center justify-center text-[10px] shrink-0 ${row.state === 'crash' ? 'text-red-400' : 'text-foreground-muted'}`}>{row.icon}</span>
-        <div className="flex-1">
-          <span className="text-xs font-medium font-mono text-foreground">{row.label}</span>
-          <span className="text-[10px] text-foreground-muted ml-2">{row.detail}</span>
-        </div>
-      </div>
-      {i < arr.length - 1 && (
-        <div className="flex justify-start pl-6">
-          <div className="w-px h-2 bg-border-strong" />
-        </div>
-      )}
-    </div>
-  ))}
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">Compensations are journaled tasks too — a crash mid-rollback resumes the rollback.</span>
-  </div>
-</div>
-
-### Waiting on the outside world
-
-Payments rarely finish in one pass. A transaction may pause for a fraud analyst's verdict, a webhook from the payment provider, or a 3-day retry schedule — and a workflow waiting on an event or timer is fully suspended, holding no resources until the answer arrives. See [Fraud Detection](/guides/use-cases/financial-workflows/fraud-detection) for event gates with timeouts and [Subscription Billing](/guides/use-cases/financial-workflows/subscription-billing) for retry schedules that span days.
-
-And because every step is journaled with its inputs, outputs, and timing, the journal is a record of what each payment did, produced by running it rather than by a separate logging system.
+<StepsDiagram
+  label="A renewal: a risk check, a review by a person if the risk is high, up to three charges with a wait for a new card in between, a receipt, and thirty days in which the customer can ask for a refund"
+  caption="Most payments go straight through. The workflow still handles the others."
+  columns={[
+    {
+      title: 'The life of a payment',
+      steps: [
+        { title: 'Check the risk', note: 'seconds' },
+        { title: 'A person reviews it', note: 'only if risky, up to 2 days', accent: true },
+        { title: 'Charge the card', note: 'up to 3 times' },
+        { title: 'Wait for a new card', note: 'only if declined, up to 3 days', accent: true },
+        { title: 'Wait for a refund request', note: '30 days', accent: true },
+        { title: 'Refund', note: 'only if asked' },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-### Patterns
+## The workflow
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/renewal.rs" region="renewal" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/renewal.ts" region="renewal" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/renewal.py" region="renewal" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/renewal.go" region="renewal" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Renewals.java" region="renewal" />
+
+  </TabPanel>
+</Tabs>
+
+The waits end when an event arrives or when the time is up. [Receiving Events](/guides/core/events/receiving-events#send-the-event) shows how to send one.
+
+- **`reviewed`** comes from the risk team's page, with true or false. If nobody answers in two days, the payment is refused. For money, no answer should mean no.
+- **`card_updated`** comes from your website when the customer adds a new card. If it doesn't come, the workflow tries the old card again after three days. There may be money on it by then.
+- **`refund`** comes from your support team.
+
+---
+
+## Never charge twice
+
+The engine keeps the result of every finished task, so a charge that is done never runs again. One gap is left: the worker can crash after the bank took the money and before the engine heard about it. The task then runs a second time.
+
+That is what the payment ID is for. Payment services call it an idempotency key. When the same key comes in again, they return the first payment instead of making a new one:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/renewal.rs" region="charge" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/renewal.ts" region="charge" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/renewal.py" region="charge" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/renewal.go" region="charge" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Renewals.java" region="charge" />
+
+  </TabPanel>
+</Tabs>
+
+Two choices matter here:
+
+- **Every attempt has its own ID**, such as `plan-17-1` and `plan-17-2`. With the same ID, many services would return the first "declined" again, even for the new card. All retries of one attempt share its ID.
+- **A declined card is an answer, not an error.** The task returns false, and the workflow decides what to do over the next days. An error means that you don't know what happened, for example because the service didn't answer. Then the task runs again after a few seconds.
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/renewal.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/renewal.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/renewal.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/renewal.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Renewals.java). Start it with an ID that begins with `risky` or `no-money` to see the other ways it can go.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| The worker crashes right after the charge | It runs the task again with the same payment ID, and the payment service doesn't charge twice. |
+| The payment service is down for a few minutes | It tries again, each time after a longer pause. |
+| You deploy while thousands of payments wait | Each one goes on where it was. If you change the workflow itself, read [Versioning](/guides/core/journaling/versioning) first. |
+| The customer clicks "Renew" twice | The second start is refused, if you use the plan and the year as the [workflow ID](/guides/core/workflows/best-practices#take-the-workflow-id-from-your-own-data). |
+| Someone asks why a payment was refused | You [look at the run](/guides/core/workflows/lifecycle#check-on-a-run). The risk score, the review and every attempt are in its journal. |
+
+The journal helps with an audit, but the engine deletes a run 90 days after it ends, or after [the time you set](/guides/api/namespaces#how-long-runs-are-kept). Keep what the law asks you to keep in your own database.
+
+---
+
+## Other kinds of payments
+
+| The payment | How |
+| --- | --- |
+| An order with stock and shipping, where one step can fail | [Saga](/guides/patterns/saga) |
+| Bills for all customers at the end of the month | [Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in) |
+| A payment service that allows only so many calls | [Rate limits](/guides/core/tasks/rate-limits) |
+| Card or bank details in inputs and results | [Payload encryption](/guides/security/payload-encryption) |
+
+---
+
+## Good habits
+
+- **Keep card numbers out of your workflows.** Pass the ID that your payment service gives you for the card.
+- **Count money in cents**, as whole numbers. Fractions such as 0.1 can't be stored exactly.
+- **Don't let an email stop a payment.** If a receipt can't be sent, the example fails after the money was taken. [Catch that error](/guides/core/error-handling) if you would rather go on.
+- **Stop early when a card can't work.** A stolen card won't work in three days either. Let the task fail with a [final error](/guides/core/error-handling#stop-when-trying-again-cant-help), and suspend the plan at once.
+
+---
+
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/use-cases/financial-workflows/payment-processing" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Payment Processing</h3>
-      <p className="text-sm text-foreground-light">Charge, reserve inventory, and send confirmations, with saga compensations you define to undo completed steps on failure.</p>
+  <Link href="/guides/core/tasks/idempotency" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Idempotency</h3>
+      <p className="text-sm text-foreground-light">Make a task safe to run twice</p>
     </div>
   </Link>
 
-  <Link href="/guides/use-cases/financial-workflows/subscription-billing" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Subscription Billing</h3>
-      <p className="text-sm text-foreground-light">Recurring billing with retry schedules spanning days, dunning emails, and automatic account suspension.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/financial-workflows/fraud-detection" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Fraud Detection</h3>
-      <p className="text-sm text-foreground-light">Auto-approve, auto-reject, or route to human review with configurable timeouts.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/financial-workflows/refund-processing" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Refund Processing</h3>
-      <p className="text-sm text-foreground-light">Reverse charges, return inventory, update ledgers, and notify customers as an independent workflow.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/financial-workflows/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Compliance</h3>
-      <p className="text-sm text-foreground-light">Idempotency keys, retry policies, compliance audit trails, and performance guidance.</p>
+  <Link href="/guides/patterns/long-running" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Long-Running Processes</h3>
+      <p className="text-sm text-foreground-light">Reminders, deadlines and waits that last for months</p>
     </div>
   </Link>
 </div>
