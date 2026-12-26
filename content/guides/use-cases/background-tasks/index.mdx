@@ -1,87 +1,198 @@
 ---
 id: 'background-tasks'
-title: 'Background Jobs & Async Task Processing'
-description: 'Execute background tasks reliably with Orcher. Handle scheduled jobs, async processing, and retry logic with automatic journaling and durable execution.'
+title: 'Background Jobs'
+description: 'Run work that takes hours or days, waits for people, and survives crashes'
 sidebar_label: 'Background Jobs'
 ---
 
-Most applications need to run work outside the request cycle — sending emails, generating reports, processing uploads, syncing with external APIs, or cleaning up stale data. A plain job queue hands a job to a worker, but it doesn't remember how far the job got: a crash halfway through means starting again or writing your own checkpoints, and retry logic is yours to build. Orcher runs background work as durable workflows backed by PostgreSQL, so a job resumes from its last completed step.
+Someone uploads a video course to your website. Before students can watch it, a lot has to happen: a model checks it for forbidden content, and a person looks at the unclear cases. It is converted into three sizes, which takes hours. Another company writes the subtitles. Only then does it go online.
 
-### One database instead of a queue stack
+That is hard to build with a job queue. The work takes days, runs on many machines, and waits for people and for other companies. You would need a table that says how far each video is, and a job that looks for the ones that got stuck.
 
-A background-job setup usually accretes parts: a queue, workers for it, a scheduler for recurring work, and retry bookkeeping scattered through application tables. A workflow engine collapses them into things you already run.
+With Orcher, you write it as one function, from top to bottom. The engine keeps track of every video.
 
-<div className="not-prose my-8 max-w-lg mx-auto border">
-  <div className="bg-surface-75 px-4 py-2 border-b text-center">
-    <div className="text-xs font-medium text-foreground">The Job Queue, Replaced</div>
-  </div>
-  <div className="grid grid-cols-2 gap-px bg-border-default">
-    <div className="bg-background px-4 py-3">
-      <div className="text-[10px] font-mono uppercase tracking-widest text-foreground-muted mb-2">Queue stack</div>
-      <div className="flex flex-col gap-1.5">
-        <div className="border px-2 py-1.5 text-center text-[10px] text-foreground-light">job queue</div>
-        <div className="border px-2 py-1.5 text-center text-[10px] text-foreground-light">queue workers</div>
-        <div className="border px-2 py-1.5 text-center text-[10px] text-foreground-light">cron / scheduler</div>
-        <div className="border px-2 py-1.5 text-center text-[10px] text-foreground-light">retry state in your tables</div>
-      </div>
-      <p className="m-0 mt-2 text-[10px] text-foreground-muted leading-relaxed">Jobs are opaque payloads — lost on crash or redelivered as duplicates.</p>
-    </div>
-    <div className="bg-background px-4 py-3">
-      <div className="text-[10px] font-mono uppercase tracking-widest text-foreground-muted mb-2">Orcher</div>
-      <div className="flex flex-col gap-1.5">
-        <div className="border bg-surface-75 px-2 py-1.5 text-center text-[10px] text-foreground">your app + embedded worker</div>
-        <div className="border bg-surface-75 px-2 py-1.5 text-center text-[10px] text-foreground">PostgreSQL</div>
-        <div className="px-2 py-1.5 text-center text-[10px] text-foreground-muted">queue · timers · retry state · journal — all in one place</div>
-      </div>
-      <p className="m-0 mt-2 text-[10px] text-foreground-muted leading-relaxed">Jobs are workflows — journaled steps that resume exactly where they stopped.</p>
-    </div>
-  </div>
-  <div className="border-t px-4 py-2 bg-surface-75 text-center">
-    <span className="text-[10px] text-foreground-muted">The schedule, the queue, and the retry state live in a database you already operate.</span>
-  </div>
-</div>
-
-### Every job leaves a trail
-
-Because a job is a workflow, it isn't an opaque payload in a queue — it's a sequence of journaled steps. If a 10,000-email campaign crashes at batch 37, it resumes at batch 37, and the journal doubles as a progress report you can query mid-run. Rate limiting, batching, and backoff aren't queue configuration — they're [regular code](/guides/use-cases/background-tasks/email-campaigns). Scheduling doesn't need cron — [durable timers](/guides/use-cases/background-tasks/scheduled-jobs) survive restarts and deploys.
+<StepsDiagram
+  label="A video is checked, reviewed by a person if the check is unsure, converted into three sizes at the same time, given subtitles by another company, and published"
+  caption="The whole way takes between a few hours and a few days."
+  columns={[
+    {
+      title: 'From upload to published',
+      steps: [
+        { title: 'Check the content', note: 'seconds' },
+        { title: 'A person reviews it', note: 'only if unsure, up to 2 days', accent: true },
+        { title: 'Convert to 3 sizes', note: 'at the same time, hours' },
+        { title: 'Wait for the subtitles', note: 'another company, up to 1 day', accent: true },
+        { title: 'Publish', note: 'seconds' },
+      ],
+    },
+  ]}
+/>
 
 ---
 
-### Patterns
+## The workflow
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/videos.rs" region="job" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/videos.ts" region="job" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/videos.py" region="job" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/videos.go" region="job" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Videos.java" region="job" />
+
+  </TabPanel>
+</Tabs>
+
+Read it like a list of steps. Each task runs on one of your workers, and a wait can last for days without keeping a worker busy.
+
+- **The review:** your review page sends the event `review` with true or false when someone has decided. If nobody does in two days, the video is rejected.
+- **The subtitles:** the other company calls your webhook, and your webhook sends the event `subtitles` with the address of the file. If nothing comes in a day, the video goes online without them.
+
+[Receiving Events](/guides/core/events/receiving-events#send-the-event) shows how to send an event.
+
+---
+
+## The slow step
+
+The tasks are ordinary functions. This one converts a video, so it may take up to three hours, and it gets five attempts:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/videos.rs" region="convert" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/videos.ts" region="convert" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/videos.py" region="convert" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/videos.go" region="convert" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Videos.java" region="convert" />
+
+  </TabPanel>
+</Tabs>
+
+Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/videos.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/videos.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/videos.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/videos.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Videos.java).
+
+---
+
+## What can go wrong
+
+Over a few days, something always does. The workflow above already handles all of this:
+
+| What happens | What Orcher does |
+| --- | --- |
+| A machine crashes while it converts one size | It converts that size again on another machine. The sizes that are done stay done. |
+| You deploy while a hundred videos are on their way | Each one goes on where it was. If you change the workflow itself, read [Versioning](/guides/core/journaling/versioning) first. |
+| The subtitle company's API is down for ten minutes | It tries again, each time after a longer pause. |
+| Nobody reviews the video over the weekend | The wait ends after two days, and your code decides what happens. |
+| The size 1080p fails five times | The workflow fails with that error, and nothing is published. Once you have fixed the cause, you can [go on from there](/guides/core/error-handling#when-a-workflow-has-failed). |
+
+---
+
+## Start it from your website
+
+The user shouldn't wait for any of this. Store the video, start the workflow, and answer right away:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/videos.rs" region="start" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/videos.ts" region="start" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/videos.py" region="start" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/videos.go" region="start" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Videos.java" region="start" />
+
+  </TabPanel>
+</Tabs>
+
+The call returns as soon as the engine has stored the job. If no worker is running, the job waits until one is.
+
+The workflow ID comes from the video's ID. If the browser sends the same upload twice, the second start is refused with an "already exists" error, and the video is still processed once.
+
+To show the user how far it is, let the tasks write to your own database, or [ask the engine](/guides/core/workflows/lifecycle#check-on-a-run) with the workflow ID.
+
+---
+
+## Other kinds of jobs
+
+| The job | How |
+| --- | --- |
+| Runs every night | [Schedules](/guides/api/schedules) |
+| Sends an email to every customer | [Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in), with a [rate limit](/guides/core/tasks/rate-limits) for your mail provider |
+| Sends a reminder in three days | [Long-Running Processes](/guides/patterns/long-running) |
+| Calls a service that is often down | [Retries](/guides/core/tasks/configuration#retries) |
+| Reports how far a long task has got | [Long tasks](/guides/core/tasks/configuration#long-tasks) |
+
+---
+
+## Good habits
+
+- **Pass the ID of a file, not the file.** Inputs and results are kept in the [journal](/guides/core/journaling#keep-it-small), which should stay small.
+- **Make every task [safe to repeat](/guides/core/tasks/idempotency).** A crash can run one twice.
+- **Give heavy jobs their own task queue and workers.** Then a pile of videos doesn't hold up your emails.
+
+---
+
+## Next Steps
 
 <div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/use-cases/background-tasks/email-campaigns" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Email Campaigns</h3>
-      <p className="text-sm text-foreground-light">Bulk email sends with batching, rate limiting, and progress tracking.</p>
+  <Link href="/guides/core/workflows/getting-started" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Your First Workflow</h3>
+      <p className="text-sm text-foreground-light">Write a workflow, start it, and see what happens</p>
     </div>
   </Link>
 
-  <Link href="/guides/use-cases/background-tasks/scheduled-jobs" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Scheduled Jobs</h3>
-      <p className="text-sm text-foreground-light">Recurring workflows with durable timers for daily reports and periodic tasks.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/background-tasks/retry-backoff" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Retry with Backoff</h3>
-      <p className="text-sm text-foreground-light">Exponential backoff for external API calls with journaled retry state.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/background-tasks/content-processing" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Content Processing</h3>
-      <p className="text-sm text-foreground-light">Multi-step file processing pipelines with parallel execution and checkpointing.</p>
-    </div>
-  </Link>
-
-  <Link href="/guides/use-cases/background-tasks/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors h-full">
-      <h3 className="text-lg font-semibold mb-2">Best Practices</h3>
-      <p className="text-sm text-foreground-light">Guidelines for designing reliable background jobs, plus performance benchmarks.</p>
+  <Link href="/guides/patterns" className="no-underline">
+    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
+      <h3 className="text-lg font-semibold mb-2">Developer Patterns</h3>
+      <p className="text-sm text-foreground-light">Find the pattern that fits what you want to build</p>
     </div>
   </Link>
 </div>

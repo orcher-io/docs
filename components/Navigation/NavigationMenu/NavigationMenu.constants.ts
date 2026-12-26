@@ -324,14 +324,6 @@ export const gettingstarted: NavMenuConstant = {
         {
           name: 'Background Jobs',
           url: '/guides/use-cases/background-tasks',
-          items: [
-            { name: 'Overview', url: '/guides/use-cases/background-tasks' },
-            { name: 'Email Campaigns', url: '/guides/use-cases/background-tasks/email-campaigns' },
-            { name: 'Scheduled Jobs', url: '/guides/use-cases/background-tasks/scheduled-jobs' },
-            { name: 'Retry with Backoff', url: '/guides/use-cases/background-tasks/retry-backoff' },
-            { name: 'Content Processing', url: '/guides/use-cases/background-tasks/content-processing' },
-            { name: 'Best Practices', url: '/guides/use-cases/background-tasks/best-practices' },
-          ],
         },
         {
           name: 'Event Processing & Actors',

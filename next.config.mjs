@@ -77,6 +77,26 @@ async function redirects() {
       permanent: true,
     },
     {
+      source: "/guides/use-cases/background-tasks/email-campaigns",
+      destination: "/guides/patterns/fan-out-fan-in",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/background-tasks/scheduled-jobs",
+      destination: "/guides/api/schedules",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/background-tasks/retry-backoff",
+      destination: "/guides/core/tasks/configuration",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/background-tasks/:page(best-practices|content-processing)",
+      destination: "/guides/use-cases/background-tasks",
+      permanent: true,
+    },
+    {
       source: "/guides/patterns/long-running/approvals",
       destination: "/guides/core/events/patterns",
       permanent: true,
