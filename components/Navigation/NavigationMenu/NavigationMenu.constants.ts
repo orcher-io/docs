@@ -640,12 +640,7 @@ export const operations: NavMenuConstant = {
         {
           name: 'Logging',
           url: '/guides/observability/logging',
-          items: [
-            { name: 'Overview', url: '/guides/observability/logging' },
-            { name: 'Structured Logging', url: '/guides/observability/logging/structured-logging' },
-            { name: 'Viewing Logs', url: '/guides/observability/logging/viewing-logs' },
-            { name: 'Aggregation', url: '/guides/observability/logging/aggregation' },
-          ],
+          items: [{ name: 'Overview', url: '/guides/observability/logging' }],
         },
         {
           name: 'Tracing',

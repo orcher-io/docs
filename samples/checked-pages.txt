@@ -110,3 +110,4 @@ content/guides/learning/platform-engineers/index.mdx
 content/guides/learning/platform-engineers/scaling.mdx
 content/guides/learning/platform-engineers/operating.mdx
 content/guides/operations/queue/index.mdx
+content/guides/observability/logging/index.mdx
