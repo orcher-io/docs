@@ -50,3 +50,22 @@ pub async fn compressed_and_encrypted(encryption: Encryption) -> Result<Client> 
         .encryption(encryption))
 }
 // [end:compression]
+
+// [start:reject]
+pub async fn strict_client(key: [u8; 32]) -> Result<Client> {
+    Ok(Client::connect("http://localhost:50051")
+        .await?
+        .encryption(Encryption::new(key))
+        .reject_unencrypted())
+}
+
+pub async fn strict_worker(key: [u8; 32]) -> Result<Worker> {
+    Worker::builder()
+        .server_url("http://localhost:50051")
+        .task_queue("orders")
+        .encryption(Encryption::new(key))
+        .reject_unencrypted()
+        .build()
+        .await
+}
+// [end:reject]

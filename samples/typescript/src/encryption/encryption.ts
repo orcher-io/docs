@@ -48,3 +48,22 @@ export function compressed(current: Uint8Array): Client {
   // [end:compression]
   return client;
 }
+
+export function strict(key: Uint8Array): { client: Client; worker: Worker } {
+  // [start:reject]
+  const encryption = { key, rejectUnencrypted: true };
+
+  const client = new Client({
+    serverUrl: 'http://localhost:50051',
+    namespace: 'default',
+    encryption,
+  });
+  const worker = new Worker({
+    serverUrl: 'http://localhost:50051',
+    namespace: 'default',
+    taskQueue: 'orders',
+    encryption,
+  });
+  // [end:reject]
+  return { client, worker };
+}
