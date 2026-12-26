@@ -171,7 +171,7 @@ So the bank starts a workflow when a password changes. It watches the account un
 </Tabs>
 
 - **Start it with the account in the workflow ID**, such as `watch-4711`. The payment system then knows where to send the transfer.
-- **Pass on a transfer before the money leaves.** If there is no such workflow, the call fails with "not found". The password hasn't changed lately, so let the transfer go.
+- **Pass on a transfer before the money leaves.** If nobody is watching the account, the call fails with `WORKFLOW_NOT_FOUND`, or with "Workflow is not running" if the watch has ended. Then the password hasn't changed lately, so let the transfer go.
 - **You don't need a table of recent password changes**, or a job that searches it every minute. The workflow waits for the second message by itself, and ends when it doesn't come.
 
 The same idea works when the second message *should* come. A customer fills a shopping cart, and no order follows within an hour. Then the time running out is the sign, and the workflow sends a reminder.
