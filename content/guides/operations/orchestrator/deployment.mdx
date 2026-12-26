@@ -138,7 +138,7 @@ It shows the key once, so store it somewhere safe. Use it to [make smaller keys]
 
 For now, the engine answers only programs on its own server. The machines in the factory can't reach it yet.
 
-Put a web server such as nginx in front of it, on the same server, and let it do the encryption. API keys must not travel unencrypted. [This nginx example](/guides/operations/orchestrator/high-availability#load-balancer-configuration-nginx) passes on both ports, `50051` for workers and `8080` for the dashboard. Add your certificate to it.
+Put a web server such as nginx in front of it, on the same server, and let it do the encryption. API keys must not travel unencrypted. [This nginx example](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front) passes on both ports, `50051` for workers and `8080` for the dashboard. Put your certificate in it.
 
 ---
 

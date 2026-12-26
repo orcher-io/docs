@@ -45,7 +45,7 @@ services:
 docker compose up -d --wait
 ```
 
-The ports are published on this machine only, because API keys must not travel unencrypted. Put a proxy that handles TLS on the same machine and let it forward both ports. The [nginx example](/guides/operations/orchestrator/high-availability#load-balancer-configuration-nginx) shows how to forward gRPC and HTTP; add your certificate to it.
+The ports are published on this machine only, because API keys must not travel unencrypted. Put a proxy that handles TLS on the same machine and let it forward both ports. The [nginx example](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front) shows how to forward gRPC and HTTP; add your certificate to it.
 
 `stop_grace_period` is the longest Docker waits for the engine to finish its open requests. An idle engine stops in under a second.
 
