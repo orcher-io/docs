@@ -39,7 +39,7 @@ An engine that requires authentication rejects requests without a valid API key.
 
 <$CodeSample path="python/client/connect.py" region="api-key" />
 
-With an API key and an `http` address on another machine, connecting raises `ClientError` with the code `CLIENT_CONNECTION_FAILED`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. Versions before 0.5.5 send the key without this check.
+With an API key and an `http` address on another machine, connecting raises `ClientError` with the code `CONNECTION_FAILED`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. Versions before 0.5.5 send the key without this check.
 
 TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the engine against the system trust store, with no other setting. An `http://` URL connects in plaintext, even with certificates set, so use `https://` whenever the engine expects TLS. The `tls_*` paths add certificates: give a CA certificate to trust a private or self-signed authority, and a client certificate and key for mutual TLS:
 
@@ -102,7 +102,7 @@ Leave it unset and the engine allows a new run once the previous one has closed.
 
 ## Workflow handles
 
-`start_workflow` returns a `WorkflowHandle`; `get_workflow(workflow_id, run_id=None)` returns one for an existing workflow (its latest run unless you give a `run_id`):
+`start_workflow` returns a `WorkflowHandle`; `get_workflow_handle(workflow_id)` returns one for the latest run of an existing workflow, and `.for_run(run_id)` on that handle one for a specific run. Neither makes a request, so an unknown ID shows up on the first call through the handle:
 
 <$CodeSample path="python/client/handle.py" region="handle" />
 
@@ -130,9 +130,11 @@ To stop a workflow:
 
 ## Errors
 
-Handle methods raise `WorkflowError` when the workflow ended without a result and `ClientError` when the request itself failed. Both derive from `OrcherError` and carry a `code` (an `ErrorCode`) and a `message`:
+Handle methods raise `WorkflowError` when the workflow ended without a result and `ClientError` when the request itself failed. Both derive from `OrcherError` and carry a `code` (an `ErrorCode`) and a `message`. A run that failed, was cancelled, was terminated or timed out has its own code; [Error Codes](/guides/core/error-handling/error-codes) lists them. `is_retryable` says if another try can help: yes when the engine can't be reached, no for a wrong API key or a run that has ended.
 
 <$CodeSample path="python/client/errors.py" region="errors" />
+
+Waiting for a result needs no retry of your own: it keeps trying while the engine is down, until `timeout` passes.
 
 ---
 
@@ -144,9 +146,11 @@ Handle methods raise `WorkflowError` when the workflow ended without a result an
 |---|---|
 | `Client(config)` | Create a client; connect with `async with` or `connect()` |
 | `await client.start_workflow(workflow_type, **options)` | Start a workflow and return its handle |
-| `await client.get_workflow(workflow_id, run_id=None)` | A handle to an existing workflow |
+| `client.get_workflow_handle(workflow_id)`, then `.for_run(run_id)` for one run | A handle to an existing workflow |
 | `await client.list_workflows(**filters)` | A `WorkflowListPage` of executions |
 | `await client.search_workflows(query, page_size=100, next_page_token=None)` | Executions matching a query |
+| `await client.invoke_actor(actor, key, operation, input)` | Run an [actor](/guides/sdk/python/actors) operation and return its result |
+| `create_namespace`, `get_namespace`, `list_namespaces`, `update_namespace`, `deprecate_namespace`, `delete_namespace` | Manage namespaces |
 | `await client.close()` | Close the connection |
 
 ### WorkflowHandle
@@ -154,7 +158,7 @@ Handle methods raise `WorkflowError` when the workflow ended without a result an
 | Method or property | Description |
 |---|---|
 | `handle.workflow_id`, `handle.run_id` | The run's ids |
-| `await handle.result(timeout=None)` | Wait for the result; `timeout` in seconds |
+| `await handle.result(timeout=None)` | Wait for the result; `timeout` is a `timedelta` |
 | `await handle.status()` | A `WorkflowStatus` |
 | `await handle.describe()` | A `WorkflowExecutionDescription`: type, queue, status, times, journal length, attempt |
 | `await handle.send_event(name, data=None)` | Send an event |

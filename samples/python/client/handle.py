@@ -1,6 +1,7 @@
 """Working with a workflow handle: content/guides/sdk/python/client.mdx."""
 
 import asyncio
+from datetime import timedelta
 
 from orcher import Client, ClientConfig, WorkflowStatus
 
@@ -8,7 +9,7 @@ from orcher import Client, ClientConfig, WorkflowStatus
 async def main() -> None:
     async with Client(ClientConfig(server_url="http://localhost:50051")) as client:
         # [start:handle]
-        handle = await client.get_workflow("order-123")
+        handle = client.get_workflow_handle("order-123")
 
         status = await handle.status()            # a WorkflowStatus
         if status == WorkflowStatus.RUNNING:
@@ -20,7 +21,7 @@ async def main() -> None:
         description = await handle.describe()
         print(description.workflow_type, description.status, description.journal_length)
 
-        result = await handle.result(timeout=60.0)  # seconds
+        result = await handle.result(timeout=timedelta(minutes=1))
         # [end:handle]
         print(result)
 
