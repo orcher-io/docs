@@ -50,6 +50,16 @@ async function headers() {
 async function redirects() {
   const moved = [
     {
+      source: "/guides/operations/orchestrator/configuration",
+      destination: "/guides/deployment/configuration",
+      permanent: true,
+    },
+    {
+      source: "/guides/deployment/configuration/environments",
+      destination: "/guides/deployment/configuration",
+      permanent: true,
+    },
+    {
       source: "/guides/deployment/cloud/operations",
       destination: "/guides/deployment/cloud",
       permanent: true,

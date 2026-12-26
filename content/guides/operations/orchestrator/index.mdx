@@ -104,7 +104,7 @@ We tried the first two on the order above:
 | `8080` | Your browser, for the dashboard, and anything that uses the [REST API](/guides/api) or the [health checks](/guides/api/health) |
 | `9464` | Your monitoring, for the [metrics](/guides/observability/metrics) |
 
-The program answers only calls from its own machine until you [change that](/guides/operations/orchestrator/configuration). The Docker image opens the first two to other machines, so it asks you to turn on [API keys](/guides/api/authentication) first.
+The program answers only calls from its own machine until you [change that](/guides/deployment/configuration). The Docker image opens the first two to other machines, so it asks you to turn on [API keys](/guides/api/authentication) first.
 
 ---
 
@@ -135,5 +135,5 @@ One engine is enough to start with. When a short pause during a restart is too m
 ## Next Steps
 
 - [Keep the engine healthy](/guides/operations/orchestrator/monitoring): is it working, and how much memory does it need?
-- [Settings](/guides/operations/orchestrator/configuration): addresses, API keys and logs
+- [Settings](/guides/deployment/configuration): addresses, API keys and logs
 - [Upgrade, roll back and restore](/guides/operations/orchestrator/upgrades): move to a new version
