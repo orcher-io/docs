@@ -20,6 +20,7 @@ import {
   cn,
   themes,
 } from 'ui'
+import { DISCORD_URL } from '~/lib/constants'
 import MenuIconPicker from './MenuIconPicker'
 
 const menu = [
@@ -37,6 +38,15 @@ const menu = [
       label: 'GitHub',
       icon: 'github',
       href: 'https://github.com/orcher-io',
+      otherProps: {
+        target: '_blank',
+        rel: 'noreferrer noopener',
+      },
+    },
+    {
+      label: 'Discord',
+      icon: 'discord',
+      href: DISCORD_URL,
       otherProps: {
         target: '_blank',
         rel: 'noreferrer noopener',
