@@ -65,6 +65,11 @@ async function redirects() {
       permanent: true,
     },
     {
+      source: "/guides/observability/logging/:page(structured-logging|viewing-logs|aggregation)",
+      destination: "/guides/observability/logging",
+      permanent: true,
+    },
+    {
       source: "/guides/use-cases/distributed-systems/event-gates",
       destination: "/guides/patterns/long-running",
       permanent: true,
