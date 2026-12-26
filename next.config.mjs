@@ -50,6 +50,16 @@ async function headers() {
 async function redirects() {
   const moved = [
     {
+      source: "/guides/observability/debugging/replay",
+      destination: "/guides/core/journaling",
+      permanent: true,
+    },
+    {
+      source: "/guides/observability/debugging/:page(logs|scenarios)",
+      destination: "/guides/observability/debugging",
+      permanent: true,
+    },
+    {
       source: "/guides/use-cases/distributed-systems/:page(best-practices|multi-service-deployment)",
       destination: "/guides/use-cases/distributed-systems",
       permanent: true,
