@@ -257,7 +257,7 @@ When ordering actually matters, don't try to sort events in the dispatcher — r
 - **Make each reaction idempotent.** Derive downstream keys from the event (order ID, a dedupe key on the event itself) so a redelivered event is a no-op — the same defense as [payment processing](/guides/use-cases/financial-workflows#never-charge-twice).
 - **The `_` arm is a feature.** Ignoring unknown event types lets producers add new events before this consumer learns to handle them — forward compatibility for free. Log the ignored type so a genuinely-missed handler is visible.
 - **One handler per event keeps failures isolated.** A poison event that always fails retries and parks *its own* execution; the other 999 orders that minute are untouched. Contrast a single loop consuming a partition, where one bad message can stall everything behind it.
-- **The dispatcher grows into child workflows.** As each arm gains steps, a fat `match` becomes hard to read and test. Give each event type its own [child workflow](/guides/use-cases/distributed-systems/child-workflows#child-workflow-or-plain-task) and let the dispatcher just route.
+- **The dispatcher grows into child workflows.** As each arm gains steps, a fat `match` becomes hard to read and test. Give each event type its own [child workflow](/guides/use-cases/distributed-systems) and let the dispatcher just route.
 
 ---
 

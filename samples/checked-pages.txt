@@ -33,6 +33,7 @@ content/guides/sdk/rust/index.mdx
 content/guides/sdk/rust/workflows.mdx
 content/guides/sdk/rust/tasks.mdx
 content/guides/sdk/rust/client.mdx
+content/guides/use-cases/distributed-systems/index.mdx
 content/guides/sdk/java/actors.mdx
 content/guides/sdk/java/client.mdx
 content/guides/sdk/java/index.mdx

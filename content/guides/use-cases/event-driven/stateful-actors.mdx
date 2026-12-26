@@ -70,7 +70,7 @@ An actor operation can't run tasks or start workflows. Put multi-step work such 
 ## Design notes
 
 - **Only mark reads as shared.** An operation that changes state must stay exclusive, otherwise it can overlap with another one and lose an update. Check whether each operation writes, not what it is named.
-- **Keep exclusive operations short.** Every other operation on the same key waits until an exclusive one returns. Make the state change in the actor, and do slow work such as payment or shipping in a [workflow](/guides/use-cases/distributed-systems/child-workflows).
+- **Keep exclusive operations short.** Every other operation on the same key waits until an exclusive one returns. Make the state change in the actor, and do slow work such as payment or shipping in a [workflow](/guides/use-cases/distributed-systems).
 - **Keep state small.** An actor instance never ends, so state that only grows gets slower to read and write. If you need a full history of changes, write each change to your own database from a task.
 - **Actors partition; they don't parallelize one entity.** Throughput scales with the number of *distinct* actors, because writes to the same key run one at a time. If one entity is a hotspot (a viral product's inventory counter), that single actor is your ceiling — shard it into sub-counters if you must.
 

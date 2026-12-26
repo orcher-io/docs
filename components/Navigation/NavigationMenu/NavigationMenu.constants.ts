@@ -312,14 +312,6 @@ export const gettingstarted: NavMenuConstant = {
         {
           name: 'Service Orchestration',
           url: '/guides/use-cases/distributed-systems',
-          items: [
-            { name: 'Overview', url: '/guides/use-cases/distributed-systems' },
-            { name: 'Child Workflows', url: '/guides/use-cases/distributed-systems/child-workflows' },
-            { name: 'Saga Pattern', url: '/guides/use-cases/distributed-systems/saga-pattern' },
-            { name: 'Event Gates', url: '/guides/use-cases/distributed-systems/event-gates' },
-            { name: 'Multi-Service', url: '/guides/use-cases/distributed-systems/multi-service-deployment' },
-            { name: 'Best Practices', url: '/guides/use-cases/distributed-systems/best-practices' },
-          ],
         },
         {
           name: 'Background Jobs',

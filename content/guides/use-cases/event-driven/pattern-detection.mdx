@@ -346,10 +346,10 @@ The two detectors are mirror images. Seeing them side by side is the clearest wa
 
 ## Design notes
 
-- **Route the second event to the right instance.** The `large_transfer` event has to reach *this user's* detector, not another's. Address it by the workflow/execution ID keyed on the user — the same per-instance delivery as [event gates](/guides/use-cases/distributed-systems/event-gates), covered in [Events & Signals](/guides/core/events).
+- **Route the second event to the right instance.** The `large_transfer` event has to reach *this user's* detector, not another's. Address it by the workflow/execution ID keyed on the user — the same per-instance delivery as [event gates](/guides/use-cases/distributed-systems), covered in [Events & Signals](/guides/core/events).
 - **The window is state you don't have to store.** Traditional absence-detection needs a scheduled job scanning a table for "carts with no checkout." Here the parked workflow is the pending state and the durable timer is the scan — nothing to poll, nothing to expire manually.
 - **Filter inside the branch, not just on delivery.** The fraud detector waits for *any* `large_transfer` but only flags when `amount > 5000`. Keep the predicate in the workflow so the rule is journaled and versioned with the code, not buried in whatever emits the event.
-- **Correlate more than two events by nesting gates.** A three-step pattern (login → password change → transfer) is just another `wait_for_event_with_timeout` after the first fires — an escalation ladder like the one in [event gates](/guides/use-cases/distributed-systems/event-gates), where each rung tightens the deadline.
+- **Correlate more than two events by nesting gates.** A three-step pattern (login → password change → transfer) is just another `wait_for_event_with_timeout` after the first fires — an escalation ladder like the one in [event gates](/guides/use-cases/distributed-systems), where each rung tightens the deadline.
 
 ## Next Steps
 
