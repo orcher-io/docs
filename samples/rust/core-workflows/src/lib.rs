@@ -11,6 +11,7 @@ pub mod patterns;
 pub mod progress;
 pub mod renewal;
 pub mod saga;
+pub mod shipment;
 pub mod status;
 pub mod videos;
 

@@ -71,6 +71,17 @@ async function redirects() {
     },
     {
       source:
+        "/guides/use-cases/event-driven/:page(best-practices|order-processing|pattern-detection|stream-aggregation)",
+      destination: "/guides/use-cases/event-driven",
+      permanent: true,
+    },
+    {
+      source: "/guides/use-cases/event-driven/stateful-actors",
+      destination: "/guides/core/actors",
+      permanent: true,
+    },
+    {
+      source:
         "/guides/use-cases/financial-workflows/:page(best-practices|fraud-detection|payment-processing|refund-processing|subscription-billing)",
       destination: "/guides/use-cases/financial-workflows",
       permanent: true,
