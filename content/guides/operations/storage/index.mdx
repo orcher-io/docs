@@ -100,7 +100,11 @@ The next clean-up deletes everything older, so copy what you still need first, f
 
 <Admonition type="caution" title="One table isn't cleaned">
 
-Engine 0.7.20 leaves the rows of deleted runs in `execution_log`. They hold the inputs and results of tasks, so delete them yourself if that data has to go. This removes up to 10,000 rows whose run is gone. The engines can keep running. Repeat it until it says `DELETE 0`:
+Engine 0.7.20 leaves the rows of deleted runs in `execution_log`. They hold the inputs and results of tasks, so delete them yourself if that data has to go.
+
+**Only do this when `ORCHER_SHARD_DATABASE_URLS` is not set.** With [several databases](/guides/operations/orchestrator/high-availability#partitioned-persistence-optional), this query would also delete rows of runs that are still open.
+
+It removes up to 10,000 rows whose run is gone. The engines can keep running. Repeat it until it says `DELETE 0`:
 
 ```sql
 DELETE FROM execution_log
