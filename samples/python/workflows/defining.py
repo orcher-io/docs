@@ -8,7 +8,6 @@ from tasks import charge, ship
 # [start:function]
 @workflow(
     name="order",                # required: the workflow type clients start
-    version="1.0",               # optional label, default "1.0"
     description="Charge and ship an order",
 )
 async def order(ctx: WorkflowContext, order_id: str, amount: int) -> str:
