@@ -367,7 +367,7 @@ const HomePage = () => (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               { title: 'Backend Engineers', href: '/guides/learning/backend-engineers', description: 'Core concepts, building patterns, distributed systems, and production readiness.', tag: '5 guides' },
-              { title: 'Data Engineers', href: '/guides/learning/data-engineers', description: 'ETL pipelines, batch processing, parallel execution, and production data workflows.', tag: '5 guides' },
+              { title: 'Data Engineers', href: '/guides/learning/data-engineers', description: 'Import large files, load data every night, copy changes, and notice when data is missing.', tag: '3 guides' },
               { title: 'Platform Engineers', href: '/guides/learning/platform-engineers', description: 'Deploying, operating, scaling, and monitoring the Orcher platform.', tag: '5 guides' },
             ].map((path) => (
               <PathCard key={path.title} {...path} />

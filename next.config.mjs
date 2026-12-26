@@ -50,6 +50,11 @@ async function headers() {
 async function redirects() {
   const moved = [
     {
+      source: "/guides/learning/data-engineers/:page(batch-processing|parallel-processing)",
+      destination: "/guides/use-cases/data-processing",
+      permanent: true,
+    },
+    {
       source: "/guides/use-cases/distributed-systems/:page(best-practices|multi-service-deployment)",
       destination: "/guides/use-cases/distributed-systems",
       permanent: true,

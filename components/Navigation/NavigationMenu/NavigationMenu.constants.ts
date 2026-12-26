@@ -324,9 +324,7 @@ export const gettingstarted: NavMenuConstant = {
           url: '/guides/learning/data-engineers',
           items: [
             { name: 'Overview', url: '/guides/learning/data-engineers' },
-            { name: 'ETL Pipelines', url: '/guides/learning/data-engineers/etl-pipelines' },
-            { name: 'Batch Processing', url: '/guides/learning/data-engineers/batch-processing' },
-            { name: 'Parallel Processing', url: '/guides/learning/data-engineers/parallel-processing' },
+            { name: 'Import a File', url: '/guides/learning/data-engineers/etl-pipelines' },
             { name: 'Production', url: '/guides/learning/data-engineers/production' },
           ],
         },
