@@ -28,7 +28,7 @@ If you can use Docker, take [the Docker page](/guides/deployment/docker) instead
 The engine is published as a Docker image. The programs in it also run without Docker. On the other computer, copy them out:
 
 ```bash
-docker create --platform linux/amd64 --name orcher-files ghcr.io/orcher-io/orcher:0.7.19
+docker create --platform linux/amd64 --name orcher-files ghcr.io/orcher-io/orcher:0.7.20
 docker cp orcher-files:/usr/local/bin/orchestrator .     # the engine
 docker cp orcher-files:/usr/local/bin/orcher-migrate .   # prepares the database
 docker cp orcher-files:/usr/share/orcher/ui ./ui         # the dashboard
