@@ -103,3 +103,6 @@ content/guides/core/events/sending-events.mdx
 content/guides/patterns/fan-out-fan-in/index.mdx
 content/guides/patterns/saga/index.mdx
 content/guides/patterns/parent-child/index.mdx
+content/guides/learning/platform-engineers/index.mdx
+content/guides/learning/platform-engineers/scaling.mdx
+content/guides/learning/platform-engineers/operating.mdx
