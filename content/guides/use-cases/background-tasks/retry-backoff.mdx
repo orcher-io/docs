@@ -262,7 +262,7 @@ The example earns its manual loop: it sends a `send_failure_alert` when retries 
 - **Add jitter to the delay.** Pure `2^n` backoff means every workflow that failed at the same moment retries at the same moment — a thundering herd that re-overloads the API you're backing off from. Add a random fraction to each delay so retries spread out. (Randomness must come from a task, not inline in the workflow — see the [determinism rules](/guides/core/workflows/determinism).)
 - **Retry only what retrying can fix.** A `429` or `503` is worth waiting on; a `400` or `401` will fail identically every attempt. Inspect the error and fail fast on permanent ones instead of burning the whole ladder — 31 seconds spent re-sending a malformed request is 31 seconds wasted.
 - **Cap total time, not just attempt count.** Five attempts with doubling delays is ~31s of backoff; raising the ceiling to 10 attempts is ~17 *minutes*. If a caller is waiting on this workflow, bound the wall-clock budget explicitly rather than reasoning about it from the exponent.
-- **Retries assume idempotency.** A retried `POST` that already succeeded server-side (but whose response was lost) double-submits. Where the call isn't naturally idempotent, send an idempotency key — the same defense as [payment processing](/guides/use-cases/financial-workflows/payment-processing#two-layers-of-idempotency).
+- **Retries assume idempotency.** A retried `POST` that already succeeded server-side (but whose response was lost) double-submits. Where the call isn't naturally idempotent, send an idempotency key — the same defense as [payment processing](/guides/use-cases/financial-workflows#never-charge-twice).
 
 ---
 

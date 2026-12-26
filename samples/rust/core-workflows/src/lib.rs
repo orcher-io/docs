@@ -7,6 +7,7 @@ pub mod events;
 pub mod fan_out;
 pub mod patterns;
 pub mod progress;
+pub mod renewal;
 pub mod saga;
 pub mod status;
 pub mod trial;

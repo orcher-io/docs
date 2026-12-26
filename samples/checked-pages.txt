@@ -92,6 +92,7 @@ content/guides/core/error-handling/index.mdx
 content/guides/core/state-management/index.mdx
 content/guides/core/journaling/index.mdx
 content/guides/core/understanding.mdx
+content/guides/use-cases/financial-workflows/index.mdx
 content/guides/learning/backend-engineers/production.mdx
 content/guides/core/events/receiving-events.mdx
 content/guides/core/events/sending-events.mdx
