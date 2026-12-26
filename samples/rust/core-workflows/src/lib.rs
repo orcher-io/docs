@@ -10,6 +10,7 @@ pub mod progress;
 pub mod saga;
 pub mod status;
 pub mod trial;
+pub mod videos;
 
 // [start:define]
 use orcher_sdk::prelude::*;

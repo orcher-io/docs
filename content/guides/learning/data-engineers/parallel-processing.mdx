@@ -205,7 +205,7 @@ Real data fails in two completely different ways, and conflating them is the cla
 
 ### Step 1 — Let transient failures retry themselves
 
-The fetch task talks to a flaky API, so it carries a **retry policy**: up to five attempts with exponential backoff. A `429` or timeout just throws — Orcher catches it, waits, and re-runs the task. No retry loop in your code, because retrying transient faults is the runtime's job (the [Retry with Backoff](/guides/use-cases/background-tasks/retry-backoff) reference goes deep on this).
+The fetch task talks to a flaky API, so it carries a **retry policy**: up to five attempts with exponential backoff. A `429` or timeout just throws — Orcher catches it, waits, and re-runs the task. No retry loop in your code, because retrying transient faults is the runtime's job (see [Retries](/guides/core/tasks/configuration#retries)).
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="typescript" queryGroup="language">
 <TabPanel id="typescript" label="TypeScript">
@@ -480,7 +480,7 @@ async def hourly_sync_scheduler(ctx: WorkflowContext, config: SyncConfig) -> Non
 
 </Tabs>
 
-Start this workflow once and it runs forever — no cron entry, no scheduler service. Two things to know before you rely on it: a fixed `sleep(1h)` drifts (it fires an hour after the work *finishes*, not on the hour), and an unbounded loop grows its journal. Both are handled in the [Scheduled Jobs reference](/guides/use-cases/background-tasks/scheduled-jobs), which also covers the Schedule API for when you want true cron semantics and pause/resume controls.
+Start this workflow once and it runs forever — no cron entry, no scheduler service. Two things to know before you rely on it: a fixed `sleep(1h)` drifts (it fires an hour after the work *finishes*, not on the hour), and an unbounded loop grows its journal. A [schedule](/guides/api/schedules) has neither problem, and you can pause and resume it. Use it when a round needs nothing from the one before.
 
 ---
 
