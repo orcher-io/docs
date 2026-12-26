@@ -86,4 +86,38 @@ public class Shipments {
         handle.sendEvent("update", update);
     }
     // [end:receive]
+
+    @Task(retry = 10)
+    static void holdTransfer(TaskContext ctx, String transferId) {
+        // Tell the payment system to keep this money back.
+        System.out.println(transferId + ": held");
+    }
+
+    @Task(retry = 10)
+    static void warnCustomer(TaskContext ctx, String account) {
+        // Call the number that was on file before the password changed.
+        System.out.println(account + ": warned the customer");
+    }
+
+    // [start:watch]
+    public record Transfer(String id, int amount) {}
+
+    /** Your website starts this when the password of an account changes. */
+    @Workflow(name = "watch_account")
+    static String watchAccount(WorkflowContext ctx, String account) {
+        while (true) {
+            var transfer =
+                    ctx.waitForEventWithTimeout("transfer", Transfer.class, Duration.ofHours(1));
+
+            // An hour without a transfer: nothing to worry about.
+            if (transfer.isEmpty()) return "fine";
+
+            if (transfer.get().amount() > 5000) {
+                ctx.executeTask(Shipments::holdTransfer, transfer.get().id()).await();
+                ctx.executeTask(Shipments::warnCustomer, account).await();
+                return "held";
+            }
+        }
+    }
+    // [end:watch]
 }

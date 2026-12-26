@@ -102,3 +102,49 @@ func ReceiveUpdate(ctx context.Context, client *orcher.Client, shipmentID string
 }
 
 // [end:receive]
+
+var HoldTransfer = orcher.Task("hold_transfer",
+	func(ctx orcher.TaskContext, transferID string) (bool, error) {
+		// Tell the payment system to keep this money back.
+		fmt.Printf("%s: held\n", transferID)
+		return true, nil
+	}).Retry(10)
+
+var WarnCustomer = orcher.Task("warn_customer",
+	func(ctx orcher.TaskContext, account string) (bool, error) {
+		// Call the number that was on file before the password changed.
+		fmt.Printf("%s: warned the customer\n", account)
+		return true, nil
+	}).Retry(10)
+
+// [start:watch]
+type Transfer struct {
+	ID     string `json:"id"`
+	Amount int    `json:"amount"`
+}
+
+// WatchAccount is started by your website when the password of an account changes.
+var WatchAccount = orcher.Workflow("watch_account",
+	func(ctx *orcher.WorkflowContext, account string) (string, error) {
+		for {
+			transfer, arrived, err := ctx.WaitForEventWithTimeout[Transfer]("transfer", time.Hour)
+			if err != nil {
+				return "", err
+			}
+
+			// An hour without a transfer: nothing to worry about.
+			if !arrived {
+				return "fine", nil
+			}
+
+			if transfer.Amount > 5000 {
+				if _, err := ctx.ExecuteTask(HoldTransfer, transfer.ID).Get(); err != nil {
+					return "", err
+				}
+				_, err := ctx.ExecuteTask(WarnCustomer, account).Get()
+				return "held", err
+			}
+		}
+	})
+
+// [end:watch]

@@ -102,3 +102,48 @@ export async function receiveUpdate(
   await handle.sendEvent('update', update);
 }
 // [end:receive]
+
+export const holdTransfer = task({
+  name: 'hold_transfer',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, transferId: string): Promise<void> => {
+    // Tell the payment system to keep this money back.
+    console.log(`${transferId}: held`);
+  },
+});
+
+export const warnCustomer = task({
+  name: 'warn_customer',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, account: string): Promise<void> => {
+    // Call the number that was on file before the password changed.
+    console.log(`${account}: warned the customer`);
+  },
+});
+
+// [start:watch]
+export interface Transfer {
+  id: string;
+  amount: number;
+}
+
+/** Your website starts this when the password of an account changes. */
+export const watchAccount = workflow({
+  name: 'watch_account',
+  run: async (ctx: WorkflowContext, account: string): Promise<string> => {
+    const hour = Duration.fromHours(1);
+    while (true) {
+      const transfer = await ctx.waitForEventWithTimeout<Transfer>('transfer', hour);
+
+      // An hour without a transfer: nothing to worry about.
+      if (transfer === null) return 'fine';
+
+      if (transfer.amount > 5000) {
+        await ctx.executeTask(holdTransfer, transfer.id);
+        await ctx.executeTask(warnCustomer, account);
+        return 'held';
+      }
+    }
+  },
+});
+// [end:watch]

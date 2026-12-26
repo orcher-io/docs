@@ -72,3 +72,33 @@ async def receive_update(client: Client, shipment_id: str, update: dict[str, str
     handle = client.get_workflow_handle(shipment_id)
     await handle.send_event("update", update)
 # [end:receive]
+
+
+@task(name="hold_transfer", retry=10)
+async def hold_transfer(ctx: TaskContext, transfer_id: str) -> None:
+    # Tell the payment system to keep this money back.
+    print(f"{transfer_id}: held")
+
+
+@task(name="warn_customer", retry=10)
+async def warn_customer(ctx: TaskContext, account: str) -> None:
+    # Call the number that was on file before the password changed.
+    print(f"{account}: warned the customer")
+
+
+# [start:watch]
+@workflow(name="watch_account")
+async def watch_account(ctx: WorkflowContext, account: str) -> str:
+    """Your website starts this when the password of an account changes."""
+    while True:
+        try:
+            transfer = await ctx.wait_for_event_with_timeout("transfer", timedelta(hours=1))
+        except TimeoutError:
+            # An hour without a transfer: nothing to worry about.
+            return "fine"
+
+        if transfer["amount"] > 5000:
+            await ctx.execute_task(hold_transfer, transfer_id=transfer["id"])
+            await ctx.execute_task(warn_customer, account=account)
+            return "held"
+# [end:watch]

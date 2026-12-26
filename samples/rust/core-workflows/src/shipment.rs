@@ -94,3 +94,46 @@ pub async fn receive_update(client: &Client, shipment_id: &str, update: Update) 
     Ok(())
 }
 // [end:receive]
+
+#[task(retry = 10)]
+async fn hold_transfer(_ctx: TaskContext, transfer_id: String) -> Result<()> {
+    // Tell the payment system to keep this money back.
+    println!("{transfer_id}: held");
+    Ok(())
+}
+
+#[task(retry = 10)]
+async fn warn_customer(_ctx: TaskContext, account: String) -> Result<()> {
+    // Call the number that was on file before the password changed.
+    println!("{account}: warned the customer");
+    Ok(())
+}
+
+// [start:watch]
+#[derive(Serialize, Deserialize)]
+pub struct Transfer {
+    pub id: String,
+    pub amount: u64,
+}
+
+/// Your website starts this when the password of an account changes.
+#[workflow]
+async fn watch_account(ctx: WorkflowContext, account: String) -> Result<String> {
+    let hour = Duration::from_secs(60 * 60);
+    loop {
+        let transfer: Option<Transfer> =
+            ctx.wait_for_event_with_timeout("transfer", hour).await?;
+
+        // An hour without a transfer: nothing to worry about.
+        let Some(transfer) = transfer else {
+            return Ok("fine".to_string());
+        };
+
+        if transfer.amount > 5000 {
+            let _: () = ctx.execute_task(hold_transfer, transfer.id).await?;
+            let _: () = ctx.execute_task(warn_customer, account).await?;
+            return Ok("held".to_string());
+        }
+    }
+}
+// [end:watch]
