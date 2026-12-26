@@ -12,18 +12,32 @@ Each message needs an answer. Customs needs papers. A box that got too warm must
 A program that handles one message at a time can't see this. It doesn't know what came before, and it doesn't run at all when nothing comes. So give each box its own workflow. It lives as long as the trip, gets every message about its box, and remembers the ones before.
 
 <StepsDiagram
-  label="One shipment: the workflow waits up to 12 hours for the next update. An update can lead to papers for customs, a new box, or the release of the vaccines. When no update comes, it asks the carrier, and after three times it orders a new box"
-  caption="The workflow goes back to waiting until the trip is over."
+  label="Three trips. A normal one: picked up, held at customs, papers sent, delivered, vaccines released. One where the box gets too warm, so a new box is sent. One where no update comes three times for 12 hours each, so the carrier is asked and in the end a new box is sent"
+  caption="Three boxes, three trips. The same workflow handles all of them."
   columns={[
     {
-      title: 'What happens on the trip',
+      title: 'A normal trip',
       steps: [
-        { title: 'Wait for the next update', note: 'up to 12 hours', accent: true },
-        { title: 'Held at customs', note: 'send the papers, wait again' },
-        { title: 'Too warm', note: 'send a new box, end' },
-        { title: 'Delivered', note: 'tell the hospital, end' },
-        { title: 'No update', note: 'ask the carrier, wait again' },
-        { title: 'No update three times', note: 'send a new box, end' },
+        { title: 'Picked up', note: 'nothing to do' },
+        { title: 'Held at customs', note: 'send the papers', accent: true },
+        { title: 'Delivered', note: 'tell the hospital', accent: true },
+      ],
+    },
+    {
+      title: 'The box gets too warm',
+      failure: true,
+      steps: [
+        { title: 'Picked up', note: 'nothing to do' },
+        { title: 'Too warm', note: 'send a new box', accent: true },
+      ],
+    },
+    {
+      title: 'The box is lost',
+      failure: true,
+      steps: [
+        { title: '12 hours of silence', note: 'ask the carrier', accent: true },
+        { title: '12 more hours', note: 'ask again', accent: true },
+        { title: '12 more hours', note: 'ask, then send a new box', accent: true },
       ],
     },
   ]}
@@ -64,7 +78,7 @@ A program that handles one message at a time can't see this. It doesn't know wha
 Three things make this short:
 
 - **All updates have the same event name.** The workflow gets them one after the other, in the order they arrived. An update that comes while a task runs is kept until the workflow waits again.
-- **`seen` and `silent` are normal variables.** You don't store them anywhere. After a crash, the engine gives the workflow the same updates again, and the variables get the same values. [How it works](/guides/core/journaling#how-a-run-uses-it) explains this.
+- **`seen` and `silent` are normal variables.** You don't store them anywhere. After a crash, the engine gives the workflow the same updates again, and the variables get the same values. [Automatic Journaling](/guides/core/journaling#how-a-run-uses-it) explains how.
 - **Silence is handled like an update.** When 12 hours pass without one, the workflow wakes up and asks the carrier.
 
 ---
