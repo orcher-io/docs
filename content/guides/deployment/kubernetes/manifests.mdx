@@ -54,7 +54,7 @@ env:
 | To change | Edit |
 | --- | --- |
 | How people and programs sign in | `[security]` in `configmap.yaml`. See [Authentication](/guides/api/authentication) |
-| CPU and memory | `resources` in `deployment.yaml`. See [sizes to start from](/guides/deployment/kubernetes/production#resource-tuning) |
+| CPU and memory | `resources` in `deployment.yaml`. See [what to start with](/guides/deployment/kubernetes/production#cpu-and-memory) |
 | Connections to PostgreSQL | `ORCHER_PG_MAX_CONNECTIONS` in `deployment.yaml`, together with [the most engines](/guides/deployment/kubernetes/autoscaling#connections) |
 | How long an engine has to stop | `terminationGracePeriodSeconds` in `deployment.yaml`. Keep it above [`ORCHER_SHUTDOWN_DRAIN_SECS`](/guides/operations/orchestrator/monitoring#graceful-shutdown), 25 by default |
 
@@ -70,5 +70,5 @@ The database's address comes from the Secret `orcher-secrets`, and not from the 
 ## Next steps
 
 - [Autoscaling](/guides/deployment/kubernetes/autoscaling): more engines, and the connections they need
-- [Production](/guides/deployment/kubernetes/production): metrics, network policies and troubleshooting
+- [Production](/guides/deployment/kubernetes/production): node updates, a new password, network rules and troubleshooting
 - [Kubernetes Overview](/guides/deployment/kubernetes): set it all up
