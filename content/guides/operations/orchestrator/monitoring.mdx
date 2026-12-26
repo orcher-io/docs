@@ -1,205 +1,117 @@
 ---
 id: orchestrator-monitoring
-title: Monitoring & Operations
-description: Health checks, database schema, performance tuning, graceful shutdown, and troubleshooting for the Orcher orchestrator
+title: Keep the Engine Healthy
+description: 'Check that the engine works, give it enough memory, and restart it without anybody noticing'
+sidebar_label: 'Keep the Engine Healthy'
 ---
 
-## Health Checks
+An airline runs its online check-in on Orcher. On a normal afternoon, 20,000 passengers have checked in and wait for their flight. Each of them is an open workflow.
 
-### Orchestrator Endpoints
+Now the engine needs an upgrade. Can you just restart it, with 20,000 workflows open? How much memory do they need? And how do you know that everything works again afterwards?
 
-The orchestrator's HTTP listener (port 8080) serves the health endpoints alongside the REST API:
+The short answer: **you can restart it at any time.** The open workflows are in the [database](/guides/operations/storage), not in the engine. This page has the longer one.
+
+---
+
+## Is it working?
+
+The engine answers three questions, each at its own address:
+
+| Ask | The question | When the database is down |
+| --- | --- | --- |
+| `:8080/health/live` | Is the program running? | 200 |
+| `:8080/health/ready` | Can it do work now? | 503 |
+| `:9464/metrics` | [How is it doing?](/guides/observability/metrics) | It takes 10 seconds to answer, and `orcher_db_health_status` is 0 |
 
 ```bash
-# Health
-curl http://localhost:8080/health
-
-# Liveness — is the orchestrator process running?
-curl http://localhost:8080/health/live
-
-# Readiness
 curl http://localhost:8080/health/ready
-
-# Prometheus metrics, on their own port
-curl http://localhost:9464/metrics
 ```
 
-### Kubernetes Probes
+Use `live` to decide if the engine must be **restarted**, and `ready` to decide if it should **get requests**. Don't mix them up. A restart doesn't repair a database, so an engine that waits for one must be left alone.
+
+In Kubernetes, that looks like this:
 
 ```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: orcher-orchestrator
-spec:
-  replicas: 3
-  template:
-    spec:
-      containers:
-      - name: orchestrator
-        ports:
-        - containerPort: 50051
-          name: grpc
-        - containerPort: 8080
-          name: http
-        livenessProbe:
-          httpGet:
-            path: /health/live
-            port: 8080
-          initialDelaySeconds: 10
-          periodSeconds: 10
-          failureThreshold: 3
-        readinessProbe:
-          httpGet:
-            path: /health/ready
-            port: 8080
-          initialDelaySeconds: 5
-          periodSeconds: 5
-          failureThreshold: 3
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "500m"
-          limits:
-            memory: "2Gi"
-            cpu: "2000m"
+livenessProbe: # restarts the engine
+  httpGet: { path: /health/live, port: 8080 }
+  periodSeconds: 30
+readinessProbe: # sends it no requests
+  httpGet: { path: /health/ready, port: 8080 }
+  periodSeconds: 10
 ```
+
+[Orcher's own Kubernetes files](/guides/deployment/kubernetes) have both. To get a message when something is wrong, set up the [five alerts](/guides/observability/metrics/alerting). The one that matters most to the airline says that work waits and no worker takes it.
 
 ---
 
-## Database Schema
+## How much memory and CPU?
 
-The orchestrator uses these core tables:
+Less than you may think, because a workflow that waits is only a row in the database. We measured one engine on version 0.7.20:
 
-| Table | Purpose |
-|-------|---------|
-| `workflow_executions` | Workflow instances with claim tracking (`claimed_by`, `claim_timeout_at`) |
-| `task_executions` | Task lifecycle (scheduled, started, completed, failed) |
-| `journal` | Event-sourced journal for replay protection |
-| `execution_logs` | Real-time execution logs |
-| `outbox_queue` | Atomic task dispatch with lease-based claiming |
-| `timer_queue` | Durable timers (sleep, timeouts, schedules) |
-| `dead_letter_queue` | Queue entries and timers the engine gave up on. Failed tasks aren't here |
-| `namespaces` | Logical isolation for multi-tenancy |
-| `organizations` | Organization-level multi-tenancy |
+| What it did | Memory |
+| --- | --- |
+| Nothing | 41 MB |
+| 20,000 workflows open, all waiting | 107 MB |
+| The same, and 100 new workflows a second with four tasks each | 138 MB |
 
-Key design patterns:
+With all that work, it used most of one CPU core. Your numbers will be higher with large inputs and results.
 
-- **Idempotency** — `idempotency_key` unique constraints prevent duplicate operations
-- **Claim-based polling** — `claimed_by` and `claim_timeout_at` fields enable safe distributed polling without database locks
-- **Shard routing** — `shard_id` column for horizontal partitioning
-- **JSONB attributes** — Flexible metadata with GIN indexes for fast queries
-
----
-
-## Performance Tuning
-
-### Connection Pool Sizing
-
-The orchestrator defaults to 80 PostgreSQL connections (`ORCHER_PG_MAX_CONNECTIONS`, with `ORCHER_PG_MIN_CONNECTIONS` defaulting to 20). For production, tune based on your instance count:
-
-```bash
-# Per-node pool size (default 80); lower it when running many nodes on one database
-ORCHER_PG_MAX_CONNECTIONS=80
-ORCHER_PG_MIN_CONNECTIONS=20
-
-# Total connections needed = orchestrator_instances * ORCHER_PG_MAX_CONNECTIONS
-# Ensure PostgreSQL max_connections > total needed + buffer
-```
-
-The engine image sets 20 and 2 instead. Connect to PostgreSQL directly: a [pooler in transaction mode](/guides/operations/storage#connection-poolers) doesn't deliver the engine's notifications, so the engine refuses to start.
-
-### Memory
-
-| Concurrent Workflows | Recommended RAM |
-|---------------------|-----------------|
-| Up to 100 | 512 MB |
-| 100 - 500 | 1 GB |
-| 500 - 1,000 | 2 GB |
-| 1,000 - 5,000 | 4 GB |
-| 5,000+ | 8 GB+ |
-
-The `HighPerfCache` keeps hot workflow state in memory. Memory usage scales with the number of active (not total) workflows.
-
-### Scaling Characteristics
-
-**Single node:** One engine owns every shard.
-
-**Multi-node cluster:** Horizontal scaling via sharding. Each node owns a subset of shards and processes them independently. PostgreSQL becomes the bottleneck at very high throughput — give it more CPU and faster storage, or [spread the shards over several databases](/guides/operations/orchestrator/high-availability#partitioned-persistence-optional).
-
-**Eager dispatch:** When a worker reports a workflow step that schedules tasks, the engine can hand it those tasks in the reply, which [saves a poll](/guides/getting-started/architecture#eager-dispatch).
+Orcher's Kubernetes files ask for 512 MB and half a core, and allow 2 GB and two cores. Start with that, and look at the real use after a week. When the engine's CPU is busy all the time, [add an engine](/guides/learning/platform-engineers/scaling#2-add-engines). When it isn't, but everything is slow, look at [the database](/guides/operations/storage#when-the-database-is-slow).
 
 ---
 
 ## Graceful Shutdown
 
-On `SIGTERM` or `SIGINT`, the engine:
+When the engine gets the signal `SIGTERM` or `SIGINT`, it:
 
-1. Reports itself as not ready and takes no new connections.
-2. Answers the workers that are waiting for work, so that they ask another engine.
-3. Tells clients that are waiting for a result to ask again, which the SDKs do by themselves.
-4. Lets the calls it is still working on finish, for up to 25 seconds, and exits.
+1. Says that it's not ready, and takes no new connections.
+2. Tells waiting workers and clients to ask again, which the SDKs do by themselves.
+3. Finishes the calls it is working on, for up to 25 seconds, and stops.
 
-An engine without open calls stops in under a second. To allow more or less time, set `ORCHER_SHUTDOWN_DRAIN_SECS`. Whatever runs the engine must wait longer than that before it kills the process: that is [`terminationGracePeriodSeconds`](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination) in Kubernetes (30 seconds by default), and `stop_grace_period` in Docker Compose (10 seconds by default).
+We stopped an engine while it worked on 1,500 workflows. It took a little over a second. The workers asked again until the new engine was there. All 1,500 completed, and no task ran twice.
 
-This needs engine 0.7.18. Older engines close their connections without waiting for open calls.
+To give it more or less time, set `ORCHER_SHUTDOWN_DRAIN_SECS`. Whatever runs the engine must wait longer than that before it kills it:
 
-### When the database is down
+| Where it runs | Setting | Default |
+| --- | --- | --- |
+| Kubernetes | `terminationGracePeriodSeconds` | 30 seconds, which is enough |
+| Docker Compose | `stop_grace_period` | 10 seconds, so set it to `30s` |
 
-The engine keeps running and `/health/ready` answers 503. Calls fail at once with the gRPC code `UNAVAILABLE`, which the SDKs retry, and work continues when the database is back.
+This needs engine 0.7.18. Older engines don't wait for open calls.
+
+With one engine, new check-ins fail or wait for the few seconds until it's back. With [several engines](/guides/operations/orchestrator/high-availability), you replace one after the other, and nobody notices. [Upgrade, roll back and restore](/guides/operations/orchestrator/upgrades) has the steps.
 
 ---
 
-## Troubleshooting
+## What can go wrong
 
-### Server Won't Start
+| What happens | What Orcher does |
+| --- | --- |
+| **The engine crashes.** | Kubernetes starts it again, or another engine takes over. We killed one while it worked on 1,500 workflows, and started it again after 3 seconds. All of them completed. 3 of the 6,000 tasks ran twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency). |
+| **The database is down.** | The engine stays up and isn't ready. Clients get the error `UNAVAILABLE`, and the SDKs try again. Work goes on when the database is back. |
+| **All workers are gone.** | The engine is healthy, and the workflows wait. Only the alert about waiting work tells you. |
 
-Check database connectivity:
+---
 
-```bash
-# Test PostgreSQL connection
-psql $DATABASE_URL -c "SELECT 1"
-```
+## The engine doesn't start
 
-Check port availability:
+The last line of its log says why:
 
-```bash
-lsof -i :50051
-lsof -i :8080
-```
+| The log says | What to do |
+| --- | --- |
+| `Address already in use` | Another program has the port, often an engine that still runs. Find it with `lsof -i :50051`. |
+| `password authentication failed` | Check the user and the password in `DATABASE_URL`. |
+| `pool timed out while waiting for an open connection` | Nothing answers at the address in `DATABASE_URL`. Try it with `psql "$DATABASE_URL" -c "SELECT 1"`. |
+| `database "orcher" does not exist` | Create the database. It can be empty. |
+| `database schema is behind this build` | [Run the migrations](/guides/operations/storage#migrations) first. |
+| `The API would listen on ... without authentication` | Turn on [API keys](/guides/api/authentication), or listen only on `127.0.0.1`. |
 
-### Slow Performance
-
-Check database query performance:
-
-```sql
--- Find slow queries
-SELECT query, mean_exec_time, calls
-FROM pg_stat_statements
-ORDER BY mean_exec_time DESC
-LIMIT 10;
-```
-
-Check who polls a queue and what waits on it:
-
-```bash
-curl http://localhost:8080/api/v1/task-queues/default
-```
-
-Common causes:
-- **High outbox depth** — OutboxProcessor can't keep up. Scale orchestrator instances.
-- **Timer backlog** — Many timers firing simultaneously. Increase timer processor throughput.
-- **Connection pool exhaustion** — Raise `ORCHER_PG_MAX_CONNECTIONS`.
+With Docker, see also [Troubleshooting Docker](/guides/deployment/docker/troubleshooting).
 
 ---
 
 ## Next Steps
 
-- [Orchestrator Overview](/guides/operations/orchestrator) — Architecture and components
-- [Configuration](/guides/operations/orchestrator/configuration) — Environment variables and database connection
-- [Deployment](/guides/operations/orchestrator/deployment) — Starting the server in development, Docker, and systemd
-- [High Availability](/guides/operations/orchestrator/high-availability) — Multi-instance deployment and load balancing
-- [Worker Management](/guides/operations/workers) — Deploy and manage workers
-- [Queue Configuration](/guides/operations/queue) — Configure task queues and priority
-- [Storage Setup](/guides/operations/storage) — Configure PostgreSQL
-- [Observability](/guides/observability/metrics) — Set up metrics, tracing, and logging
+- [Operating in production](/guides/learning/platform-engineers/operating): what to do when an alert wakes you up
+- [High availability](/guides/operations/orchestrator/high-availability): run several engines
+- [The database](/guides/operations/storage): its size, its clean-up and its connections
