@@ -121,7 +121,7 @@ Orcher never goes on without its database. It would rather stop than lose track 
 
 ## The journal is not your event store
 
-If you know event sourcing, the journal looks familiar: it is a list of events, and the state is rebuilt from it. But it belongs to the engine. It holds the steps of a run, not the history of your business, and finished runs are [deleted after a time](/guides/operations/storage/operations#automatic-clean-up).
+If you know event sourcing, the journal looks familiar: it is a list of events, and the state is rebuilt from it. But it belongs to the engine. It holds the steps of a run, not the history of your business, and finished runs are [deleted after a time](/guides/operations/storage#automatic-clean-up).
 
 If you need to know next year who approved an order, save that in your own database, in a task.
 
