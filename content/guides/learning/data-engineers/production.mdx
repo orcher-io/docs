@@ -50,7 +50,7 @@ First find out what is slow. If one task takes most of the time, look at its que
 
 - **Do independent parts at the same time**, such as one task for each shop. See [Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in).
 - **Use larger batches** when the tasks are very short.
-- **Add workers** when tasks wait in the queue. See [Scaling Workers](/guides/operations/workers/scaling).
+- **Add workers** when tasks wait in the queue. See [How many workers?](/guides/operations/workers#how-many-workers).
 - **Protect the database.** With enough workers, it becomes the slow part. A [rate limit](/guides/core/tasks/rate-limits) holds for all your workers together.
 
 ---

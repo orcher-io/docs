@@ -177,7 +177,7 @@ orcher logs workflow/order-45 --follow    # keep printing while it runs
 **Why is it slow?** Look at `DURATION` in `orcher workflow tasks`:
 
 - One task takes long: look at the system that it calls.
-- All tasks are fast, but the history shows a long time between `TASK_SCHEDULED` and `TASK_COMPLETED`: the tasks wait for a free worker. [Add workers](/guides/operations/workers/scaling).
+- All tasks are fast, but the history shows a long time between `TASK_SCHEDULED` and `TASK_COMPLETED`: the tasks wait for a free worker. [Add workers](/guides/operations/workers#how-many-workers).
 - Many tasks run one after the other, and don't need each other: [run them at the same time](/guides/patterns/fan-out-fan-in).
 
 ---

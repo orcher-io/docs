@@ -194,7 +194,12 @@ async function redirects() {
     },
     {
       source: "/guides/operations/queue/polling",
-      destination: "/guides/operations/workers/scaling",
+      destination: "/guides/operations/workers",
+      permanent: true,
+    },
+    {
+      source: "/guides/operations/workers/:page(connectivity|scaling|operations)",
+      destination: "/guides/operations/workers",
       permanent: true,
     },
   ];

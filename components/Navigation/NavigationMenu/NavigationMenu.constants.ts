@@ -601,11 +601,8 @@ export const operations: NavMenuConstant = {
           name: 'Worker Management',
           url: '/guides/operations/workers',
           items: [
-            { name: 'Overview', url: '/guides/operations/workers' },
-            { name: 'Creating a Worker', url: '/guides/operations/workers/creating-a-worker' },
-            { name: 'Connectivity', url: '/guides/operations/workers/connectivity' },
-            { name: 'Scaling', url: '/guides/operations/workers/scaling' },
-            { name: 'Operations', url: '/guides/operations/workers/operations' },
+            { name: 'Run Workers in Production', url: '/guides/operations/workers' },
+            { name: 'Create a Worker', url: '/guides/operations/workers/creating-a-worker' },
           ],
         },
         {
