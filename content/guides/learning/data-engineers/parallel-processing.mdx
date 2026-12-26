@@ -174,7 +174,7 @@ async def parallel_etl(ctx: WorkflowContext, source: str) -> dict:
 </TabPanel>
 </Tabs>
 
-One caution the code hides: `Promise.all` starts *every* partition at once. With thousands of partitions that can overwhelm a downstream database — the [Parallel ETL reference](/guides/use-cases/data-processing/parallel-etl) shows how to cap concurrency and why child workflows are the better tool once each partition grows beyond a single task.
+One caution the code hides: `Promise.all` starts *every* partition at once. With thousands of partitions that can overwhelm a downstream database — a [rate limit](/guides/core/tasks/rate-limits) caps how many run at once, and [Very long lists](/guides/patterns/fan-out-fan-in#very-long-lists) says when child workflows are the better tool.
 
 ---
 

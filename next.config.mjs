@@ -87,6 +87,12 @@ async function redirects() {
       permanent: true,
     },
     {
+      source:
+        "/guides/use-cases/data-processing/:page(batch-processing|best-practices|data-validation|parallel-etl|scheduled-sync)",
+      destination: "/guides/use-cases/data-processing",
+      permanent: true,
+    },
+    {
       source: "/guides/core/journaling/replay-safety",
       destination: "/guides/core/workflows/determinism",
       permanent: true,

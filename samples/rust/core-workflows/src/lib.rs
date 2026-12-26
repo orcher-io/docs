@@ -7,6 +7,7 @@ pub mod events;
 pub mod fan_out;
 pub mod hiring;
 pub mod office;
+pub mod nightly_sales;
 pub mod patterns;
 pub mod progress;
 pub mod renewal;

@@ -294,16 +294,8 @@ export const gettingstarted: NavMenuConstant = {
       name: 'Use Cases',
       items: [
         {
-          name: 'Data Pipelines & ETL',
+          name: 'Data Pipelines',
           url: '/guides/use-cases/data-processing',
-          items: [
-            { name: 'Overview', url: '/guides/use-cases/data-processing' },
-            { name: 'Batch Processing', url: '/guides/use-cases/data-processing/batch-processing' },
-            { name: 'Parallel ETL', url: '/guides/use-cases/data-processing/parallel-etl' },
-            { name: 'Scheduled Sync', url: '/guides/use-cases/data-processing/scheduled-sync' },
-            { name: 'Data Validation', url: '/guides/use-cases/data-processing/data-validation' },
-            { name: 'Best Practices', url: '/guides/use-cases/data-processing/best-practices' },
-          ],
         },
         {
           name: 'Payment Workflows',
