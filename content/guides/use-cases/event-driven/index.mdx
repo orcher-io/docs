@@ -119,7 +119,7 @@ Answer the carrier with "OK" only after this call has returned. From then on, th
 
 Check that a message really comes from the carrier before you pass it on. Most carriers sign their messages for this.
 
-Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/shipment.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/shipment.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/shipment.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/shipment.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Shipments.java).
+Here is the full file, with the example further down, in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/shipment.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/shipment.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/shipment.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/shipment.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Shipments.java).
 
 ---
 
@@ -133,6 +133,48 @@ Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samp
 | An update comes before the workflow was started | The call fails, because there is no workflow with this ID. Start the workflow before you hand the box to the carrier. |
 | An update comes after the end | The call fails with "Workflow is not running". Answer with "OK", or the carrier keeps trying. If the message still matters, such as "too warm" after the delivery, tell a person. |
 | Updates come in the wrong order | The workflow takes them in the order they arrive. If a step of yours depends on the real order, send the time along and compare it. |
+
+---
+
+## When two messages mean trouble
+
+Some messages only matter together. Someone changes the password of a bank account. That is normal. Someone sends 9,000 euros. That is normal too. But if both happen within an hour, a thief may have taken over the account.
+
+So the bank starts a workflow when a password changes. It watches the account until no money has moved for an hour:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/shipment.rs" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/shipment.ts" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/shipment.py" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/shipment.go" region="watch" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Shipments.java" region="watch" />
+
+  </TabPanel>
+</Tabs>
+
+- **Start it with the account in the workflow ID**, such as `watch-4711`. The payment system then knows where to send the transfer.
+- **Pass on a transfer before the money leaves.** If there is no such workflow, the call fails with "not found". The password hasn't changed lately, so let the transfer go.
+- **You don't need a table of recent password changes**, or a job that searches it every minute. The workflow waits for the second message by itself, and ends when it doesn't come.
+
+The same idea works when the second message *should* come. A customer fills a shopping cart, and no order follows within an hour. Then the time running out is the sign, and the workflow sends a reminder.
 
 ---
 
