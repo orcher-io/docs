@@ -27,6 +27,7 @@ async def test_welcome_in_memory() -> None:
 # [start:engine-test]
 import asyncio
 import uuid
+from datetime import timedelta
 
 from orcher import Client, ClientConfig
 
@@ -48,7 +49,7 @@ async def test_welcome_on_the_engine() -> None:
                 workflow_id=f"welcome-test-{uuid.uuid4().hex[:8]}",
                 args=("ada@example.com",),
             )
-            result = await handle.result(timeout=60)
+            result = await handle.result(timeout=timedelta(minutes=1))
     finally:
         # Let the worker stop by itself rather than cancelling its task.
         await worker.shutdown()

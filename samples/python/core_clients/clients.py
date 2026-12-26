@@ -28,10 +28,10 @@ async def print_tree(client: Client, parent_id: str, child_ids: list[str]) -> No
 
     The caller knows the children's ids because it chose them when it started them.
     """
-    parent = await client.get_workflow(parent_id)
+    parent = client.get_workflow_handle(parent_id)
     print(f"{parent_id}: {(await parent.status()).name}")
 
     for child_id in child_ids:
-        child = await client.get_workflow(child_id)
+        child = client.get_workflow_handle(child_id)
         print(f"  {child_id}: {(await child.status()).name}")
 # [end:tree]

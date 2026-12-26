@@ -8,7 +8,7 @@ from orcher import Client, ClientConfig
 async def main() -> None:
     async with Client(ClientConfig(server_url="http://localhost:50051")) as client:
         # [start:client]
-        handle = await client.get_workflow("import-2026-10-07")
+        handle = client.get_workflow_handle("import-2026-10-07")
         progress = await handle.query("progress")
         print(progress["done"])
 

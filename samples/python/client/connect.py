@@ -25,7 +25,7 @@ async def main() -> None:
     client = Client(config)
     await client.connect()
     try:
-        handle = await client.get_workflow("order-1")
+        handle = client.get_workflow_handle("order-1")
     finally:
         await client.close()
     # [end:manual]

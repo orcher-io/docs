@@ -16,7 +16,7 @@ async def approve_expense(ctx: WorkflowContext, expense_id: str) -> str:
 
 # [start:send]
 async def send_decision(client: Client, workflow_id: str) -> None:
-    handle = await client.get_workflow(workflow_id)
+    handle = client.get_workflow_handle(workflow_id)
     await handle.send_event("decision", {"approved": True, "by": "ada"})
 # [end:send]
 

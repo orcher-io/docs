@@ -5,6 +5,8 @@ import sys
 import uuid
 
 # [start:client]
+from datetime import timedelta
+
 from orcher import Client, ClientConfig
 
 from settings import API_KEY, NAMESPACE, SERVER_URL, TASK_QUEUE
@@ -19,7 +21,7 @@ async def run_welcome(email: str) -> str:
             workflow_id=f"welcome-{uuid.uuid4().hex[:8]}",
             args=(email,),
         )
-        result: str = await handle.result(timeout=60)
+        result: str = await handle.result(timeout=timedelta(minutes=1))
         return result
 # [end:client]
 

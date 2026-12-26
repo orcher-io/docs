@@ -56,7 +56,7 @@ A shared operation can still call the state's write methods; the mode is a decla
 
 ## Invoking operations
 
-Call an actor's operations from outside it through a connected `Client`: `client.actor(actor, key)` returns an `ActorInvocationClient` for one instance. Pass the `@actor` class, or the actor's registered name as a string when the class isn't importable where the client runs. `invoke` sends the operation's input as JSON (a dict is spread into keyword arguments, as above) and returns its result decoded, and waits 30 seconds unless given `timeout_ms`:
+Call an actor's operations from outside it through a connected `Client`: `client.actor(actor, key)` returns an `ActorInvocationClient` for one instance. Pass the `@actor` class, or the actor's registered name as a string when the class isn't importable where the client runs. `invoke` sends the operation's input as JSON (a dict is spread into keyword arguments, as above) and returns its result decoded, and waits 30 seconds unless you give a `timeout`:
 
 <$CodeSample path="python/actors/invoke.py" region="invoke" />
 
