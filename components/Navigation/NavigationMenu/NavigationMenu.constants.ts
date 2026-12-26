@@ -590,7 +590,7 @@ export const operations: NavMenuConstant = {
           url: '/guides/operations/orchestrator',
           items: [
             { name: 'What the Engine Does', url: '/guides/operations/orchestrator' },
-            { name: 'Configuration', url: '/guides/operations/orchestrator/configuration' },
+            { name: 'Settings', url: '/guides/deployment/configuration' },
             { name: 'Without Docker', url: '/guides/operations/orchestrator/deployment' },
             { name: 'Several Engines', url: '/guides/operations/orchestrator/high-availability' },
             { name: 'Upgrade, Roll Back and Restore', url: '/guides/operations/orchestrator/upgrades' },
@@ -686,8 +686,7 @@ export const operations: NavMenuConstant = {
           url: '/guides/deployment/configuration',
           items: [
             { name: 'Overview', url: '/guides/deployment/configuration' },
-            { name: 'TOML Reference', url: '/guides/deployment/configuration/toml-reference' },
-            { name: 'Environments', url: '/guides/deployment/configuration/environments' },
+            { name: 'File Reference', url: '/guides/deployment/configuration/toml-reference' },
           ],
         },
       ],

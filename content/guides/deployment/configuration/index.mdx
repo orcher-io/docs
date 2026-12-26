@@ -1,111 +1,156 @@
 ---
 id: 'configuration'
-title: 'Configuration Reference'
-description: 'Overview of Orcher orchestrator configuration via environment variables, CLI flags, and TOML config files'
-sidebar_label: 'Configuration'
+title: 'Settings of the Engine'
+description: 'Open the engine to other machines, turn on API keys, choose the log format, and check that each setting really works'
+sidebar_label: 'Settings'
 ---
 
-The orchestrator is configured through environment variables, CLI flags, and an optional TOML config file. CLI flags take highest priority, then environment variables, then config file values, then built-in defaults.
+A laboratory tests 6,000 blood samples a day. Each sample is a workflow: read the label, run the tests, let a doctor look at unusual results, and send the report.
 
-- **Environment-first** — All essential settings available as environment variables
-- **TOML config file** — Optional file-based configuration for complex deployments
-- **Validation on startup** — Invalid configuration fails fast with clear error messages
-- **Sensible defaults** — Works out of the box for development; tune for production
+On a developer's laptop, all of this works. Then the engine moves to a server, and none of the machines in the laboratory can reach it. That is on purpose: a new engine answers **only its own machine**, because it doesn't ask for a key yet.
+
+A few settings change that. This page has the ones that most companies need.
 
 ---
 
-## Orchestrator
+## Where you write a setting
 
-The orchestrator is the central service that coordinates workflow execution, task scheduling, and worker polling. It is one process that serves both the gRPC API (SDKs, workers, CLI) and the REST API under `/api/v1`; there is no separate API service to deploy.
+| Where | Example | Good for |
+| --- | --- | --- |
+| An option of the command | `orchestrator --http-addr 0.0.0.0:8080` | Trying something out |
+| A variable | `HTTP_BIND_ADDR=0.0.0.0:8080` | What differs between servers, and secrets |
+| A file | `http_addr = "0.0.0.0:8080"` | What is the same everywhere |
 
-### CLI Flags
+If you set the same thing twice, the option wins over the variable, and the variable wins over the file.
 
-```bash
-orchestrator [OPTIONS]
+Not every setting exists in all three. **API keys** can only be turned on in the file. **Logs**, **connections** and most settings for **several engines** are only variables.
 
-Options:
-  -c, --config <FILE>             TOML configuration file path [env: ORCHER_ORCHESTRATOR_CONFIG]
-      --grpc-addr <ADDR>          gRPC server bind address [env: GRPC_BIND_ADDR]
-      --http-addr <ADDR>          HTTP server bind address (REST API, health) [env: HTTP_BIND_ADDR]
-      --metrics-addr <ADDR>       Address Prometheus metrics are served on [env: METRICS_BIND_ADDR]
-      --insecure                  Allow a non-loopback listener without authentication [env: ORCHER_INSECURE]
-      --database-url <URL>        Database URL [env: DATABASE_URL]
-      --coordination-mode <MODE>  Workflow coordination mode [env: COORDINATION_MODE]
-      --log-level <LEVEL>         Log level [default: info] [env: LOG_LEVEL]
-      --log-format <FORMAT>       Log format [default: compact] [env: LOG_FORMAT]
-  -V, --version                   Print version
-  -h, --help                      Print help
-```
+---
 
-### Environment Variables
+## Settings for a real server
 
-#### Required
-
-| Variable | Description |
-|----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string. Example: `postgresql://orcher:orcher@localhost:5432/orcher`. Don't point it at a [pooler in transaction mode](/guides/operations/storage#connection-poolers) |
-
-#### Server
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `GRPC_BIND_ADDR` | `127.0.0.1:50051` | gRPC server bind address for SDKs, workers and the CLI (the Docker image uses `0.0.0.0:50051`) |
-| `HTTP_BIND_ADDR` | `127.0.0.1:8080` | HTTP server: REST API (`/api/v1`), health (`/health`, `/health/ready`, `/health/live`). The Docker image uses `0.0.0.0:8080` |
-| `METRICS_BIND_ADDR` | `127.0.0.1:9464` | Prometheus metrics (`/metrics`); also `--metrics-addr` |
-| `ORCHER_ALLOWED_HOSTS` | — | Host names, separated by commas, that requests may use to reach the engine. `localhost` and IP addresses always work. See [host names and web origins](/guides/operations/orchestrator/configuration#host-names-and-web-origins) |
-| `CORS_ALLOWED_ORIGINS` | — | Origins, separated by commas, whose web pages may call the REST API |
-| `ORCHER_ORCHESTRATOR_CONFIG` | — | Path to the TOML config file (also `--config`) |
-| `ORCHER_INSECURE` | `false` | Allow listening on a non-loopback address without authentication (also `--insecure`) |
-| `ORCHER_SHUTDOWN_DRAIN_SECS` | `25` | How long a [stopping engine](/guides/operations/orchestrator/monitoring#graceful-shutdown) lets open calls finish |
-
-#### Storage
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | — | PostgreSQL connection string (required). PostgreSQL is the only data store the orchestrator uses |
-
-#### Logging
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error` |
-| `LOG_FORMAT` | `compact` | Output format: `compact`, `json`, `pretty`, `bunyan` |
-| `RUST_LOG` | — | Fine-grained per-crate filter (overrides `LOG_LEVEL` when set) |
-
-#### Polling
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ORCHER_USE_SYNC_MATCH` | `false` | Enable sync-match dispatch for lower hand-off latency |
-
-### Authentication
-
-REST and gRPC share one authentication layer, configured in the `[security]` section of the TOML config:
+Create `engine.toml`. It opens the engine to other machines and asks everybody for a key:
 
 ```toml
+[server]
+grpc_addr = "0.0.0.0:50051"
+http_addr = "0.0.0.0:8080"
+
 [security]
-auth_mode = "api-key"   # none | api-key | oidc | mtls | api-key-and-mtls
-tenancy = "single"      # single | multi
+auth_mode = "api-key"
 ```
 
-For `auth_mode = "oidc"`, add a `[security.oidc]` table with `issuer`, `audience`, `organization_claim` and `scopes_claim`.
+Then set these variables where you start the engine:
 
-- Without authentication the orchestrator refuses to listen on a non-loopback gRPC or HTTP address unless you pass `--insecure` or set `ORCHER_INSECURE=true`.
-- When `auth_mode` requires a client certificate (`mtls`, `api-key-and-mtls`), the orchestrator serves no REST API.
-- Create the first API key with `orchestrator api-key create --name admin --scope '*'` (the key is printed once on stdout). Scopes: `workflows:read`, `workflows:write`, `workers:run`, `namespaces:manage`, `api-keys:manage`, `*`.
+```bash
+ORCHER_ORCHESTRATOR_CONFIG=/etc/orcher/engine.toml
+DATABASE_URL=postgresql://orcher:PASSWORD@db.example.com:5432/orcher?sslmode=require
+LOG_FORMAT=json
+```
 
-### Scaling the REST API
+That is enough for one engine. How to set a variable depends on how you run it: with [Docker](/guides/deployment/docker/production), on [Kubernetes](/guides/deployment/kubernetes/manifests) or with [systemd](/guides/operations/orchestrator/deployment).
 
-Every orchestrator serves the REST API, so to scale it, run several orchestrator replicas behind a load balancer. See [High Availability](/guides/operations/orchestrator/high-availability).
+Create the first key on the engine's machine, with the same settings. It's shown once:
+
+```bash
+orchestrator api-key create --name admin --scope '*'
+```
+
+[Authentication](/guides/api/authentication) shows how to make smaller keys, and how to let people sign in with your company's accounts.
+
+Without `auth_mode`, the engine refuses to start on an address that other machines can reach. `ORCHER_INSECURE=true` allows it. Use that only on a network where you trust everybody.
+
+---
+
+## Check that it works
+
+**The engine ignores a name that it doesn't know, and a value that it can't read, mostly without a message.** With `grpc_adr` in the file, or `ORCHER_CLUSTER_ENABLED=yes` instead of `true`, it starts as if you had written nothing. So look at the result:
+
+| You set | Check |
+| --- | --- |
+| API keys | `curl -i http://localhost:8080/api/v1/executions` answers 401 |
+| An address | The log says `gRPC server listening` with your address. From another machine, `curl http://SERVER:8080/health/live` answers. |
+| `LOG_FORMAT=json` | Each line of the log starts with `{` |
+| Several engines | The log has messages that begin with `cluster:` |
+
+Some mistakes do stop the engine, and it says why: a file that isn't there, an unknown log format, or times that contradict each other.
+
+These do nothing in engine 0.7.20, though its example file has some of them:
+
+- In the file: `[logging]`, `[health]` and `[orchestrator]`. Use `LOG_LEVEL` and `LOG_FORMAT` for the logs.
+- The option `--coordination-mode`.
+
+---
+
+## The variables
+
+### Addresses
+
+| Variable | Without it | What it does |
+| --- | --- | --- |
+| `GRPC_BIND_ADDR` | `127.0.0.1:50051` | Where workers, applications and the command line connect |
+| `HTTP_BIND_ADDR` | `127.0.0.1:8080` | The dashboard, the REST API and the health checks |
+| `METRICS_BIND_ADDR` | `127.0.0.1:9464` | The [metrics](/guides/observability/metrics). They need no key, so don't open this to everybody. |
+| `ORCHER_ALLOWED_HOSTS` | | [Host names](#host-names-and-web-origins) that calls may use |
+| `CORS_ALLOWED_ORIGINS` | | [Other websites](#host-names-and-web-origins) that may call the REST API |
+| `ORCHER_UI_ENABLED` | `true` | `false` turns the dashboard off |
+| `ORCHER_INSECURE` | `false` | `true` lets the engine run open, without keys |
+
+The Docker image already opens the first two to other machines.
+
+### Database
+
+| Variable | Without it | What it does |
+| --- | --- | --- |
+| `DATABASE_URL` | | The address of PostgreSQL. Use [its own address](/guides/operations/storage#connection-poolers), not a pooler's. |
+| `ORCHER_PG_MAX_CONNECTIONS` | 80, in the image 20 | The most [connections](/guides/operations/storage#connections) one engine opens |
+| `ORCHER_PG_MIN_CONNECTIONS` | 20, in the image 2 | How many it keeps open when there is little to do |
+
+### Logs
+
+| Variable | Without it | What it does |
+| --- | --- | --- |
+| `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
+| `LOG_FORMAT` | `compact` | `json` for a system that collects logs. Also `pretty` and `bunyan`. |
+| `RUST_LOG` | | A finer filter. It wins over `LOG_LEVEL`. |
+
+[Logging](/guides/observability/logging) shows what to do with them.
+
+### Several engines
+
+| Variable | Without it | What it does |
+| --- | --- | --- |
+| `ORCHER_CLUSTER_ENABLED` | `false` | `true` makes the engines share the work |
+| `ORCHER_NODE_ID` | The gRPC address | The engine's name. It must be different on each one. |
+| `ORCHER_ADVERTISE_ADDR` | | Where the other engines reach this one |
+| `ORCHER_CLUSTER_HEARTBEAT_SECS` | 5 | How often an engine says that it's there. After three times this long without a sign, the others take over. |
+| `ORCHER_SHARD_DATABASE_URLS` | | More databases. Read [the warning](/guides/operations/orchestrator/high-availability#several-databases) first. |
+
+[Run several engines](/guides/operations/orchestrator/high-availability) shows them together.
+
+### Stopping and sizes
+
+| Variable | Without it | What it does |
+| --- | --- | --- |
+| `ORCHER_SHUTDOWN_DRAIN_SECS` | 25 | How long a [stopping engine](/guides/operations/orchestrator/monitoring#graceful-shutdown) lets open calls finish |
+| `ORCHER_PAYLOAD_MAX_BYTES` | 8 MiB | The largest single input, result or event |
+| `ORCHER_GRPC_MAX_MESSAGE_BYTES` | 32 MiB | The largest message between a worker and the engine |
+
+The [file reference](/guides/deployment/configuration/toml-reference) has everything else, such as [how long finished runs are kept](/guides/deployment/configuration/toml-reference#backgroundjobs).
+
+---
+
+## Host names and web origins
+
+Two checks keep a web page on another site from using your engine through your browser. A refused call gets 403, with the name of the setting to change.
+
+- **Host name.** Without API keys, the REST API only answers calls to `localhost`, to an IP address, or to a name in `ORCHER_ALLOWED_HOSTS`. If other containers call `http://orcher:8080`, set `ORCHER_ALLOWED_HOSTS=orcher`. The metrics check the name even with keys.
+- **Web origin.** A web page may only change something if it comes from the engine itself, or from a site in `CORS_ALLOWED_ORIGINS`. Workers, the command line and your own programs aren't affected.
 
 ---
 
 ## Next Steps
 
-- [TOML Configuration Reference](/guides/deployment/configuration/toml-reference) — Full TOML config file reference
-- [Environments](/guides/deployment/configuration/environments) — Configuration priority and development vs production settings
-- [Docker](/guides/deployment/docker) — Run the engine image with Docker Compose
-- [Kubernetes](/guides/deployment/kubernetes) — Kubernetes manifests reference
-- [Cloud Platforms](/guides/deployment/cloud) — Deploy to AWS, GCP, and Azure
-- [Logging](/guides/observability/logging) — Logging format and level configuration
-- [Metrics](/guides/observability/metrics) — Prometheus metrics reference
+- [File reference](/guides/deployment/configuration/toml-reference): every section of `engine.toml`
+- [Authentication](/guides/api/authentication): keys, what each may do, and company accounts
+- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): what to do when it doesn't start
