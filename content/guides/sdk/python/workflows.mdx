@@ -17,7 +17,7 @@ Decorate an `async` function whose first parameter is the `WorkflowContext`:
 
 <$CodeSample path="python/workflows/defining.py" region="function" />
 
-`name` is required, and is the type clients start. `version` is a label recorded on the execution for logs and metrics (see [Changing workflow code](#changing-workflow-code)); `description` is free text.
+`name` is required, and is the type clients start. `description` is free text.
 
 A class with an `async def run(self, ctx, ...)` method works too, and keeps its type under the decorator:
 
@@ -151,11 +151,7 @@ An update handler receives arguments from a client and returns a result to it:
 
 <$CodeSample path="python/workflows/query_client.py" region="client" />
 
-<Admonition type="caution">
-
-State an update handler sets lasts only until the workflow's next activation, which rebuilds state by replaying the workflow code. To change what a workflow does, send it an [event](#events) and have the workflow act on it.
-
-</Admonition>
+What the handler changes in the workflow's state is kept, also when the workflow is replayed later.
 
 ---
 
