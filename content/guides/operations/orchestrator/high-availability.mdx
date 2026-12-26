@@ -1,108 +1,184 @@
 ---
 id: orchestrator-high-availability
-title: High Availability
-description: Run an Orcher orchestrator cluster with membership, shard ownership, and fencing, so a node failure loses or duplicates no run
+title: Run Several Engines
+description: 'Keep working when an engine breaks: set up three engines behind a load balancer, and see what happens when one dies'
+sidebar_label: 'Several Engines'
 ---
 
-Run multiple orchestrator nodes against a shared PostgreSQL database for fault tolerance and horizontal scale. Nodes coordinate through the database — there is no separate coordination service to operate — and **no run is lost or duplicated, even when a node fails mid-flight.**
+A payroll company pays the wages of 40,000 people. On payday, the bank takes payments until 6 in the evening. Each payment is a workflow: calculate the wage, send the payment, wait for the bank, send the payslip.
 
-## How clustering works
+At 5 o'clock, the machine with the engine breaks. No payment is lost, because they are all in the [database](/guides/operations/storage). But they stand still until somebody starts a new engine, and the bank doesn't wait.
 
-Clustering is **opt-in** (`ORCHER_CLUSTER_ENABLED=true`). With it off, a single node runs exactly as before. With it on, three mechanisms combine:
+With three engines, the other two go on.
 
-- **Membership** — each node registers itself in a `cluster_members` table and heartbeats on a timer. A node is considered live if it has heartbeated within about three heartbeat intervals; a node that stops (crash, network partition, shutdown) falls out of the live set.
-- **Shard ownership** — the workflow ID space is divided into shards, and each shard is assigned to exactly one live node by **rendezvous hashing** (highest-random-weight) over the current membership. Because every node computes the same assignment from the same membership view, they agree on who owns what without a leader election.
-- **Fencing** — each node writes only under a monotonically increasing *generation* for the shards it holds. Writes run in a guarded transaction that commits **only if the node still owns the shard at the current generation**. A superseded owner's write is rejected, so a partitioned or paused node can never corrupt a shard another node has taken over. This is what stops two nodes from both advancing the same run.
+<StepsDiagram
+  label="Three engines share the payments. When engine 2 dies, the others take over its part"
+  columns={[
+    {
+      title: 'Engine 1',
+      steps: [
+        { title: 'Its own part' },
+        { title: 'Half of engine 2' },
+      ],
+      end: 'goes on',
+    },
+    {
+      title: 'Engine 2',
+      steps: [{ title: 'Its own part' }],
+      end: 'dies',
+    },
+    {
+      title: 'Engine 3',
+      steps: [
+        { title: 'Its own part' },
+        { title: 'Half of engine 2' },
+      ],
+      end: 'goes on',
+    },
+  ]}
+/>
 
-Workers are unaffected by any of this: a worker is a stateless gRPC client of the orchestrator and never talks to the database. It connects to any node (directly or through a load balancer), pulls work, and reports results. See [Scaling](/guides/learning/platform-engineers/scaling) for the worker-vs-orchestrator model.
+On Kubernetes, all this is done for you: [Orcher's own files](/guides/deployment/kubernetes) start three engines. This page is for when you set it up yourself, or want to know how it works.
 
-## Enabling a cluster
+---
 
-Set these on **every** orchestrator node:
+## How it works
+
+- Each open workflow belongs to **one** engine. The engines divide them by themselves.
+- Every 5 seconds, each engine writes in the database that it's still there.
+- When an engine has been silent for 15 seconds, the others divide its workflows.
+- If that engine was only slow and comes back, the database refuses what it still wants to write about them. So two engines never move the same workflow.
+
+There is nothing else to install. The engines need the same database, and they must be able to reach each other.
+
+---
+
+## Set it up
+
+### 1. Tell the engines about each other
+
+Give each engine the same [settings](/guides/operations/orchestrator/configuration), and these:
 
 ```bash
-# Turn on clustering
 ORCHER_CLUSTER_ENABLED=true
-
-# A stable, unique identity per node (defaults to the gRPC bind address).
-# Use something stable across restarts — the hostname or pod name.
-ORCHER_NODE_ID=orchestrator-0
-
-# How often the node heartbeats and refreshes its membership view (default 5).
-# A node is declared dead after ~3 missed intervals.
-ORCHER_CLUSTER_HEARTBEAT_SECS=5
-
-# All nodes share one database
-DATABASE_URL=postgresql://orcher:orcher@postgres:5432/orcher
+# Another name for each engine
+ORCHER_NODE_ID=engine-1
+# Where the other engines reach this one
+ORCHER_ADVERTISE_ADDR=10.0.0.11:50051
+DATABASE_URL=postgresql://orcher:PASSWORD@db.example.com:5432/orcher
+ORCHER_PG_MAX_CONNECTIONS=20
 ```
 
-Every node points at the **same** `DATABASE_URL`. Nodes discover each other through the `cluster_members` table — no service registry or gossip port to configure.
+- **The name must be different on each engine**, and stay the same after a restart. The name of the machine is a good one.
+- **Don't forget the address.** Without it, the engine warns in its log that `owner forwarding is OFF`.
+- **Count the connections.** Three engines with 20 each use 60. PostgreSQL allows 100, unless you [change it](/guides/operations/storage#connections). Don't give an engine fewer than 14. With 8, our engines blocked themselves under load and stood still.
 
-Mind the connection budget: each node opens up to `ORCHER_PG_MAX_CONNECTIONS` (default 80), so `nodes × ORCHER_PG_MAX_CONNECTIONS` must fit under PostgreSQL's `max_connections`. The engine image sets 20. Lower the per-node pool or raise `max_connections`; see [connections](/guides/operations/storage#connections).
+### 2. Put a load balancer in front
 
-### Partitioned persistence (optional)
+Workers and applications know only one address. The load balancer there passes each call on to one of the engines, and any engine can answer any call.
 
-For write-throughput beyond a single database, spread shard state across multiple PostgreSQL instances by listing extra databases:
-
-```bash
-# Primary (also the coordination database) + one URL per additional shard database
-ORCHER_SHARD_DATABASE_URLS=postgresql://orcher@shard-1:5432/orcher,postgresql://orcher@shard-2:5432/orcher
-```
-
-A workflow's whole state (journal, queue, outbox) is co-located on one shard database, so each workflow is still a single-database transaction. When shard databases are configured, the matching layer that delivers a shard-resident task to workers is **enabled automatically** — no extra flag is needed. (On a single database, that layer stays opt-in via `ORCHER_MATCHING_ENABLED`.)
-
-## Failover behaviour
-
-When a node dies, its heartbeat goes stale, the surviving nodes drop it from the live set, and rendezvous hashing reassigns its shards to survivors — which bump the fencing generation and take over. Workflows the dead node had in flight are re-driven by the new owner from the durable journal, so they run to completion **once**: no lost work, no duplicate runs.
-
-This is verified end-to-end: in a 2-node cluster with partitioned persistence across shard databases, killing a node mid-run (including the node holding the primary/coordination database) leaves every workflow completed once — none stranded, none duplicated.
-
-> **Scope:** failover on node **loss** (crash, kill, scale-down) is supported and tested. Graceful rebalancing when a **new** node **joins** — migrating live shards to it without a brief re-drive — is on the roadmap; today a joining node picks up new work and takes over on the next ownership refresh.
-
-## Load balancer configuration (Nginx)
-
-Any node can serve any client or worker request, and every node serves the REST API as well as gRPC, so a load balancer is just for distributing connections. To scale the REST API, add orchestrator replicas behind the load balancer:
+In Kubernetes, a Service does this. Elsewhere, you can use nginx:
 
 ```nginx
 upstream orcher_grpc {
     least_conn;
-    server orchestrator1:50051 max_fails=3 fail_timeout=30s;
-    server orchestrator2:50051 max_fails=3 fail_timeout=30s;
-    server orchestrator3:50051 max_fails=3 fail_timeout=30s;
+    server engine-1:50051;
+    server engine-2:50051;
+    server engine-3:50051;
 }
 
-upstream orcher_rest {
+upstream orcher_http {
     least_conn;
-    server orchestrator1:8080 max_fails=3 fail_timeout=30s;
-    server orchestrator2:8080 max_fails=3 fail_timeout=30s;
-    server orchestrator3:8080 max_fails=3 fail_timeout=30s;
+    server engine-1:8080;
+    server engine-2:8080;
+    server engine-3:8080;
 }
 
+ssl_certificate     /etc/nginx/tls/orcher.crt;
+ssl_certificate_key /etc/nginx/tls/orcher.key;
+
+# Workers, applications and the command line
 server {
-    listen 50051 http2;
+    listen 50051 ssl http2;
+
+    # Workers keep one connection open. By default, nginx closes it
+    # after 1,000 requests, and refuses inputs over 1 MB.
+    keepalive_requests 10000000;
+    keepalive_time 24h;
+    client_max_body_size 0;
+
     location / {
         grpc_pass grpc://orcher_grpc;
-        grpc_connect_timeout 10s;
+        # Longer than a worker waits for work
         grpc_read_timeout 300s;
+        grpc_send_timeout 300s;
     }
 }
 
+# The dashboard and the REST API
 server {
-    listen 8080;
+    listen 443 ssl;
+    client_max_body_size 0;
+
     location / {
-        proxy_pass http://orcher_rest;
-        proxy_connect_timeout 10s;
+        proxy_pass http://orcher_http;
+        proxy_set_header Host $host;
         proxy_read_timeout 300s;
     }
 }
 ```
 
+Workers then connect to `https://orcher.example.com:50051`.
+
+Another load balancer works too, if it speaks HTTP/2 to the engines on port `50051` and lets a call wait for minutes.
+
+---
+
+## What can go wrong
+
+We ran three engines behind nginx, started 50 workflows a second with four tasks each, and broke things:
+
+| What happens | What we saw |
+| --- | --- |
+| **An engine dies.** | All 1,500 workflows completed, and no task ran twice. The ones that belonged to the dead engine stood still first, many for about 15 seconds and the slowest for 43. |
+| **You replace all engines, one after the other.** | All 2,000 completed, and no task ran twice. The slowest took 12 seconds instead of about one. |
+| **An engine hangs.** It's still there, but doesn't answer. | This is the worst one, because the load balancer keeps sending it calls. We froze an engine for 40 seconds. All 1,000 completed, but half of them took over 16 seconds, and 14 of the 4,000 tasks ran twice. |
+
+Three things to take from this:
+
+- Make every task [safe to run twice](/guides/core/tasks/idempotency). Nobody should get their wage twice.
+- Let something check [`/health/live`](/guides/operations/orchestrator/monitoring#is-it-working) and restart an engine that hangs. Kubernetes does that.
+- While an engine is being replaced, an application can get the error `UNAVAILABLE` when it starts a workflow. Try again with the same workflow ID. If the first try did work, you get "already exists" and not [a second workflow](/guides/core/guarantees).
+
+**The database is still only one.** When it's down, all engines wait. Use [a managed database](/guides/deployment/cloud/managed-databases) that switches to a copy by itself.
+
+---
+
+## Several databases
+
+One PostgreSQL is enough for most companies. Try [a larger one](/guides/learning/platform-engineers/scaling#3-prepare-the-database) first. When the largest isn't enough, the engines can divide the workflows over several.
+
+Create empty databases, and list the extra ones on every engine, on one line:
+
+```bash
+DATABASE_URL=postgresql://orcher:PASSWORD@db-1.example.com:5432/orcher
+ORCHER_SHARD_DATABASE_URLS=postgresql://orcher:PASSWORD@db-2.example.com:5432/orcher,postgresql://orcher:PASSWORD@db-3.example.com:5432/orcher
+```
+
+Then run `orcher-migrate run` once with both settings. It prepares all the databases.
+
+Know this before you start:
+
+- **You can't change the list later.** Workflows stay in the database they started in, and the engine looks for them by the list. When we took one database away, a third of the workflows couldn't be found any more. Don't add one either.
+- **An engine opens its connections to each database.** With 20 connections and three databases, one engine uses 60.
+- **All of them must be up.** Back them all up, too.
+
+Each workflow stays in one database with everything that belongs to it. We killed an engine in this setup as well: all 1,000 workflows completed, and no task ran twice.
+
 ---
 
 ## Next Steps
 
-- [Scaling](/guides/learning/platform-engineers/scaling) — Worker-vs-orchestrator model, database tuning, connection pooling
-- [Orchestrator Overview](/guides/operations/orchestrator) — Architecture and components
-- [Configuration](/guides/operations/orchestrator/configuration) — Environment variables and database connection
-- [Run it without Docker](/guides/operations/orchestrator/deployment): on a Linux server with systemd
-- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): health checks, memory, restarts, and help when it does not start
+- [Upgrade, roll back and restore](/guides/operations/orchestrator/upgrades): replace the engines one by one
+- [Scaling](/guides/learning/platform-engineers/scaling): when to add workers, engines or a larger database
+- [Keep the engine healthy](/guides/operations/orchestrator/monitoring): health checks and memory
