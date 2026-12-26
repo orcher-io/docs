@@ -37,8 +37,6 @@ by. A workflow takes one input: an object, an array, or a single string, number 
 The other `workflow()` and `@Workflow()` options (`version`, `description`, `timeout`,
 `cronSchedule`) are recorded but have no effect on how the workflow runs. Set timeouts and
 schedules when you start the workflow; see [Client](/guides/sdk/typescript/client#starting-workflows).
-`ctx.version()` returns the `version` label (default `'1.0'`); the engine does not route or
-replay by it.
 
 ---
 
@@ -100,12 +98,15 @@ reset it, and no worker needs to be running while it waits.
 
 <$CodeSample path="typescript/src/workflows/children.ts" region="execute-child" />
 
+You chain the options onto the call:
+
 | Option | Default | Description |
 |--------|---------|-------------|
-| `workflowId` | derived from the parent's step | The child's workflow id |
-| `taskQueue` | the parent's queue | The queue whose workers run the child |
-| `timeout` | none | The child's execution timeout, as a `Duration` |
-| `parentClosePolicy` | `ParentClosePolicy.REQUEST_CANCEL` | What happens to the child when the parent closes: `REQUEST_CANCEL`, `TERMINATE` or `ABANDON` |
+| `.workflowId(id)` | derived from the parent's step | The child's workflow id |
+| `.taskQueue(name)` | the parent's queue | The queue whose workers run the child |
+| `.executionTimeout(duration)` | none | How long the child may take in all |
+| `.orphanPolicy(policy)` | `ParentClosePolicy.REQUEST_CANCEL` | What happens to the child when the parent closes: `REQUEST_CANCEL`, `TERMINATE` or `ABANDON` |
+| `.retryPolicy(policy)` | none | Run the child again when it fails |
 
 `ctx.startChildWorkflow()` starts the child without waiting and returns a handle, so you can
 start several and wait for them together:
@@ -248,10 +249,11 @@ set a different `workflowType`, `taskQueue` or `timeout` for the new run.
 | `ctx.sleepWithId(id, duration)` | Durable timer with an id you choose |
 | `ctx.waitForEvent<T>(name)` | Wait for an event |
 | `ctx.waitForEventWithTimeout<T>(name, timeout)` | Wait for an event; `null` on timeout |
-| `ctx.executeChildWorkflow<T>(type, input, options?)` | Start a child workflow and wait for its result |
-| `ctx.startChildWorkflow<T>(type, input, options?)` | Start a child workflow; returns a handle |
+| `ctx.executeChildWorkflow<T>(type, input)` | Start a child workflow and wait for its result |
+| `ctx.startChildWorkflow<T>(type, input)` | Start a child workflow; returns a handle |
 | `ctx.createSession()` | Pin tasks to one worker; see [Sessions](/guides/sdk/typescript/sessions) |
 | `ctx.registerQueryHandler(name, handler)` | Answer client queries |
+| `ctx.registerUpdateHandler(name, handler)` | Answer client updates. What a handler changes is gone when the workflow goes on, so send an [event](#events) to change what the workflow does |
 | `ctx.setState(key, value)` / `ctx.getState(key)` | Named values for the current run of the code |
 | `ctx.random` | Deterministic random values |
 | `ctx.time` | The workflow's clock |

@@ -77,7 +77,7 @@ These are the codes of Rust SDK 0.19.0, Python SDK 0.6.0 and later. Older versio
 
 If the connection breaks while you start a workflow, you can't know if the engine got the request. Send the same start again **with the same workflow ID**. If the first one got through and is still running, you get `WORKFLOW_ALREADY_EXISTS`, and nothing runs twice. A finished workflow's ID can be used again by default, so for work that must never repeat, start it with a policy that [rejects used IDs](/guides/core/guarantees).
 
-In every SDK but TypeScript, a client error also says if another try can help: `Retryable` in Go, `isRetryable()` in Java, `is_retryable()` in Rust and `is_retryable` in Python. TypeScript has a similar flag, but it is also true for some errors that another try can't fix, such as a failed workflow. Use the code there.
+A client error also says if another try can help: `Retryable` in Go, `isRetryable()` in Java and TypeScript, `is_retryable()` in Rust and `is_retryable` in Python.
 
 ---
 

@@ -29,11 +29,11 @@ export async function startParent(client: Client): Promise<void> {
  * knows the children's ids because it chose them when it started them.
  */
 export async function printTree(client: Client, parentId: string, childIds: string[]): Promise<void> {
-  const parent = client.getWorkflowHandle({ workflowId: parentId });
+  const parent = client.getWorkflowHandle(parentId);
   console.log(`${parentId}: ${await parent.status()}`);
 
   for (const childId of childIds) {
-    const child = client.getWorkflowHandle({ workflowId: childId });
+    const child = client.getWorkflowHandle(childId);
     console.log(`  ${childId}: ${await child.status()}`);
   }
 }

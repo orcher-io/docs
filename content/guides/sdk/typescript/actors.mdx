@@ -41,7 +41,7 @@ Declare an operation `shared` only if it does not change state.
 
 ## Calling an Actor
 
-`client.actorRef(ActorClass, key)` returns a typed reference. Each operation becomes a method
+`client.actor(ActorClass, key)` returns a typed reference. Each operation becomes a method
 that takes the operation's input, or nothing for an operation without one:
 
 <$CodeSample path="typescript/src/actors/client.ts" region="client" />
