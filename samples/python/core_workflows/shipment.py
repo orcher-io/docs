@@ -69,6 +69,6 @@ async def track_shipment(ctx: WorkflowContext, shipment_id: str) -> str:
 # [start:receive]
 async def receive_update(client: Client, shipment_id: str, update: dict[str, str]) -> None:
     """Your web server calls this for every message from the carrier or the box."""
-    handle = await client.get_workflow(shipment_id)
+    handle = client.get_workflow_handle(shipment_id)
     await handle.send_event("update", update)
 # [end:receive]
