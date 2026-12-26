@@ -43,8 +43,8 @@ curl -H "Authorization: Bearer $ORCHER_API_KEY" \
 | What you see | What it means | What to do |
 | --- | --- | --- |
 | `pollers` is empty | No worker is there. | Look at the workers. Do they crash? Was there a release tonight? Then go back to the version before it. |
-| There are pollers, and `waiting` keeps growing | There are too few workers, or the tasks have become slow. | Add workers. Then ask what the tasks call, and whether that is slow. |
-| There are pollers, and `waiting` stays at or near zero | The queue is fine. | Look at the other queues. |
+| There are pollers, but more and more work waits | There are too few workers, or the tasks have become slow. | Add workers. Then ask what the tasks call, and whether that is slow. |
+| There are pollers, and hardly any work waits | The queue is fine. | Look at the other queues. |
 
 ### Runs fail
 
@@ -126,12 +126,12 @@ To end a run, use `orcher workflow cancel`. The workflow can then still clean up
 
 Do these in a test environment before you go live, and again twice a year:
 
-- [ ] Stop a worker in the middle of its work. Its runs complete on another one.
-- [ ] Stop an engine. The others take over.
-- [ ] Stop the database for five minutes. Everything goes on afterwards, without your help.
-- [ ] Restore a backup into a new database, and write down how long it took.
-- [ ] Upgrade the engine, and go back to the version before.
-- [ ] Set off each alert once, and see that it reaches someone.
+- Stop a worker in the middle of its work. Its runs complete on another one.
+- Stop an engine. The others take over.
+- Stop the database for five minutes. Everything goes on afterwards, without your help.
+- Restore a backup into a new database, and write down how long it took.
+- Upgrade the engine, and go back to the version before.
+- Set off each alert once, and see that it reaches someone.
 
 ---
 
