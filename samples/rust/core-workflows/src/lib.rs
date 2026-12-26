@@ -5,11 +5,11 @@ pub mod errors;
 pub mod event_patterns;
 pub mod events;
 pub mod fan_out;
+pub mod hiring;
 pub mod patterns;
 pub mod progress;
 pub mod saga;
 pub mod status;
-pub mod trial;
 pub mod videos;
 
 // [start:define]
