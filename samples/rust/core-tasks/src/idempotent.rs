@@ -52,7 +52,7 @@ pub async fn charge_once(_ctx: TaskContext, donation: Donation) -> Result<String
 #[workflow]
 async fn donate(ctx: WorkflowContext, cents: u64) -> Result<String> {
     // The same each time this workflow is replayed.
-    let key = ctx.rand().uuid().to_string();
+    let key = ctx.random().uuid().to_string();
     ctx.execute_task(charge_once, Donation { key, cents }).await
 }
 // [end:workflow-key]

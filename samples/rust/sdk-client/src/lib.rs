@@ -130,9 +130,11 @@ pub async fn start_once(client: &Client, order_id: &str) -> Result<WorkflowHandl
             run_id,
             ..
         })) => {
-            client
-                .get_workflow_handle_with_run_id(workflow_id, run_id)
-                .await
+            let handle = client.get_workflow_handle(workflow_id).await?;
+            Ok(match run_id {
+                Some(run_id) => handle.for_run(run_id),
+                None => handle,
+            })
         }
         Err(e) => Err(e),
     }
@@ -250,14 +252,10 @@ pub async fn report(handle: &WorkflowHandle) -> Result<()> {
     match handle.result::<OrderOutput>().await {
         Ok(output) => println!("{} {}", output.order_id, output.status),
         Err(e) if e.code() == ErrorCode::WorkflowNotFound => println!("no such workflow"),
-        Err(e) if e.code() == ErrorCode::WorkflowFailed => {
-            // It ended without a result. The status says how.
-            match handle.describe().await?.status {
-                WorkflowStatus::Failed => println!("failed: {e}"),
-                WorkflowStatus::Cancelled => println!("cancelled"),
-                other => println!("ended as {other:?}"),
-            }
-        }
+        Err(e) if e.code() == ErrorCode::WorkflowExecutionFailed => println!("failed: {e}"),
+        Err(e) if e.code() == ErrorCode::WorkflowCanceled => println!("cancelled"),
+        // Another try may work, for example once the engine is back.
+        Err(e) if e.is_retryable() => println!("try again later: {e}"),
         Err(e) => return Err(e),
     }
     Ok(())
