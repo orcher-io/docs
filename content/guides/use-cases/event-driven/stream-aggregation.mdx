@@ -369,7 +369,7 @@ Anchor windows to a grid, not to the wall clock at wake time: keep the previous 
 - **Grid boundaries beat `now()`.** The fix above is the difference between "roughly every 5 minutes" and "exactly the `[:00, :05)` buckets." Only wall-clock-anchored grids let you compare a window against the same window yesterday.
 - **Decide what to do about late events.** An event written just after its window closed is missed by a query that already ran. If completeness matters, aggregate a window a grace period *after* it closes (fetch `[10:00, 10:05)` at 10:06), trading freshness for correctness — a watermark, the same idea as [scheduled sync's watermark](/guides/use-cases/data-processing/scheduled-sync).
 - **Query-driven vs. accumulate-in-actor.** This workflow re-queries stored events each window — simple, and the DB is the source of truth. For very high volume, feed events into a per-key [actor](/guides/use-cases/event-driven/stateful-actors) that folds them incrementally, so no window ever re-scans raw rows.
-- **Bound the loop.** Like every recurring workflow, an unbounded aggregator grows its journal forever — stop after N windows and restart carrying the last boundary, the same reasoning as [scheduled jobs](/guides/use-cases/background-tasks/scheduled-jobs).
+- **Bound the loop.** Like every recurring workflow, an unbounded aggregator grows its journal forever — stop after N windows and restart carrying the last boundary, or use a [schedule](/guides/api/schedules).
 
 ## Next Steps
 
