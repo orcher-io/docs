@@ -20,7 +20,7 @@ Your workflow works on your machine. This page is the list to go through before 
 **The worker**
 
 - It has a version id, such as the commit hash in `ORCHER_VERSION_ID`, so that you can [release new code safely](/guides/core/journaling/versioning).
-- It calls `shutdown()` when it gets `SIGTERM`, and [gets that signal in its container](/guides/operations/workers/operations#container-signal-handling).
+- It calls `shutdown()` when it gets `SIGTERM`, and [gets that signal in its container](/guides/operations/workers#put-it-in-a-container).
 - It connects over `https`, with an [API key](/guides/api/authentication) from your secret store.
 - At least two copies run, so that work goes on while one restarts.
 
@@ -67,7 +67,7 @@ spec:
               memory: 1Gi
 ```
 
-A stopping worker lets running tasks finish for up to 30 seconds by default in TypeScript, Python and Go. Give Kubernetes a longer time than that, as `terminationGracePeriodSeconds` does here, or it kills the worker first. In Rust a stopping worker only waits a few seconds, and an unfinished task starts over on another worker.
+A stopping worker lets running tasks finish for up to 30 seconds by default. Give Kubernetes a longer time than that, as `terminationGracePeriodSeconds` does here, or it kills the worker first.
 
 ## Release new code
 
@@ -118,7 +118,7 @@ ORDER BY workflow_name, completed_at DESC;
 
 - **Run independent tasks at the same time.** [Common Patterns](/guides/core/workflows/patterns#at-the-same-time) shows how in each language.
 - **Combine very small tasks.** Each task is saved to the database. A task per batch of 500 records is faster than a task per record, but if it fails, the whole batch runs again.
-- **Add workers** when work waits, or raise how much one worker does at once. See [Scaling Workers](/guides/operations/workers/scaling).
+- **Add workers** when work waits, or raise how much one worker does at once. See [How many workers?](/guides/operations/workers#how-many-workers).
 
 ---
 
