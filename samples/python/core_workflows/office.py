@@ -1,8 +1,9 @@
 """One order, four teams: content/guides/use-cases/distributed-systems/index.mdx."""
 
+import asyncio
 from datetime import timedelta
 
-from orcher import TaskContext, WorkflowContext, task, workflow
+from orcher import TaskContext, TaskError, WorkflowContext, task, workflow
 
 
 @task(name="update_system", retry=10)
@@ -78,3 +79,39 @@ async def take_back_router(ctx: WorkflowContext, office: str) -> None:
 @workflow(name="start_billing")
 async def start_billing(ctx: WorkflowContext, office: str) -> None:
     await ctx.execute_task(update_system, text=f"{office}: billing started")
+
+
+# [start:release]
+@task(name="install_version", retry=3)
+async def install_version(ctx: TaskContext, region: str, version: str) -> None:
+    # Install the version in this region, and check that it answers.
+    if version == "broken" and region == "asia":
+        raise RuntimeError("no answer")
+    print(f"{region}: installed {version}")
+
+
+@task(name="restore_version", retry=10)
+async def restore_version(ctx: TaskContext, region: str) -> None:
+    # Bring back the version that ran in this region before.
+    print(f"{region}: back on the old version")
+
+
+@workflow(name="release_version")
+async def release_version(ctx: WorkflowContext, version: str) -> str:
+    regions = ["europe", "america", "asia"]
+
+    # 1. Install the version in all regions at the same time.
+    async def install(region: str) -> bool:
+        try:
+            await ctx.execute_task(install_version, region=region, version=version)
+            return True
+        except TaskError:
+            return False
+
+    if all(await asyncio.gather(*(install(region) for region in regions))):
+        return "released"
+
+    # 2. One region failed, so all of them go back to the old version.
+    await asyncio.gather(*(ctx.execute_task(restore_version, region=r) for r in regions))
+    return "undone"
+# [end:release]

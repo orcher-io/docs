@@ -2,10 +2,14 @@
 package shop;
 
 import io.orcher.Task;
+import io.orcher.TaskCall;
 import io.orcher.TaskContext;
+import io.orcher.TaskFailedException;
 import io.orcher.Workflow;
 import io.orcher.WorkflowContext;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Offices {
     @Task(retry = 10)
@@ -87,4 +91,53 @@ public class Offices {
     static void startBilling(WorkflowContext ctx, String office) {
         ctx.executeTask(Offices::updateSystem, office + ": billing started").await();
     }
+
+    // [start:release]
+    record Install(String region, String version) {}
+
+    @Task(retry = 3)
+    static void installVersion(TaskContext ctx, Install install) {
+        // Install the version in this region, and check that it answers.
+        if (install.version().equals("broken") && install.region().equals("asia")) {
+            throw new IllegalStateException("no answer");
+        }
+        System.out.println(install.region() + ": installed " + install.version());
+    }
+
+    @Task(retry = 10)
+    static void restoreVersion(TaskContext ctx, String region) {
+        // Bring back the version that ran in this region before.
+        System.out.println(region + ": back on the old version");
+    }
+
+    @Workflow(name = "release_version")
+    static String releaseVersion(WorkflowContext ctx, String version) {
+        var regions = List.of("europe", "america", "asia");
+
+        // 1. Install the version in all regions at the same time.
+        var installing = new ArrayList<TaskCall<Void>>();
+        for (String region : regions) {
+            installing.add(ctx.executeTask(Offices::installVersion, new Install(region, version)));
+        }
+        boolean failed = false;
+        for (var call : installing) {
+            try {
+                call.await();
+            } catch (TaskFailedException e) {
+                failed = true;
+            }
+        }
+        if (!failed) return "released";
+
+        // 2. One region failed, so all of them go back to the old version.
+        var restoring = new ArrayList<TaskCall<Void>>();
+        for (String region : regions) {
+            restoring.add(ctx.executeTask(Offices::restoreVersion, region));
+        }
+        for (var call : restoring) {
+            call.await();
+        }
+        return "undone";
+    }
+    // [end:release]
 }

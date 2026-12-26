@@ -1,6 +1,7 @@
 package firstworkflow
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -101,3 +102,63 @@ var StartBilling = orcher.Workflow("start_billing",
 	func(ctx *orcher.WorkflowContext, office string) (bool, error) {
 		return ctx.ExecuteTask(UpdateSystem, office+": billing started").Get()
 	})
+
+// [start:release]
+type Install struct {
+	Region  string `json:"region"`
+	Version string `json:"version"`
+}
+
+var InstallVersion = orcher.Task("install_version",
+	func(ctx orcher.TaskContext, install Install) (bool, error) {
+		// Install the version in this region, and check that it answers.
+		if install.Version == "broken" && install.Region == "asia" {
+			return false, errors.New("no answer")
+		}
+		fmt.Printf("%s: installed %s\n", install.Region, install.Version)
+		return true, nil
+	}).Retry(3)
+
+var RestoreVersion = orcher.Task("restore_version",
+	func(ctx orcher.TaskContext, region string) (bool, error) {
+		// Bring back the version that ran in this region before.
+		fmt.Printf("%s: back on the old version\n", region)
+		return true, nil
+	}).Retry(10)
+
+var ReleaseVersion = orcher.Workflow("release_version",
+	func(ctx *orcher.WorkflowContext, version string) (string, error) {
+		regions := []string{"europe", "america", "asia"}
+
+		// 1. Install the version in all regions at the same time.
+		var installing []*orcher.TaskCall[bool]
+		for _, region := range regions {
+			installing = append(installing, ctx.ExecuteTask(InstallVersion, Install{region, version}))
+		}
+		failed := false
+		for _, call := range installing {
+			_, err := call.Get()
+			if _, ok := errors.AsType[*orcher.TaskFailedError](err); ok {
+				failed = true
+			} else if err != nil {
+				return "", err
+			}
+		}
+		if !failed {
+			return "released", nil
+		}
+
+		// 2. One region failed, so all of them go back to the old version.
+		var restoring []*orcher.TaskCall[bool]
+		for _, region := range regions {
+			restoring = append(restoring, ctx.ExecuteTask(RestoreVersion, region))
+		}
+		for _, call := range restoring {
+			if _, err := call.Get(); err != nil {
+				return "", err
+			}
+		}
+		return "undone", nil
+	})
+
+// [end:release]

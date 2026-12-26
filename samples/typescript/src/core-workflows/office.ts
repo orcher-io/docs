@@ -1,5 +1,13 @@
 // One order, four teams: content/guides/use-cases/distributed-systems/index.mdx.
-import { Duration, task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
+import {
+  Duration,
+  ExecutionErrorCode,
+  WorkflowError,
+  task,
+  workflow,
+  type TaskContext,
+  type WorkflowContext,
+} from '@orcher/sdk';
 
 export const updateSystem = task({
   name: 'update_system',
@@ -97,3 +105,55 @@ export const startBilling = workflow({
     await ctx.executeTask(updateSystem, `${office}: billing started`);
   },
 });
+
+// [start:release]
+export const installVersion = task({
+  name: 'install_version',
+  retryPolicy: { maxAttempts: 3 },
+  execute: async (
+    _ctx: TaskContext,
+    install: { region: string; version: string }
+  ): Promise<void> => {
+    // Install the version in this region, and check that it answers.
+    if (install.version === 'broken' && install.region === 'asia') {
+      throw new Error('no answer');
+    }
+    console.log(`${install.region}: installed ${install.version}`);
+  },
+});
+
+export const restoreVersion = task({
+  name: 'restore_version',
+  retryPolicy: { maxAttempts: 10 },
+  execute: async (_ctx: TaskContext, region: string): Promise<void> => {
+    // Bring back the version that ran in this region before.
+    console.log(`${region}: back on the old version`);
+  },
+});
+
+export const releaseVersion = workflow({
+  name: 'release_version',
+  run: async (ctx: WorkflowContext, version: string): Promise<string> => {
+    const regions = ['europe', 'america', 'asia'];
+
+    // 1. Install the version in all regions at the same time.
+    const install = async (region: string): Promise<boolean> => {
+      try {
+        await ctx.executeTask(installVersion, { region, version });
+        return true;
+      } catch (err) {
+        if (err instanceof WorkflowError && err.code === ExecutionErrorCode.TASK_EXECUTION_FAILED) {
+          return false;
+        }
+        throw err;
+      }
+    };
+    const installed = await Promise.all(regions.map(install));
+    if (installed.every((ok) => ok)) return 'released';
+
+    // 2. One region failed, so all of them go back to the old version.
+    await Promise.all(regions.map((region) => ctx.executeTask(restoreVersion, region)));
+    return 'undone';
+  },
+});
+// [end:release]
