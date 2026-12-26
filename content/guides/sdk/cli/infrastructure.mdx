@@ -92,14 +92,14 @@ orcher namespace create <name> [OPTIONS]
 
 # Examples
 orcher namespace create production
-orcher namespace create staging --description "Staging env" --owner-email team@example.com
+orcher namespace create staging --description "Staging env" --retention-days 14 --owner-email team@example.com
 orcher namespace create dev --data env=development --data tier=free
 ```
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `-d, --description` | — | Human-readable description |
-| `-r, --retention-days` | `7` | Ignored by engine 0.7.19. Set the period with `namespace update` instead |
+| `-r, --retention-days` | the engine's period | [How long](/guides/api/namespaces#how-long-runs-are-kept) the namespace keeps its ended runs, in days. Needs CLI 0.2.1 |
 | `-e, --owner-email` | — | Owner email |
 | `--data` | — | Key-value metadata (repeatable) |
 
@@ -133,7 +133,7 @@ orcher namespace update staging --retention-days 30 --owner-email newteam@exampl
 |--------|-------------|
 | `--description` | Updated description |
 | `--owner-email` | Updated owner email |
-| `--retention-days` | [How long](/guides/api/namespaces#how-long-runs-are-kept) the namespace keeps its ended runs, in days |
+| `--retention-days` | [How long](/guides/api/namespaces#how-long-runs-are-kept) the namespace keeps its ended runs, in days. `0` goes back to the engine's period |
 | `--data` | Updated key-value metadata |
 
 ### `namespace deprecate`
