@@ -136,7 +136,7 @@ Worker::builder()
     .server_url("https://orchestrator:50051")
     .task_queue("orders")
     // Encrypt every payload with AES-256-GCM; clients need the same key
-    .with_encryption(&encryption_key)
+    .encryption(Encryption::new(encryption_key))
     // Custom interceptor for logging/auth
     .interceptor(LoggingInterceptor::new())
     .build()

@@ -47,25 +47,27 @@ A workflow ID can have only one open run. So if a customer clicks "Buy" twice, t
 
 ## The codes you will meet
 
-| What happened | TypeScript, Go and Java | Python | Rust |
-|---|---|---|---|
-| No workflow has this ID | `WORKFLOW_NOT_FOUND` | `WORKFLOW_NOT_FOUND` | `WORKFLOW_NOT_FOUND` |
-| The ID has an open run | `WORKFLOW_ALREADY_EXISTS` | `WORKFLOW_ALREADY_EXISTS` | `WORKFLOW_ALREADY_EXISTS` |
-| The workflow failed | `WORKFLOW_EXECUTION_FAILED` | `WORKFLOW_EXECUTION_FAILED` | `WORKFLOW_FAILED` |
-| It was cancelled | `WORKFLOW_CANCELED` | `WORKFLOW_CANCELLED` | `WORKFLOW_FAILED` |
-| It was terminated | `WORKFLOW_TERMINATED` | `WORKFLOW_TERMINATED` | `WORKFLOW_FAILED` |
-| It ran past its time limit | `WORKFLOW_TIMEOUT` | `WORKFLOW_EXECUTION_FAILED` | `WORKFLOW_FAILED` |
-| You stopped waiting for the result | `TIMEOUT` | `CLIENT_REQUEST_TIMEOUT` | `REQUEST_TIMEOUT` |
-| The engine can't be reached | `UNAVAILABLE` | `CLIENT_INVALID_REQUEST` | `SERVER_ERROR` |
-| The API key is wrong | `UNAUTHENTICATED` | `CLIENT_INVALID_REQUEST` | `SERVER_ERROR` |
-| The API key lacks a permission | `PERMISSION_DENIED` | `CLIENT_INVALID_REQUEST` | `SERVER_ERROR` |
+| What happened | Rust, TypeScript, Go and Java | Python |
+|---|---|---|
+| No workflow has this ID | `WORKFLOW_NOT_FOUND` | `WORKFLOW_NOT_FOUND` |
+| The ID has an open run | `WORKFLOW_ALREADY_EXISTS` | `WORKFLOW_ALREADY_EXISTS` |
+| The workflow failed | `WORKFLOW_EXECUTION_FAILED` | `WORKFLOW_EXECUTION_FAILED` |
+| It was cancelled | `WORKFLOW_CANCELED` | `WORKFLOW_CANCELLED` |
+| It was terminated | `WORKFLOW_TERMINATED` | `WORKFLOW_TERMINATED` |
+| It ran past its time limit | `WORKFLOW_TIMEOUT` | `WORKFLOW_EXECUTION_FAILED` |
+| You stopped waiting for the result | `TIMEOUT` | `CLIENT_REQUEST_TIMEOUT` |
+| The engine can't be reached | `UNAVAILABLE` | `CLIENT_INVALID_REQUEST` |
+| The API key is wrong | `UNAUTHENTICATED` | `CLIENT_INVALID_REQUEST` |
+| The API key lacks a permission | `PERMISSION_DENIED` | `CLIENT_INVALID_REQUEST` |
 
 In Go, when your context ends first, you get the context's own error, such as `context.DeadlineExceeded`.
 
-Where several rows share a code:
+In Python, several rows share a code:
 
-- **How did the run end?** Call `describe()` on the handle and read the status. It tells cancelled, terminated and timed out apart in every SDK. The [Rust client guide](/guides/sdk/rust/client#errors) has an example.
-- **Why did the call fail?** In Python and Rust, the message names the cause, such as `UNAVAILABLE` or `UNAUTHENTICATED`. Log it for whoever looks into it.
+- **How did the run end?** Call `describe()` on the handle and read the status. It tells a failed run from one that timed out.
+- **Why did the call fail?** The message names the cause, such as `UNAVAILABLE` or `UNAUTHENTICATED`. Log it for whoever looks into it.
+
+These are the codes of Rust SDK 0.19.0 and later. Older versions use `WORKFLOW_FAILED` for every way a run can end without a result, `REQUEST_TIMEOUT` instead of `TIMEOUT`, and `SERVER_ERROR` for the last three rows.
 
 ---
 
@@ -80,7 +82,7 @@ Where several rows share a code:
 
 If the connection breaks while you start a workflow, you can't know if the engine got the request. Send the same start again **with the same workflow ID**. If the first one got through and is still running, you get `WORKFLOW_ALREADY_EXISTS`, and nothing runs twice. A finished workflow's ID can be used again by default, so for work that must never repeat, start it with a policy that [rejects used IDs](/guides/core/guarantees).
 
-In Go and Java, a client error also says if another try can help: `Retryable` in Go and `isRetryable()` in Java. The Rust, Python and TypeScript SDKs have a similar flag, but it is also true for some errors that another try can't fix, such as a wrong API key in Rust and Python, or a failed workflow in TypeScript. Use the code there.
+In Go, Java and Rust, a client error also says if another try can help: `Retryable` in Go, `isRetryable()` in Java and `is_retryable()` in Rust. The Python and TypeScript SDKs have a similar flag, but it is also true for some errors that another try can't fix, such as a wrong API key in Python, or a failed workflow in TypeScript. Use the code there.
 
 ---
 

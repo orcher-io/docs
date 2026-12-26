@@ -33,7 +33,7 @@ The SDK is built on Tokio and needs a Tokio runtime. A worker spends most of its
 | `auto-register` | The `#[workflow]`, `#[task]`, `#[tasks]`, `#[actor]` and `#[operations]` macros, and registration of what they define when a worker is built | Yes |
 | `derive` | `#[derive(Payload)]` | Yes |
 | `testing` | `orcher_sdk::testing`: run workflows in memory with mocked tasks | Yes |
-| `compression` | gzip helpers on `orcher_sdk::payload::Payload`. Client and worker gzip (`with_gzip_compression()`) work without it | No |
+| `compression` | gzip helpers on `orcher_sdk::payload::Payload`. Client and worker gzip (`compression(Compression::Gzip)`) work without it | No |
 
 Turning off default features removes the macros, so keep `auto-register` unless you register handlers yourself.
 

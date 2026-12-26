@@ -116,17 +116,15 @@ pub async fn sum_all(ctx: WorkflowContext, rows: Vec<u64>) -> Result<u64> {
     // Fan out: start one child per chunk without waiting.
     let mut children = Vec::new();
     for (index, rows) in rows.chunks(1_000).enumerate() {
-        let options = ChildWorkflowOptions::new()
-            .workflow_id(format!("{}-chunk-{index}", ctx.workflow_id()));
         let child = ctx
-            .start_child_workflow_with_options(
+            .start_child_workflow(
                 "sum_chunk",
                 Chunk {
                     index,
                     rows: rows.to_vec(),
                 },
-                options,
             )
+            .workflow_id(format!("{}-chunk-{index}", ctx.workflow_id()))
             .await?;
         children.push(child);
     }

@@ -35,8 +35,8 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 | `actor_poller_count(n)` / `max_concurrent_actor_operations(n)` | 4 / 100 | The same for actor operations |
 | `max_sessions(n)` | 10 | [Sessions](/guides/sdk/rust/sessions) this worker accepts at once |
 | `heartbeat_interval(duration)` | 10 s | How often the worker re-announces itself to the server |
-| `poll_interval(duration)` | 100 ms | Pause between polls |
-| `with_encryption(&key)` / `with_gzip_compression()` / `with_codec_chain(chain)` | None | Encrypt or compress every payload; must match the [client](/guides/sdk/rust/client#payload-encoding). See [Payload Encryption](/guides/security/payload-encryption) |
+| `shutdown_grace_time(duration)` | 30 s | How long a stopping worker lets running work finish ([below](#graceful-shutdown)) |
+| `encryption(Encryption::new(key))` / `compression(Compression::Gzip)` / `with_codec_chain(chain)` | None | Encrypt, compress or otherwise encode every payload; must match the [client](/guides/sdk/rust/client#payload-encoding). See [Payload Encryption](/guides/security/payload-encryption) |
 | `interceptor(hook)` | None | Run code around every workflow and task execution |
 
 <$CodeSample path="rust/sdk-worker/src/main.rs" region="tuning" />
@@ -74,9 +74,10 @@ TLS and mutual TLS need `orcher-sdk` 0.7.1 or later. In 0.7.0 and earlier the wo
 `worker.run()` runs until `worker.shutdown()` is called or a part of the worker stops. It doesn't watch for signals itself, so share the worker through an `Arc` and call `shutdown()` from a signal handler, as `main` above does. On shutdown the worker:
 
 1. stops polling for new work;
-2. delivers the results it already holds, waiting up to 10 seconds for this;
-3. deregisters itself from the server, waiting up to 5 seconds, so it stops being listed as connected;
-4. returns from `run()`.
+2. gives the work it is running 30 seconds to finish, or the time you set with `shutdown_grace_time`, and delivers the results;
+3. asks tasks that are still running to cancel, and hands unfinished workflow work back for another worker;
+4. deregisters itself from the server, waiting up to 5 seconds, so it stops being listed as connected;
+5. returns from `run()`.
 
 A worker killed without a graceful shutdown doesn't deregister; the server drops its registration once its heartbeats stop. Tasks it was running are retried on another worker soon after. [Guarantees](/guides/core/guarantees#tasks-run-at-least-once) says how long that takes.
 

@@ -136,7 +136,7 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="handle" />
 
-`get_workflow_handle(id)` targets the latest run in the client's namespace, and `get_workflow_handle_with_run_id(id, Some(run_id))` a specific run. Neither makes a request; an unknown id shows up on the first call through the handle.
+`get_workflow_handle(id)` targets the latest run in the client's namespace, and `.for_run(run_id)` on that handle a specific run. Neither makes a request; an unknown id shows up on the first call through the handle.
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="stop" />
 
@@ -160,7 +160,7 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 ## Errors
 
-Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `ErrorCode` to match on. A run that was cancelled, terminated or timed out gives the same code as one that failed, `WORKFLOW_FAILED`, so read its status to tell them apart. A wrong API key and an engine that can't be reached both give `SERVER_ERROR`, and the message says which. [Error Codes](/guides/core/error-handling/error-codes) lists the codes.
+Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `ErrorCode` to match on. A run that failed, was cancelled, was terminated or timed out has its own code. `error.is_retryable()` says if another try can help: yes when the engine can't be reached, no for a wrong API key or a run that has ended. Waiting for a result needs no retry of your own: it keeps trying while the engine is down, and `result_with_timeout` limits the wait. [Error Codes](/guides/core/error-handling/error-codes) lists the codes.
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="errors" />
 
@@ -168,7 +168,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 
 ## Payload Encoding
 
-`client.with_encryption(&key)` encrypts every payload the client sends with AES-256-GCM and decrypts every payload it reads; `client.with_gzip_compression()` does the same with gzip. Workers need the matching `WorkerBuilder::with_encryption(&key)` or `with_gzip_compression()`. The engine stores what it is sent and cannot read it. To name a key, rotate keys or combine the two, pass a chain to `with_codec_chain`. See [Payload Encryption](/guides/security/payload-encryption).
+`client.encryption(Encryption::new(key))` encrypts every payload the client sends with AES-256-GCM and decrypts every payload it reads; `client.compression(Compression::Gzip)` does the same with gzip. Workers need the same settings on `WorkerBuilder`. With both, payloads are compressed first and encrypted last. The engine stores what it is sent and cannot read it. To name a key or rotate keys, use `key_id` and `decryption_key` on `Encryption`. For an encoding of your own, pass a chain to `with_codec_chain`. See [Payload Encryption](/guides/security/payload-encryption).
 
 ---
 
@@ -180,7 +180,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 | `start_workflow(type, input)` | Start with a generated id on the `default` queue |
 | `start_workflow_with_options(type, input, options)` | Start with `StartWorkflowOptions` |
 | `batch_start_workflows(type, inputs, options)` | Start one workflow per input |
-| `get_workflow_handle(id)` / `get_workflow_handle_with_run_id(id, run_id)` | Handle to an existing workflow |
+| `get_workflow_handle(id)`, then `.for_run(run_id)` for one run | Handle to an existing workflow |
 | `query_workflow(id, query, args)` | Query without getting a handle first |
 | `list_workflows(options)` / `search_workflows(query, options)` | List executions, a page at a time |
 | `actor::<A>(key)` / `invoke_actor(...)` / `send_actor(...)` | Call actors |
