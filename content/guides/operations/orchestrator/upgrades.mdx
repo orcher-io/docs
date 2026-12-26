@@ -13,16 +13,16 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 3. Update the schema with the new version's image:
 
    ```bash
-   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.19 orcher-migrate run
+   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.20 orcher-migrate run
    ```
 
    The running engines keep working on the new schema.
 
-   One exception when you come from 0.7.17: until every engine is on 0.7.19, starting a workflow with a cron expression can fail with an `INTERNAL` error. Schedules that exist keep running, and you can still [create one over HTTP](/guides/api/schedules#create-a-schedule).
+   One exception when you come from 0.7.17: until every engine is on the new version, starting a workflow with a cron expression can fail with an `INTERNAL` error. Schedules that exist keep running, and you can still [create one over HTTP](/guides/api/schedules#create-a-schedule).
 4. Replace the engines one at a time. Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
-   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.19 -n orcher
+   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.20 -n orcher
    kubectl rollout status deployment/orchestrator -n orcher
    ```
 
@@ -37,10 +37,10 @@ Workers are upgraded separately. A new version of your workflow code needs its o
 Put the previous version of the engine back, and leave the schema as it is:
 
 ```bash
-kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.18 -n orcher
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.19 -n orcher
 ```
 
-Engine 0.7.18 was tested on the schema of 0.7.19. If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
+Engine 0.7.19 uses the same schema as 0.7.20. If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
 
 ## Back up
 
