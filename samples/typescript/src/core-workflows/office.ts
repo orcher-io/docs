@@ -23,30 +23,28 @@ export const connectOffice = workflow({
   name: 'connect_office',
   run: async (ctx: WorkflowContext, office: string): Promise<string> => {
     // 1. The network team reserves a line to the building.
-    const line = await ctx.executeChildWorkflow<string>('reserve_line', office, {
-      taskQueue: 'network',
-    });
+    const line = await ctx
+      .executeChildWorkflow<string>('reserve_line', office)
+      .taskQueue('network');
 
     // 2. The warehouse and the technicians work at the same time, for days.
-    const router = await ctx.startChildWorkflow<void>('ship_router', office, {
-      taskQueue: 'warehouse',
-    });
-    const visit = await ctx.startChildWorkflow<string>('send_technician', office, {
-      workflowId: `${office}-visit`,
-      taskQueue: 'technicians',
-    });
+    const router = await ctx.startChildWorkflow<void>('ship_router', office).taskQueue('warehouse');
+    const visit = await ctx
+      .startChildWorkflow<string>('send_technician', office)
+      .workflowId(`${office}-visit`)
+      .taskQueue('technicians');
     await router.result();
     const answer = await visit.result();
 
     // 3. The line can't be built: give back what the teams did so far.
     if (answer === 'impossible') {
-      await ctx.executeChildWorkflow('take_back_router', office, { taskQueue: 'warehouse' });
-      await ctx.executeChildWorkflow('release_line', line, { taskQueue: 'network' });
+      await ctx.executeChildWorkflow('take_back_router', office).taskQueue('warehouse');
+      await ctx.executeChildWorkflow('release_line', line).taskQueue('network');
       return 'cancelled';
     }
 
     // 4. The office is online, so the customer starts to pay.
-    await ctx.executeChildWorkflow('start_billing', office, { taskQueue: 'billing' });
+    await ctx.executeChildWorkflow('start_billing', office).taskQueue('billing');
     return 'online';
   },
 });
