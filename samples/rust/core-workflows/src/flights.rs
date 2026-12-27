@@ -6,7 +6,7 @@ use std::time::Duration;
 #[task(retry = 10)]
 async fn list_bookings(_ctx: TaskContext, flight: String) -> Result<Vec<String>> {
     // Read them from your booking system.
-    let names = ["ada", "bob", "eve", "no-phone"];
+    let names = ["maria", "daniel", "sofia", "no-phone"];
     Ok(names.map(|name| format!("{flight}-{name}")).to_vec())
 }
 

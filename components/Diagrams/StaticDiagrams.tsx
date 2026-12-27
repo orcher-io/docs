@@ -147,3 +147,102 @@ export function FanOutDiagram({
     </Figure>
   )
 }
+
+// ---------------------------------------------------------------------------
+// Parents and children: each level of workflows is started by the middle box
+// of the level above it, and its results go back up to that box. A card under
+// the picture says what each kind of arrow means.
+// ---------------------------------------------------------------------------
+
+interface TreeLevel {
+  /** What the boxes on this level are, such as "Parent" */
+  role: string
+  /** An odd number of boxes, because the middle one is the parent of the next level */
+  boxes: { title: string; note?: string; /** Stands for all the others */ rest?: boolean }[]
+  /** What goes between these boxes and the level above */
+  between?: {
+    title: string
+    /** What the level above sends down, one short line each */
+    down: string[]
+    /** What these boxes send back up */
+    up: string
+  }
+}
+
+export function TreeDiagram({ levels, label }: { levels: TreeLevel[]; label: string }) {
+  const LEFT = 172
+  const W = 184
+  const GAP = 18
+  const H = 54
+  const LINES = 76
+  // The way down and the way up run side by side
+  const APART = 9
+  const centre = LEFT + (WIDTH - LEFT) / 2
+  const middle = (i: number) => ({ x: centre - W / 2, y: 6 + i * (H + LINES), w: W, h: H })
+
+  return (
+    <>
+      <Figure height={levels.length * (H + LINES) - LINES + 12} label={label}>
+        {levels.map((level, i) => {
+          const { y } = middle(i)
+          const x0 = centre - (level.boxes.length * (W + GAP) - GAP) / 2
+          const boxes = level.boxes.map((b, k) => ({ ...b, x: x0 + k * (W + GAP), y, w: W, h: H }))
+          const [px, py] = i > 0 ? sides(middle(i - 1)).bottom : [0, 0]
+          return (
+            <g key={i}>
+              {i > 0 &&
+                boxes.map((b, k) => {
+                  const [cx, cy] = sides(b).top
+                  return (
+                    <g key={k}>
+                      <Wire from={[px - APART, py]} to={[cx - APART, cy]} tone="accent" curve />
+                      <Wire from={[cx + APART, cy]} to={[px + APART, py]} tone="quiet" curve />
+                    </g>
+                  )
+                })}
+              <Label x={0} y={y + H / 2 + 4} text={level.role} start />
+              {boxes.map(({ rest, ...b }, k) => (
+                <Box key={k} {...b} tone={rest ? 'quiet' : 'plain'} />
+              ))}
+            </g>
+          )
+        })}
+      </Figure>
+      <div className="orx orxkey not-prose">
+        {levels.map(
+          ({ between }, i) =>
+            between && (
+              <div key={i}>
+                <p>{between.title}</p>
+                <ul>
+                  {between.down.map((text) => (
+                    <li key={text}>
+                      <KeyArrow way="down" />
+                      {text}
+                    </li>
+                  ))}
+                  <li>
+                    <KeyArrow way="up" />
+                    {between.up}
+                  </li>
+                </ul>
+              </div>
+            )
+        )}
+      </div>
+    </>
+  )
+}
+
+/** A small copy of an arrow in the picture, for the card under it. */
+function KeyArrow({ way }: { way: 'down' | 'up' }) {
+  return (
+    <svg width="12" height="24" viewBox="0 0 12 24" role="img" aria-label={way === 'down' ? 'Down:' : 'Back up:'}>
+      {way === 'down' ? (
+        <Wire from={[6, 2]} to={[6, 22]} tone="accent" />
+      ) : (
+        <Wire from={[6, 22]} to={[6, 2]} tone="quiet" />
+      )}
+    </svg>
+  )
+}

@@ -9,38 +9,43 @@ A storm closes an airport. 60 flights are cancelled, and 9,000 passengers need h
 
 You could write this as one very large workflow. It is easier to give each flight and each passenger a workflow of their own. A workflow that starts others is the **parent**, and the ones that it starts are its **children**.
 
-<StepsDiagram
-  label="The airport workflow starts one workflow per flight, and each of those starts one workflow per passenger"
-  columns={[
+<TreeDiagram
+  label="The airport workflow starts a workflow for each of the 60 flights. Each flight starts a workflow for each of its 150 passengers, and later sends them the new flight. Every child sends its result back to the workflow that started it."
+  levels={[
     {
-      title: 'The airport, once',
-      steps: [
-        { title: 'Start all flights', accent: true },
-        { title: 'Wait for them' },
-        { title: 'Add up the reports' },
+      role: 'Parent',
+      boxes: [{ title: 'The airport', note: '1 workflow' }],
+    },
+    {
+      role: 'Children, and parents',
+      between: {
+        title: 'Between the airport and its flights',
+        down: ['The airport starts each flight.'],
+        up: 'Each flight sends back a report.',
+      },
+      boxes: [
+        { title: 'Flight OR 118', note: '1 workflow' },
+        { title: 'Flight OR 204', note: '1 workflow' },
+        { title: '58 more flights', note: '58 workflows', rest: true },
       ],
     },
     {
-      title: 'Each flight',
-      steps: [
-        { title: 'Start all passengers', accent: true },
-        { title: 'Find another plane' },
-        { title: 'Tell the passengers' },
-        { title: 'Wait and report' },
-      ],
-    },
-    {
-      title: 'Each passenger',
-      steps: [
-        { title: 'Send a text' },
-        { title: 'Wait for the plane' },
-        { title: 'Offer a seat' },
-        { title: 'Wait for the answer' },
-        { title: 'Book or pay back' },
+      role: 'Children of one flight',
+      between: {
+        title: 'Between a flight and its passengers',
+        down: ['The flight starts each passenger.', 'Later it sends them the new flight.'],
+        up: 'It gets back "flying" or "refunded".',
+      },
+      boxes: [
+        { title: 'Maria', note: '1 workflow' },
+        { title: 'Daniel', note: '1 workflow' },
+        { title: '148 more passengers', note: '148 workflows', rest: true },
       ],
     },
   ]}
 />
+
+A flight is both: a child of the airport, and the parent of its own passengers.
 
 ---
 
@@ -157,11 +162,11 @@ Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samp
 
 ## Help one passenger by hand
 
-Every child is a normal workflow, so you can look at it, send it an event or cancel it on its own. Bob calls the service desk and wants his money back:
+Every child is a normal workflow, so you can look at it, send it an event or cancel it on its own. Daniel calls the service desk and wants his money back:
 
 ```bash
-orcher workflow get OR12-bob
-orcher workflow event OR12-bob answer --payload '"refund"'
+orcher workflow get OR12-daniel
+orcher workflow event OR12-daniel answer --payload '"refund"'
 ```
 
 And this shows all the passengers who are still waiting:
