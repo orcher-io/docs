@@ -411,8 +411,7 @@ export const developerGuides: NavMenuConstant = {
           url: '/guides/core/actors',
           items: [
             { name: 'Overview', url: '/guides/core/actors' },
-            { name: 'Defining Actors', url: '/guides/core/actors/defining-actors' },
-            { name: 'Using Actors', url: '/guides/core/actors/using-actors' },
+            { name: 'State and Calls', url: '/guides/core/actors/defining-actors' },
           ],
         },
         {
