@@ -20,6 +20,9 @@ async def main() -> None:
 
         # Any other single value is passed as one positional argument.
         await client.start_workflow("greet", task_queue="default", args=("Ada",))
+
+        # Several values are passed as positional arguments, in order.
+        await client.start_workflow("greet", task_queue="default", args=("Ada", "Welcome"))
         # [end:start]
 
 

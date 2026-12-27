@@ -25,10 +25,10 @@ import { Duration, workflow, type WorkflowContext } from '@orcher/sdk';
 export const previewReport = workflow({
   name: 'preview_report',
   run: async (ctx: WorkflowContext, month: string): Promise<string> =>
-    ctx.executeTask(buildReport, month, {
-      timeout: Duration.fromSeconds(30),
-      queueTimeout: Duration.fromSeconds(10),
-    }),
+    ctx
+      .executeTask(buildReport, month)
+      .timeout(Duration.fromSeconds(30))
+      .queueTimeout(Duration.fromSeconds(10)),
 });
 // [end:call]
 

@@ -14,11 +14,11 @@ export const steps = workflow({
     // [end:execute-task]
 
     // [start:task-options]
-    await ctx.executeTask(orderTasks.sendReminder, order.email, {
-      timeout: Duration.fromSeconds(30), // per attempt
-      heartbeatTimeout: Duration.fromSeconds(10),
-      queueTimeout: Duration.fromMinutes(5), // longest wait for a worker to pick it up
-    });
+    await ctx
+      .executeTask(orderTasks.sendReminder, order.email)
+      .timeout(Duration.fromSeconds(30)) // per attempt
+      .queueTimeout(Duration.fromMinutes(5)) // longest wait for a worker to pick it up
+      .priority(5);
     // [end:task-options]
 
     // [start:closure]

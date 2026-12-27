@@ -11,15 +11,13 @@ from tasks import charge, process_item, reserve
 # [start:overrides]
 @workflow(name="charge-with-overrides")
 async def charge_with_overrides(ctx: WorkflowContext, order_id: str) -> dict:
-    result: dict = await ctx.execute_task(
-        charge,
-        order_id=order_id,
-        amount=4200,
-        # Each of these overrides what @task declared, for this call only.
-        retry_policy=RetryPolicy(max_attempts=5, initial_interval=timedelta(seconds=2)),
-        timeout=timedelta(seconds=60),
-        heartbeat_timeout=timedelta(seconds=15),
-        queue_timeout=timedelta(minutes=5),
+    result: dict = await (
+        ctx.execute_task(charge, order_id=order_id, amount=4200)
+        # Each of these is for this call only.
+        .retry_policy(RetryPolicy(max_attempts=5, initial_interval=timedelta(seconds=2)))
+        .timeout(timedelta(seconds=60))
+        .queue_timeout(timedelta(minutes=5))
+        .priority(5)
     )
     return result
 # [end:overrides]
