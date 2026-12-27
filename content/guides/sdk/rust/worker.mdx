@@ -61,8 +61,6 @@ TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the
 
 `build()` returns `WorkerError::InvalidConfiguration` for a client certificate without its key, or PEM that doesn't parse, so bad settings fail at startup rather than on the first poll. When a handshake fails, the error names the cause, such as a certificate the worker doesn't trust or a client certificate the server requires.
 
-TLS and mutual TLS need `orcher-sdk` 0.7.1 or later. In 0.7.0 and earlier the worker had no TLS setting and couldn't connect to an `https://` URL.
-
 ### Versioning releases
 
 `version_id` labels the code release a worker runs, for example a git SHA or an image tag. The server records it on each workflow execution the first time a worker claims it. The label is opaque: never parsed or ordered. It defaults to the `ORCHER_VERSION_ID` environment variable, and leaving both unset changes nothing. This replaces the `version` attribute on `#[workflow]`, which has no effect.

@@ -15,7 +15,7 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 
 - `ctx.CreateSession(options)` waits for a worker of the workflow's queue that has room, and returns a `SessionContext`. If none has room in time, it returns a `*orcher.TaskFailedError`.
 - `session.ExecuteTask(task, input)` is `ctx.ExecuteTask`, on the session's worker. The same options are chained on it.
-- `session.Complete()` makes room on the worker for another session. Defer it, so that a workflow that fails completes its session too. Tasks called on the session after that fail.
+- `session.Complete()` makes room on the worker for another session. Defer it, so that every return completes the session. When the workflow itself fails, `Complete` isn't sent, and the session stays open until its `ExecutionTimeout`. Tasks called on the session after `Complete` fail.
 
 ---
 
@@ -24,11 +24,11 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 | Field | Default | Description |
 |-------|---------|-------------|
 | `CreationTimeout` | 30 seconds | How long to wait for a worker with room |
-| `ExecutionTimeout` | 10 minutes | How long the session may last. Its worker closes it then, even if its tasks still run. |
-| `MaxConcurrentTasks` | 1 | How many of the session's tasks may run at once |
-| `HeartbeatInterval` | 5 seconds | How often the session's worker says it is alive |
+| `ExecutionTimeout` | 10 minutes | How long the session may last. Then its worker closes it. A task that is already running may finish. |
+| `MaxConcurrentTasks` | 1 | Sent to the worker, but not enforced |
+| `HeartbeatInterval` | 5 seconds | Sent to the worker, but not used |
 
-Set `ExecutionTimeout` above the time that all the session's tasks can take together, retries included.
+Set `ExecutionTimeout` above the time that all the session's tasks can take together, retries included. It is also how long the session of a workflow that fails keeps its place on the worker, so don't set it much higher.
 
 ---
 
@@ -51,7 +51,7 @@ Each worker holds at most `MaxSessions` sessions at once, 10 by default ([Worker
 
 ## When the Session's Worker Dies
 
-A session isn't moved to another worker, because what it was for, a file or a loaded model, is gone with the first. Its tasks wait for a worker that no longer exists. Give them a `QueueTimeout`, and start over on a new session, a limited number of times:
+A session isn't moved to another worker, because what it was for, a file or a loaded model, is gone with the first. A task that was running fails as lost once its heartbeat timeout passes. A task sent after that waits for a worker that no longer exists. Give the tasks a `QueueTimeout`, and start over on a new session, a limited number of times:
 
 <$CodeSample path="go/sessions/sessions.go" region="recover" />
 

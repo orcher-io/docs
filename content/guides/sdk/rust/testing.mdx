@@ -1,73 +1,80 @@
 ---
 id: rust-testing
 title: Testing
-description: Unit-test Rust SDK workflows in memory with TestWorkflowExecutor and mocked tasks, test actor operations, and know what the test kit doesn't cover
+description: Test Rust workflows in memory with mocked tasks, events and a clock that moves by itself, test tasks and actors, and check that open runs still replay
 sidebar_label: 'Testing'
 ---
 
-`orcher_sdk::testing` runs workflows in memory, with no server: tasks are answered by mocks, so a test checks the workflow's own logic. It is part of the default features (`testing`). Use `#[tokio::test]` for async tests.
-
-The examples test this workflow:
-
-<$CodeSample path="rust/sdk-testing/src/lib.rs" region="workflow" />
+`orcher_sdk::testing` runs workflows in memory, with no engine and no worker. You decide what each task answers and when each event arrives, and the clock moves by itself. A workflow that waits for three days is tested in milliseconds. The module is part of the default features (`testing`).
 
 ---
 
-## Testing a Workflow with Mocked Tasks
+## The Workflow Under Test
 
-`TestWorkflowExecutor` runs a workflow function and answers each task it schedules from a `MockRegistry`. It runs the workflow, collects the tasks it scheduled, runs their mocks, and replays the workflow with the results, until the workflow returns.
+A food company gets a complaint about a jar of baby food. It stops the sale of that batch at once, and sends a sample to a laboratory. The laboratory has three days to answer. If the batch is dangerous, or if nobody knows, every shop has to clear its shelves:
 
-<$CodeSample path="rust/sdk-testing/src/lib.rs" region="executor" />
+<$CodeSample path="rust/sdk-testing/src/lib.rs" region="workflow" />
 
-- Pass the `#[workflow]` function itself; the macro keeps it callable.
-- Mocks are keyed by the task's registered name, and every task the workflow reaches needs one.
-- `WorkflowExecution::new` takes the workflow id, run id, workflow type, namespace and task queue that `ctx` reports.
-- `with_max_steps(n)` limits how many times the workflow is run (1000 by default), which catches a workflow that never finishes.
+The dangerous paths are the ones you hope never to see: no answer from the laboratory, or a laboratory that can't be reached. Tests are the place to try them.
 
 ---
 
 ## Mocking Tasks
 
-`MockTaskBuilder::new(task_name, registry)` registers one mock:
+Mocks live in a `MockRegistry`. Tasks have one, and child workflows have another:
+
+<$CodeSample path="rust/sdk-testing/src/lib.rs" region="setup" />
+
+Each task and child workflow that the run reaches needs a mock under its registered name.
 
 | Method | The mock |
 |--------|----------|
 | `returns(value)` | Returns `value` on every call. Pass the success value, not a `Result`. |
 | `returns_seq(vec![...])` | Returns the next value on each call, and fails once they run out |
-| `with_fn(function)` | Computes the result from the task's input; the function takes and returns JSON bytes |
+| `with_fn(function)` | Makes the result from the input; the function takes and returns JSON bytes |
 | `fails_with(message)` | Fails on every call |
 
-A function mock can check the input the workflow passed and count calls:
+---
 
-<$CodeSample path="rust/sdk-testing/src/lib.rs" region="inputs" />
+## Events and Time
 
-A failing mock ends the test run with an error; the workflow doesn't receive it as a `TaskFailed`:
+`with_event_after` sends an event at a moment on the test's clock. Here the laboratory answers after two days:
+
+<$CodeSample path="rust/sdk-testing/src/lib.rs" region="event" />
+
+The next test sends nothing. The clock moves on to the deadline, and the workflow has to decide by itself:
+
+<$CodeSample path="rust/sdk-testing/src/lib.rs" region="deadline" />
+
+`elapsed()` is how much time passed for the workflow, with its timers and waits. `with_event(name, payload)` has an event ready from the start.
+
+The workflow's code runs again from its start at every step, as it may on a worker. `with_max_steps(n)` limits how often (1000 by default), which stops a workflow that never ends.
+
+---
+
+## Failures
+
+A mock that fails reaches the workflow as `WorkflowError::TaskFailed`, as it does on a worker after the last attempt:
 
 <$CodeSample path="rust/sdk-testing/src/lib.rs" region="failure" />
 
----
-
-## Workflows Without Tasks
-
-`TestEnv` registers workflows by type name and runs them in memory. It does not consult task mocks, so use it for workflows whose steps are inline (`ctx.execute`) and use `TestWorkflowExecutor` for workflows that call tasks.
-
-<$CodeSample path="rust/sdk-testing/src/lib.rs" region="closure-workflow" />
-
-<$CodeSample path="rust/sdk-testing/src/lib.rs" region="test-env" />
+The mock is called once. It is not retried.
 
 ---
 
-## Testing Task Logic
+## Testing a Task
 
-There is no public constructor for `TaskContext`, so a `#[task]` body can't be called outside a worker. Keep the logic a task needs in plain functions and test those directly:
+`#[task]` keeps the function as `<name>_impl`. Call it with a context made for the test. The probe shows what the task did with it:
 
-<$CodeSample path="rust/sdk-testing/src/lib.rs" region="logic" />
+<$CodeSample path="rust/sdk-testing/src/lib.rs" region="task" />
+
+`probe.cancel()` cancels the task, to test how it stops.
 
 ---
 
 ## Actors
 
-`create_test_context(actor_name, key)` builds an `ActorContext` backed by in-memory state, and `#[operations]` keeps each operation's body as `<name>_impl`:
+`create_test_context(actor_name, key)` makes an `ActorContext` with its state in memory, and `#[operations]` keeps each operation as `<name>_impl`:
 
 <$CodeSample path="rust/sdk-testing/src/lib.rs" region="actor" />
 
@@ -75,19 +82,37 @@ Clones of a context share its state. `create_test_context_with_shared_state` sha
 
 ---
 
+## Checking That Open Runs Still Replay
+
+A recall can be waiting for the laboratory while you release a new version of the code. The worker then [replays](/guides/core/journaling) the run with the new code, and that fails if the steps no longer match. A test can find this before the release.
+
+First save the histories of the open runs with the [CLI](/guides/sdk/cli/workflows):
+
+```bash
+orcher workflow export --type recall --out histories
+```
+
+Then replay them with the code you are about to release:
+
+<$CodeSample path="rust/sdk-testing/src/lib.rs" region="replay" />
+
+Take the `#[ignore]` away once the directory exists, or run the test with `cargo test -- --ignored`. No task runs, and no engine is needed. If a run doesn't replay, the test names the step and says what changed. Histories hold the inputs and results of real runs, so keep them only where that data may be stored. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow that has open runs.
+
+---
+
 ## What the Test Kit Doesn't Cover
 
-- `TestWorkflowExecutor` resolves tasks only. A workflow that waits on a timer, an event or a child workflow stops with an error at that point.
-- A mocked task never fails *into* the workflow, so failure handling (`WorkflowError::TaskFailed`, compensation) isn't exercised.
-- Task code never runs, and nothing is persisted or replayed from a real journal.
-- `TestEnv` records whether each run completed, but not the tasks or state of a run. Its `advance_time` moves a `MockClock` for your own code; it doesn't fire `ctx.sleep` timers.
+- **Retries and timeouts of tasks.** A mock answers once, at once.
+- **Cancelling a run, queries and updates.**
+- **The code of child workflows.** They are mocked, so test each one by itself.
+- **The worker's setup**: its queue, its connection and its options.
 
-For the rest, run the workflow against a server: start the engine locally, run a worker in the test process or beside it, and drive it with a `Client`.
+For these, run a worker against a [local engine](/guides/local-development/getting-started) and drive it with a `Client`.
 
 ---
 
 ## Next Steps
 
 - [Workflows](/guides/sdk/rust/workflows): the behavior under test
-- [Tasks](/guides/sdk/rust/tasks): keeping task logic testable
+- [Tasks](/guides/sdk/rust/tasks): retries and errors
 - [Patterns](/guides/sdk/rust/patterns): workflows worth testing
