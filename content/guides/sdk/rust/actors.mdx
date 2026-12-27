@@ -41,9 +41,10 @@ An actor is a stateful object addressed by a key. Each key, such as a user id or
 | `exists(key)` | Whether a value is stored |
 | `list(prefix)` | Keys, optionally with a prefix |
 | `get_many::<T>(&keys)` | Several values at once |
+| `update(key, f)` | Read a value, change it with `f`, store it and return the new one (exclusive operations only) |
 | `clear_all()` | Remove every value of this instance |
 
-`ctx.key()` and `ctx.actor_name()` identify the instance.
+`ctx.key()` and `ctx.actor_name()` identify the instance. `ctx.deterministic_uuid(seed)` returns the same UUID for the same actor, key and seed every time.
 
 ---
 
@@ -58,6 +59,8 @@ From any process with a [client](/guides/sdk/rust/client):
 <$CodeSample path="rust/sdk-actors/src/lib.rs" region="untyped" />
 
 `client.send_actor(...)` takes the same arguments and returns once the server has accepted the call, without waiting for the operation's result.
+
+A call waits for its result for up to 3 minutes. When an operation fails, the call returns an error with its message. The engine doesn't run the operation again, and what it had already saved stays saved. So check first, and save once, at the end. If you need repeats, call the actor from a [task](/guides/core/tasks), and write the operation so that a repeated call does no harm. [Actors](/guides/core/actors#what-can-go-wrong) lists what else can go wrong.
 
 Workflows have no actor calls of their own. To use an actor from a workflow, call it from a task.
 

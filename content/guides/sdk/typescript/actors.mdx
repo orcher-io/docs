@@ -33,9 +33,9 @@ them by importing the module, as with workflows and tasks.
 | Mode | Behavior |
 |------|----------|
 | `'exclusive'` (default) | Runs alone: no other operation on the same key runs at the same time |
-| `'shared'` | May run alongside other shared operations on the same key; an exclusive operation waits for them |
+| `'shared'` | Only reads the state. May run alongside other shared operations on the same key; an exclusive operation waits for them |
 
-Declare an operation `shared` only if it does not change state.
+A shared operation can't change the state: the engine refuses the write, and the operation fails.
 
 ---
 
@@ -46,7 +46,13 @@ that takes the operation's input, or nothing for an operation without one:
 
 <$CodeSample path="typescript/src/actors/client.ts" region="client" />
 
-There is no create step: the first operation on a key finds its state empty.
+There is no create step: the first operation on a key finds its state empty. A call waits for its
+result for up to 3 minutes.
+
+`client.invokeActor('shoppingCart', key, 'addItem', item)` makes the same call by name, for code
+that can't import the class.
+
+When an operation fails, the call throws an error with its message. The engine doesn't run the operation again, and what it had already saved stays saved. So check first, and save once, at the end. If you need repeats, call the actor from a [task](/guides/core/tasks), and write the operation so that a repeated call does no harm. [Actors](/guides/core/actors#what-can-go-wrong) lists what else can go wrong.
 
 ---
 
