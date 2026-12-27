@@ -151,18 +151,21 @@ export function Label({
   text,
   tone = 'plain',
   pill,
+  start,
 }: {
   x: number
   y: number
   text: string
   tone?: Tone
   pill?: boolean
+  /** The text starts at `x`, instead of being centred on it */
+  start?: boolean
 }) {
   const w = Math.round(text.length * CHAR + 18)
   return (
     <g className={`lab ${tone}`}>
       {pill && <rect x={Math.round(x - w / 2)} y={y - 14} width={w} height={20} />}
-      <text x={x} y={y} textAnchor="middle">
+      <text x={x} y={y} textAnchor={start ? 'start' : 'middle'}>
         {text}
       </text>
     </g>

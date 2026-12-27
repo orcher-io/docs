@@ -147,3 +147,68 @@ export function FanOutDiagram({
     </Figure>
   )
 }
+
+// ---------------------------------------------------------------------------
+// Parents and children: each level of workflows is started by the middle box
+// of the level above it, and its results go back up to that box.
+// ---------------------------------------------------------------------------
+
+interface TreeLevel {
+  /** What the boxes on this level are, such as "Parent" */
+  role: string
+  /** An odd number of boxes, because the middle one is the parent of the next level */
+  boxes: { title: string; note?: string; /** Stands for all the others */ rest?: boolean }[]
+  /** What the level above sends down to these boxes, one short line each */
+  down?: string[]
+  /** What these boxes send back up */
+  up?: string
+}
+
+export function TreeDiagram({ levels, label, caption }: { levels: TreeLevel[]; label: string; caption?: ReactNode }) {
+  // The left column says what each level is, and what goes between the levels
+  const LEFT = 184
+  const W = 180
+  const GAP = 18
+  const H = 54
+  const LINES = 88
+  // The way down and the way up run side by side
+  const APART = 9
+  const centre = LEFT + (WIDTH - LEFT) / 2
+  const middle = (i: number) => ({ x: centre - W / 2, y: 6 + i * (H + LINES), w: W, h: H })
+
+  return (
+    <Figure height={levels.length * (H + LINES) - LINES + 12} label={label} caption={caption}>
+      {levels.map((level, i) => {
+        const { y } = middle(i)
+        const x0 = centre - (level.boxes.length * (W + GAP) - GAP) / 2
+        const boxes = level.boxes.map((b, k) => ({ ...b, x: x0 + k * (W + GAP), y, w: W, h: H }))
+        const down = level.down ?? []
+        const lines = down.length + (level.up ? 1 : 0)
+        const textY = (k: number) => y - LINES / 2 + 4 + (k - (lines - 1) / 2) * 18
+        const [px, py] = i > 0 ? sides(middle(i - 1)).bottom : [0, 0]
+        return (
+          <g key={i}>
+            {i > 0 &&
+              boxes.map((b, k) => {
+                const [cx, cy] = sides(b).top
+                return (
+                  <g key={k}>
+                    <Wire from={[px - APART, py]} to={[cx - APART, cy]} tone="accent" curve />
+                    {level.up && <Wire from={[cx + APART, cy]} to={[px + APART, py]} tone="quiet" curve />}
+                  </g>
+                )
+              })}
+            <Label x={0} y={y + H / 2 + 4} text={level.role} start />
+            {down.map((text, k) => (
+              <Label key={k} x={0} y={textY(k)} text={`↓ ${text}`} tone="accent" start />
+            ))}
+            {level.up && <Label x={0} y={textY(down.length)} text={`↑ ${level.up}`} tone="quiet" start />}
+            {boxes.map(({ rest, ...b }, k) => (
+              <Box key={k} {...b} tone={rest ? 'quiet' : 'plain'} />
+            ))}
+          </g>
+        )
+      })}
+    </Figure>
+  )
+}
