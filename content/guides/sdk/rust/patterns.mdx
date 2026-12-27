@@ -20,7 +20,8 @@ When a business operation spans several services, undo the steps that succeeded 
 - `add_step(&ctx, task, input).with_compensation(task).execute()` runs the task and, once it succeeds, registers the compensation with the same input. If the task fails, the compensations registered so far run, last first, and the task's error is returned.
 - `execute_without_compensation()` runs a step with nothing to undo; its failure doesn't trigger compensation.
 - `saga.add_compensation(task, input)` registers a compensation for a step you ran yourself, and `saga.compensate(&ctx)` runs them on demand.
-- A failing compensation doesn't stop the others. Give compensations generous retries and make them safe to repeat.
+- A compensation that fails doesn't stop the others. When all have run, the error is `WorkflowError::CompensationFailed`, whose `failed` names the tasks that failed. Give compensations many attempts, and make them safe to repeat.
+- A step that failed may still have done its work, for example when the answer got lost. [The Saga pattern](/guides/patterns/saga) shows how to undo such a step too, with a full example.
 - `Saga` never compensates a step that is merely still running: such a step doesn't return until it has finished. It is in `orcher_sdk::workflow`.
 
 ---
@@ -29,7 +30,7 @@ When a business operation spans several services, undo the steps that succeeded 
 
 <$CodeSample path="rust/sdk-patterns/src/lib.rs" region="parallel" />
 
-All the tasks are scheduled in one activation and run on whichever workers are free. The join returns once every task has finished. Collecting the `Vec<Result<_>>` into a `Result<Vec<_>>` then returns the first task's failure, if any.
+All the tasks are scheduled in one activation and run on whichever workers are free. The join returns once every task has finished. Collecting the `Vec<Result<_>>` into a `Result<Vec<_>>` then returns the first task's failure, if any. [Fan-Out and Fan-In](/guides/patterns/fan-out-fan-in) shows a full example and what can go wrong.
 
 ---
 
@@ -39,7 +40,7 @@ For work that is itself a multi-step workflow, or too large for one workflow's h
 
 <$CodeSample path="rust/sdk-patterns/src/lib.rs" region="fan-out" />
 
-`start_child_workflow_with_options` returns a handle without waiting, so all the children start before the parent waits on any of them. Each child has its own history, which keeps the parent's small. Ids derived from the parent's id are unique per parent and the same on replay.
+`start_child_workflow` returns a handle without waiting, so all the children start before the parent waits on any of them. Each child has its own history, which keeps the parent's small. Ids derived from the parent's id are unique per parent and the same on replay. [Parent and Child Workflows](/guides/patterns/parent-child) shows when children are worth it.
 
 ---
 
@@ -59,7 +60,7 @@ Record the items that fail and carry on with the rest:
 
 <$CodeSample path="rust/sdk-patterns/src/lib.rs" region="partial-failures" />
 
-Only `WorkflowError::TaskFailed` is counted as a failed item. A catch-all `Err(_)` arm would count every item whose task is still running as failed.
+Only `WorkflowError::TaskFailed` is counted as a failed item. Any other error, such as a canceled workflow, isn't about the item, so the workflow returns it.
 
 ---
 

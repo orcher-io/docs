@@ -20,7 +20,7 @@ export const bookTrip = workflow({
       return [hotel, flight, charge];
     } catch (err) {
       // Only a step that failed lands here: a step still waiting throws nothing.
-      await saga.compensate(); // newest first; a failing compensation is logged and skipped
+      await saga.compensate(); // newest first; throws if a compensation fails for good
       throw err;
     }
   },

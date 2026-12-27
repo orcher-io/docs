@@ -26,9 +26,12 @@ compensates and re-throws when the step fails:
 
 <$CodeSample path="typescript/src/patterns/saga.ts" region="add-step" />
 
-`compensate()` runs each compensation once. A compensation that fails is logged and skipped, and
-the rest still run. Compensations are ordinary tasks, so they are journaled and retried like any
-other; make them idempotent.
+Compensations are ordinary tasks, so they are journaled and retried like any other. Give them many
+attempts, and make them safe to repeat. A compensation that still fails doesn't stop the others.
+When all have run, `compensate()` throws a `SagaCompensationError`, whose `failed` names the ones
+that failed. In the first example the workflow then fails with that error.
+
+A step that failed may still have done its work, for example when the answer got lost. [The Saga pattern](/guides/patterns/saga) shows how to undo such a step too, with a full example.
 
 ---
 
@@ -37,6 +40,8 @@ other; make them idempotent.
 Start independent tasks together and wait for all of them with `Promise.all`:
 
 <$CodeSample path="typescript/src/patterns/parallel.ts" region="parallel" />
+
+[Fan-Out and Fan-In](/guides/patterns/fan-out-fan-in) shows a full example and what can go wrong.
 
 ---
 
@@ -48,7 +53,7 @@ For larger units of work, give each its own child workflow and journal. Start th
 <$CodeSample path="typescript/src/patterns/parallel.ts" region="fan-out" />
 
 When you set child ids yourself, derive them from the parent's id as above, so two runs of the
-parent never ask for the same id.
+parent never ask for the same id. [Parent and Child Workflows](/guides/patterns/parent-child) shows when children are worth it.
 
 ---
 
