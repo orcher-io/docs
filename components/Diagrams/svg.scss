@@ -42,7 +42,7 @@
   .b.failed rect { stroke: var(--red); fill: color-mix(in srgb, var(--red) 8%, var(--bg)); }
   .b.failed text.mk, .b.failed.end text.t { fill: var(--red); }
   .b.failed.end rect { stroke: var(--line-2); fill: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
-  .b.undo rect, .b.quiet rect { stroke-dasharray: 4 3; }
+  .b.quiet rect { stroke-dasharray: 4 3; }
   .b.quiet text.t { fill: var(--fg-3); }
 
   // connectors
@@ -50,7 +50,10 @@
   .w .head { fill: var(--edge); }
   .w.accent .line { stroke: var(--cyan); }
   .w.accent .head { fill: var(--cyan); }
-  .w.undo .line, .w.quiet .line { stroke-dasharray: 4 3; }
+  .w.quiet .line { stroke-dasharray: 4 3; }
+  .w.pair .line { stroke-dasharray: 1.5 4; stroke-width: 1; }
+  .w.failed .line { stroke: var(--red); }
+  .w.failed .head { fill: var(--red); }
 
   // labels
   .lab text { fill: var(--fg-2); font: 400 11px var(--font-jetbrains-mono), monospace; }
@@ -79,7 +82,7 @@
   --edge: #7d8c90;
 }
 
-// The card under a tree diagram: what each kind of arrow means.
+// The card under a tree or saga diagram: what each kind of arrow means.
 .orx.orxd:has(+ .orxkey) { margin-bottom: 12px; }
 .orx.orxkey {
   --edge: #6c797c;
@@ -101,6 +104,9 @@
   .accent .line { stroke: var(--cyan); }
   .accent .head { fill: var(--cyan); }
   .quiet .line { stroke-dasharray: 4 3; }
+  .pair .line { stroke-dasharray: 1.5 4; }
+  .failed .line { stroke: var(--red); }
+  .failed .head { fill: var(--red); }
 }
 
 // The system diagram (SystemDiagram.tsx): boundaries, icon nodes, connectors.

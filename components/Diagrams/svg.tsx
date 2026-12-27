@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 export type Point = [x: number, y: number]
 
 /** How a box or a connector is drawn. */
-export type Tone = 'plain' | 'accent' | 'failed' | 'undo' | 'quiet'
+export type Tone = 'plain' | 'accent' | 'failed' | 'quiet' | 'pair'
 
 const CANVAS = 760
 
@@ -101,7 +101,8 @@ const HEAD = 6
 
 /**
  * A connector from one point to another, with an arrowhead at the end. Straight
- * by default; `curve` bends it, leaving and arriving vertically, for fans.
+ * by default; `curve` bends it, leaving and arriving vertically, for fans. A
+ * `pair` only says that two boxes belong together: a dotted line, no arrowhead.
  */
 export function Wire({
   from,
@@ -127,8 +128,9 @@ export function Wire({
   const ux = dx / length
   const uy = dy / length
   // Stop the line at the back of the arrowhead, so the tip stays sharp
-  const bx = x2 - ux * HEAD
-  const by = y2 - uy * HEAD
+  const back = tone === 'pair' ? 0 : HEAD
+  const bx = x2 - ux * back
+  const by = y2 - uy * back
   const mid = (y1 + by) / 2
   const d = curve ? `M${x1} ${y1} C${x1} ${mid} ${bx} ${mid} ${bx} ${by}` : `M${x1} ${y1} L${bx} ${by}`
   const half = HEAD * 0.42
@@ -136,8 +138,25 @@ export function Wire({
   return (
     <g className={`w ${tone}`}>
       <path className="line" d={d} />
-      <path className="head" d={head} />
+      {tone !== 'pair' && <path className="head" d={head} />}
     </g>
+  )
+}
+
+const SAID = { down: 'Down:', up: 'Back up:', right: 'Across:' }
+
+/** A small copy of an arrow in the picture, for the card under it. */
+export function KeyArrow({ way, tone }: { way: keyof typeof SAID; tone: Tone }) {
+  const ends: Record<keyof typeof SAID, [Point, Point]> = {
+    down: [[6, 2], [6, 22]],
+    up: [[6, 22], [6, 2]],
+    right: [[-2, 12], [14, 12]],
+  }
+  const [from, to] = ends[way]
+  return (
+    <svg width="12" height="24" viewBox="0 0 12 24" overflow="visible" role="img" aria-label={SAID[way]}>
+      <Wire from={from} to={to} tone={tone} />
+    </svg>
   )
 }
 

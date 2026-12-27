@@ -34,6 +34,7 @@ import { GlassPanelWithIconPicker } from '~/features/ui/GlassPanelWithIconPicker
 import SystemDiagram from '~/components/Diagrams/SystemDiagram'
 import PartsDiagram from '~/components/Diagrams/PartsDiagram'
 import RunCrashDiagram from '~/components/Diagrams/RunCrashDiagram'
+import SagaDiagram from '~/components/Diagrams/SagaDiagram'
 import { RoutingDiagram, StatesDiagram } from '~/components/Diagrams/StatesDiagram'
 import { FanOutDiagram, StepsDiagram, TreeDiagram } from '~/components/Diagrams/StaticDiagrams'
 import ReplayTimeline from '~/components/ReplayTimeline'
@@ -120,6 +121,7 @@ const components = {
   ReplayTimeline,
   PartsDiagram,
   RunCrashDiagram,
+  SagaDiagram,
   SystemDiagram,
   StepsDiagram,
   FanOutDiagram,
