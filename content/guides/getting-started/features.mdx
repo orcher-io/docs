@@ -1,99 +1,80 @@
 ---
 id: 'features'
-title: 'Orcher Features'
-description: 'What the Orcher engine and SDKs do: durable execution, timers, events, child workflows, actors, security and observability.'
+title: 'What Orcher Can Do'
+description: 'One long night at an insurance company, and what Orcher does in each moment of it'
 ---
 
-Orcher is a durable workflow engine with SDKs for Rust, Python, TypeScript, Go and Java. You write a workflow as ordinary code; the engine journals each step in PostgreSQL, so a run that loses its worker resumes from its last completed step.
+A storm hits the coast. By morning, an insurance company has 4,000 damage reports. For each one, it has to check the photos, send an expert, wait for the visit, collect offers for the repair, and pay. Some take three days, others four months.
 
-## Durable Execution
+Each report is a **workflow**: an ordinary function in your code, with **tasks** as its steps. This page follows them through the storm, and links to the page that shows how.
 
-Every step of a workflow is journaled before the workflow moves on. If a worker crashes mid-run, another worker replays the workflow from the journal and continues from the last completed step instead of starting over. The same holds across engine restarts and deploys.
+---
 
-- **Automatic Journaling** — Task results, timers and events are recorded without any checkpointing code
-- **Crash Recovery** — Runs resume from the last completed step after an engine restart or a worker crash
-- **No Repeated Steps** — Completed tasks return their journaled results on replay instead of running again; use [idempotency keys](/guides/core/tasks/idempotency) to keep external side effects safe under retries
+## Nothing gets lost
 
-## Dispatch
+| What happens | What Orcher does |
+| --- | --- |
+| A server crashes with 300 reports in progress | Other workers take over. Each report goes on after its last finished step. [Understanding Orcher](/guides/core/understanding) |
+| The service that checks photos is overloaded | Orcher tries again, with longer and longer breaks. [Configure a task](/guides/core/tasks/configuration) |
+| A payment was sent, but the answer got lost | The step runs again. Send the same ID with each attempt, so the bank can see it has already paid. [Safe to run twice](/guides/core/tasks/idempotency) |
+| The repair is booked, and then the customer cancels | You write how to undo each step. The workflow then undoes them, the last one first. [Saga](/guides/patterns/saga) |
 
-The engine is written in Rust. Workers are your own processes: they connect to the engine over gRPC, poll for tasks and report each result back.
+[Guarantees](/guides/core/guarantees) says exactly what you can rely on, and what you can't.
 
-- **Eager Dispatch** — When a workflow reaches a task, its worker can be handed that task in the engine's reply, which saves a poll
-- **One Dependency** — The engine needs PostgreSQL and nothing else: no message broker and no separate scheduler
+---
 
-## Typed SDKs
+## It can wait
 
-Each SDK works in its own language's idioms, so your editor gives you autocomplete and inline documentation for workflow inputs, task arguments and return values.
+| What happens | What Orcher does |
+| --- | --- |
+| The expert comes in two weeks | The workflow sleeps. It uses no worker in that time. [Long-running processes](/guides/patterns/long-running) |
+| The customer has to choose an offer | It waits for an answer, and sends a reminder after five days. [Events](/guides/core/events) |
+| Every Monday, someone needs a list of open reports | A schedule starts a workflow. [Schedules](/guides/api/schedules) |
 
-- **[Rust](/guides/sdk/rust)** — `#[workflow]` and `#[task]` macros with typed task references; the compiler checks task names, and inputs and outputs are checked when the task runs
-- **[Python](/guides/sdk/python)** — `@workflow` and `@task` decorators on plain async functions, with type hints your editor and type checker read
-- **[TypeScript](/guides/sdk/typescript)** — `@Workflow` and `@Task` decorators with typed task references
-- **[Go](/guides/sdk/go)** — `orcher.Workflow` and `orcher.Task` definitions that register themselves; the compiler checks every input and result
-- **[Java](/guides/sdk/java)** — `@Task` and `@Workflow` methods called by method reference; the compiler checks every input and result
+---
 
-## Code-First Approach
+## It handles 4,000 at once
 
-Workflows are regular functions marked with decorators, macros or annotations: no YAML, no DSL, no separate configuration files. They live alongside your application code, are versioned in Git, and go through your team's existing code review and CI.
+| What happens | What Orcher does |
+| --- | --- |
+| The workers can't keep up | Start more. They share the work by themselves. [Scaling](/guides/learning/platform-engineers/scaling) |
+| The photo service allows 100 requests a minute | All workflows share that limit. [Rate limits](/guides/core/tasks/rate-limits) |
+| One report has 60 photos | They are checked at the same time, and the answers come back together. [Fan-out](/guides/patterns/fan-out-fan-in) |
+| A block of flats has 40 damaged homes | One workflow starts 40 smaller ones, and waits for them. [Child workflows](/guides/patterns/parent-child) |
+| Two offices send the same expert out at the same time | An actor for each expert takes one booking after the other. [Actors](/guides/core/actors) |
 
-- **Version Control** — Workflows are just code; track changes, review diffs and roll back with Git
-- **[Testing](/guides/local-development/testing-workflows)** — Test tasks and workflows with your language's usual test framework
-- **Reusability** — Extract common steps into shared libraries and compose workflows from them
+---
 
-## Security
+## You can see and change it
 
-The engine encrypts its traffic and authenticates the clients and workers that call it. See [Security](/guides/security) for the configuration.
+| What happens | What Orcher does |
+| --- | --- |
+| A customer calls: "Where is my money?" | The dashboard shows each step of the report, with its result. [Debugging](/guides/observability/debugging) |
+| Work piles up at night | An alert tells you. [Metrics and alerts](/guides/observability/metrics/alerting) |
+| The rules change while reports are open | Old reports can finish by the old rules while new ones use the new rules. [Versioning](/guides/core/journaling/versioning) |
+| The data is about people's homes and money | Keys decide who may do what, and you can encrypt the data itself. [Security](/guides/security) |
 
-- **TLS Encryption** — Encrypt gRPC traffic between workers, clients and the engine
-- **Authentication** — API keys for programmatic access, and bearer tokens from an OIDC provider
+---
 
-## Patterns
+## What you need
 
-The building blocks a workflow uses are journaled like task results, so they survive crashes too.
+- **PostgreSQL, and nothing else.** No message broker, and no other service.
+- **One of five languages:** [Rust](/guides/sdk/rust), [Python](/guides/sdk/python), [TypeScript](/guides/sdk/typescript), [Go](/guides/sdk/go) or [Java](/guides/sdk/java). A workflow in one can use tasks in another.
+- **A place for the engine:** [Docker](/guides/deployment/docker), [Kubernetes](/guides/deployment/kubernetes) or [the cloud](/guides/deployment/cloud).
 
-- **[Parent-Child Workflows](/guides/patterns/parent-child)** — Split a large process into child workflows, each with its own error handling
-- **[Saga Pattern](/guides/patterns/saga)** — Run compensating steps to undo completed work when a later step fails
-- **[Fan-Out/Fan-In](/guides/patterns/fan-out-fan-in)** — Run tasks in parallel and collect their results, handling the ones that fail
-- **[Events](/guides/core/events)** — Pause a run until an event arrives, such as a human approval, with an optional timeout
-- **[Durable Timers](/guides/patterns/long-running)** — Sleep for minutes or months; the engine holds the timer, so no worker has to stay busy while the run waits
-- **[Actors](/guides/core/actors)** — Long-lived, addressable state, such as a shopping cart, that you invoke by key
+You write no configuration files for your workflows. They are code, so you review and [test](/guides/local-development/testing-workflows) them like the rest of your application.
 
-## Observability
+---
 
-The engine reports what it is doing in formats your existing tools read.
+## What it doesn't do
 
-- **[Metrics](/guides/observability/metrics)** — Prometheus-compatible metrics on `/metrics` for workflow and task execution
-- **[Logging](/guides/observability/logging)** — Structured logs, as JSON with `LOG_FORMAT=json`
-- **[Tracing](/guides/observability/tracing)** — The Python SDK can open an OpenTelemetry span around each workflow and task execution on the worker
-
-## Deployment
-
-The engine ships as a Docker image, `ghcr.io/orcher-io/orcher`, and needs only PostgreSQL. Workers deploy like the rest of your code: a Rust or Go binary, or a Python, Node.js or Java application.
-
-- **[Docker](/guides/deployment/docker)** — Run the engine image with Docker or Docker Compose
-- **[Kubernetes](/guides/deployment/kubernetes)** — Run the engine and your workers as standard Kubernetes deployments
-- **Horizontal Scaling** — Add workers to handle more load; any worker registered for a workflow can pick up its next step
+- **It doesn't run your code.** Your own workers do, on your servers.
+- **It isn't for answers in a few milliseconds.** Each step is saved in the database before the next one starts.
+- **It has no version 1.0 yet.** Names in the SDKs may still change. [Compatibility](/guides/core/compatibility) says what is planned.
 
 ---
 
 ## Next Steps
 
-<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8 not-prose">
-  <Link href="/guides/getting-started/architecture" className="no-underline group">
-    <div className="h-full border p-5 flex flex-col gap-3 hover:border-brand-600 transition-colors">
-      <div className="flex items-center gap-2.5">
-        <IconLayers size={16} strokeWidth={1.5} className="text-brand-600" />
-        <span className="text-sm font-medium text-foreground">Architecture</span>
-      </div>
-      <div className="text-xs text-foreground-light leading-relaxed">How the engine, PostgreSQL and your workers fit together, and how a run is journaled and resumed.</div>
-    </div>
-  </Link>
-  <Link href="/guides/getting-started/quickstart" className="no-underline group">
-    <div className="h-full border border-brand-600 p-5 flex flex-col gap-3 hover:border-brand-600 transition-colors">
-      <div className="flex items-center gap-2.5">
-        <IconPlay size={16} strokeWidth={1.5} className="text-brand-600" />
-        <span className="text-sm font-medium text-foreground">Quickstart</span>
-      </div>
-      <div className="text-xs text-foreground-light leading-relaxed">Start the engine, run a worker, start a workflow, then kill the worker and watch the run resume.</div>
-    </div>
-  </Link>
-</div>
+- [Quickstart](/guides/getting-started/quickstart): start the engine, stop a worker in the middle, and watch the work go on
+- [Architecture](/guides/getting-started/architecture): how the engine, the database and your workers fit together
