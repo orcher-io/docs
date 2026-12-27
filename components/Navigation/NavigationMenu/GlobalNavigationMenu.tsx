@@ -122,19 +122,13 @@ const MegaMenuLink = React.forwardRef<
     ref={ref}
     href={item.href ?? '#'}
     className={cn(
-      'group/menu-item flex items-start gap-3 rounded-md p-2 no-underline select-none !outline-none',
+      'flex items-start gap-3 rounded-md p-2 no-underline select-none !outline-none',
       'hover:bg-overlay-hover focus-visible:ring-2 focus-visible:ring-foreground-lighter',
       active && 'bg-overlay-hover'
     )}
   >
     {item.icon && (
-      <MenuIconPicker
-        icon={item.icon}
-        className={cn(
-          'mt-0.5 shrink-0 text-foreground-lighter group-hover/menu-item:text-foreground',
-          active && 'text-foreground'
-        )}
-      />
+      <MenuIconPicker icon={item.icon} className="mt-0.5 shrink-0 text-brand-link" />
     )}
     <span className="min-w-0 flex-1">
       <span className="flex items-center gap-2 text-sm leading-5 text-foreground">
