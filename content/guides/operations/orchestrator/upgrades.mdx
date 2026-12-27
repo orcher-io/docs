@@ -13,7 +13,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 3. Update the schema with the new version's image:
 
    ```bash
-   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.20 orcher-migrate run
+   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.21 orcher-migrate run
    ```
 
    The running engines keep working on the new schema.
@@ -22,7 +22,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 4. Replace the engines one at a time. Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
-   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.20 -n orcher
+   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.21 -n orcher
    kubectl rollout status deployment/orchestrator -n orcher
    ```
 
