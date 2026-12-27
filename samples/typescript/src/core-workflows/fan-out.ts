@@ -13,7 +13,7 @@ export const listCustomers = task({
   retryPolicy: { maxAttempts: 10 },
   execute: async (_ctx: TaskContext, _month: string): Promise<string[]> => {
     // Read the IDs of the customers to bill from your database.
-    return ['ada', 'bob', 'eve', 'kim', 'no-money'];
+    return ['maria', 'daniel', 'sofia', 'kim', 'no-money'];
   },
 });
 

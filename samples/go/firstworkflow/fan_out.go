@@ -18,7 +18,7 @@ type Account struct {
 var ListCustomers = orcher.Task("list_customers",
 	func(ctx orcher.TaskContext, month string) ([]string, error) {
 		// Read the IDs of the customers to bill from your database.
-		return []string{"ada", "bob", "eve", "kim", "no-money"}, nil
+		return []string{"maria", "daniel", "sofia", "kim", "no-money"}, nil
 	}).Retry(10)
 
 var CreateInvoice = orcher.Task("create_invoice",

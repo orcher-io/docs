@@ -39,7 +39,7 @@ public class ProcessOrder {
         var handle =
                 client.startWorkflow(
                         ProcessOrder::processOrder,
-                        new Order("42", "ada@example.com"),
+                        new Order("42", "maria@example.com"),
                         StartWorkflowOptions.taskQueue("orders").workflowId("order-42"));
 
         System.out.println("charged: " + handle.result());

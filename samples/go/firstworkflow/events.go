@@ -32,7 +32,7 @@ var ApproveExpense = orcher.Workflow("approve_expense",
 // [start:send]
 func SendDecision(ctx context.Context, client *orcher.Client, workflowID string) error {
 	handle := client.GetWorkflowHandle(ApproveExpense, workflowID)
-	return handle.SendEvent(ctx, "decision", Decision{Approved: true, By: "ada"})
+	return handle.SendEvent(ctx, "decision", Decision{Approved: true, By: "maria"})
 }
 
 // [end:send]

@@ -14,16 +14,16 @@ it('welcome in memory', async () => {
   try {
     // Tasks are mocked by their registered names; no task code runs.
     env.mockTask('createAccount').returns('acct-1');
-    env.mockTask('sendWelcome').returns('welcomed ada@example.com');
+    env.mockTask('sendWelcome').returns('welcomed maria@example.com');
 
     // A class is not a run function: wrap its run() method.
     const run = env.executeWorkflow(
       (ctx: WorkflowContext, email: string) => new Welcome().run(ctx, email),
-      'ada@example.com',
+      'maria@example.com',
     );
     await env.advanceTime(10_000); // the timer's ten seconds pass at once
 
-    assert.equal(await run, 'acct-1: welcomed ada@example.com');
+    assert.equal(await run, 'acct-1: welcomed maria@example.com');
     env.assertTaskCalled('sendWelcome', 1);
   } finally {
     await env.cleanup();
@@ -49,7 +49,7 @@ it('welcome on the engine', async () => {
       workflowType: 'welcome',
       taskQueue: TASK_QUEUE,
       workflowId: `welcome-test-${randomUUID().slice(0, 8)}`,
-      args: ['ada@example.com'],
+      args: ['maria@example.com'],
     });
     result = await handle.result();
   } finally {
@@ -58,6 +58,6 @@ it('welcome on the engine', async () => {
     await running.catch(() => undefined);
   }
 
-  assert.equal(result, 'acct-ada@example.com: welcomed ada@example.com');
+  assert.equal(result, 'acct-maria@example.com: welcomed maria@example.com');
 });
 // [end:engine-test]

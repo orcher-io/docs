@@ -27,7 +27,7 @@ async def run_welcome(email: str) -> str:
 
 
 async def main() -> None:
-    email = sys.argv[1] if len(sys.argv) > 1 else "ada@example.com"
+    email = sys.argv[1] if len(sys.argv) > 1 else "maria@example.com"
     print(await run_welcome(email), flush=True)
 
 

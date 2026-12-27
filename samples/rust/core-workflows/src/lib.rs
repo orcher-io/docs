@@ -60,7 +60,7 @@ pub async fn start_order() -> Result<()> {
     let client = Client::connect("http://localhost:50051").await?;
     let order = Order {
         order_id: "42".to_string(),
-        email: "ada@example.com".to_string(),
+        email: "maria@example.com".to_string(),
     };
 
     let handle = client

@@ -40,7 +40,7 @@ mod tests {
 
     #[test]
     fn shows_the_amount_in_dollars() {
-        assert_eq!(receipt_text("Ada", 1205), "Thanks, Ada. You paid $12.05.");
+        assert_eq!(receipt_text("Maria", 1205), "Thanks, Maria. You paid $12.05.");
     }
     // [end:logic]
 
@@ -62,7 +62,7 @@ mod tests {
             "orders".to_string(),  // task queue
         );
         let payment = Payment {
-            name: "Ada".to_string(),
+            name: "Maria".to_string(),
             cents: 1205,
         };
         let result: String = TestWorkflowExecutor::new(mocks)

@@ -65,13 +65,13 @@ The workflow function only decides what happens and in what order. Everything th
 Start the worker again so it loads the new code (TypeScript: `npm run build` first), then start the workflow on the project's task queue. The examples use the Python project's queue, `hello-py`:
 
 ```bash
-orcher workflow start welcome --task-queue hello-py --input '"ada@example.com"' --wait
+orcher workflow start welcome --task-queue hello-py --input '"maria@example.com"' --wait
 ```
 
-The worker prints `created account for ada@example.com`, then `sent welcome to ada@example.com` ten seconds later, and the command prints the result:
+The worker prints `created account for maria@example.com`, then `sent welcome to maria@example.com` ten seconds later, and the command prints the result:
 
 ```
-"acct-ada@example.com: welcomed ada@example.com"
+"acct-maria@example.com: welcomed maria@example.com"
 ```
 
 ## 4. Change it and run it again
@@ -86,12 +86,12 @@ A worker loads your code once, when it starts. After every change:
 Nothing is lost while the worker is down. The runs are in the engine, not in the worker. To see it, start a workflow without `--wait`, stop the worker while the workflow is in its ten-second timer, and start the worker again:
 
 ```bash
-orcher workflow start welcome --task-queue hello-py --id welcome-1 --input '"ada@example.com"'
+orcher workflow start welcome --task-queue hello-py --id welcome-1 --input '"maria@example.com"'
 # stop the worker, start it again, then:
 orcher workflow result welcome-1
 ```
 
-The new worker prints `sent welcome to ada@example.com` and not `created account`: the account task already finished, so the workflow resumes after it. The timer kept running in the engine while no worker was up.
+The new worker prints `sent welcome to maria@example.com` and not `created account`: the account task already finished, so the workflow resumes after it. The timer kept running in the engine while no worker was up.
 
 ## Changes that break a run in progress
 

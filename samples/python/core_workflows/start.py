@@ -12,7 +12,7 @@ async def main() -> None:
             "process_order",
             workflow_id="order-42",
             task_queue="orders",
-            args=({"order_id": "42", "email": "ada@example.com"},),
+            args=({"order_id": "42", "email": "maria@example.com"},),
         )
         print(f"charged: {await handle.result()}")
 

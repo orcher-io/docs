@@ -5,7 +5,7 @@ from receipts import receipt_text
 
 
 def test_shows_the_amount_in_dollars() -> None:
-    assert receipt_text("Ada", 1205) == "Thanks, Ada. You paid $12.05."
+    assert receipt_text("Maria", 1205) == "Thanks, Maria. You paid $12.05."
 # [end:logic]
 
 
@@ -21,8 +21,8 @@ async def test_returns_the_message_id() -> None:
     env = TestWorkflowEnvironment()
     env.mock_task("send_receipt").returns("msg_test")
 
-    result = await env.execute_workflow(finish_order, {"name": "Ada", "cents": 1205})
+    result = await env.execute_workflow(finish_order, {"name": "Maria", "cents": 1205})
 
     assert result == "done, msg_test"
-    env.assert_task_called_with("send_receipt", {"name": "Ada", "cents": 1205})
+    env.assert_task_called_with("send_receipt", {"name": "Maria", "cents": 1205})
 # [end:workflow]

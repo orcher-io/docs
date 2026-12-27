@@ -2,7 +2,7 @@
 //! `orcher new rust`: content/guides/local-development/.
 //!
 //!   cargo run -- worker                   run the workflow and tasks until stopped
-//!   cargo run -- start ada@example.com    start `welcome` and print its result
+//!   cargo run -- start maria@example.com    start `welcome` and print its result
 
 mod welcome;
 
@@ -76,7 +76,7 @@ async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("start") => {
-            let email = args.get(1).map(String::as_str).unwrap_or("ada@example.com");
+            let email = args.get(1).map(String::as_str).unwrap_or("maria@example.com");
             println!("{}", run_welcome(email).await?);
             Ok(())
         }
@@ -104,7 +104,7 @@ mod tests {
         // Tasks are mocked by their registered names; no task code runs.
         MockTaskBuilder::new("create_account".to_string(), mocks.clone()).returns("acct-1");
         MockTaskBuilder::new("send_welcome".to_string(), mocks.clone())
-            .returns("welcomed ada@example.com");
+            .returns("welcomed maria@example.com");
 
         let execution = WorkflowExecution::new(
             "welcome-1".to_string(), // workflow id
@@ -114,10 +114,10 @@ mod tests {
             TASK_QUEUE.to_string(),
         );
         let result: String = TestWorkflowExecutor::new(mocks)
-            .execute_workflow(welcome::welcome, execution, "ada@example.com".to_string())
+            .execute_workflow(welcome::welcome, execution, "maria@example.com".to_string())
             .await?;
 
-        assert_eq!(result, "acct-1: welcomed ada@example.com");
+        assert_eq!(result, "acct-1: welcomed maria@example.com");
         Ok(())
     }
     // [end:unit-test]
@@ -141,14 +141,14 @@ mod tests {
             .with_namespace(namespace())
             .with_workflow_id(format!("welcome-test-{}", &id[..8]));
         let handle = client
-            .start_workflow_with_options("welcome", "ada@example.com".to_string(), options)
+            .start_workflow_with_options("welcome", "maria@example.com".to_string(), options)
             .await?;
         let result: Result<String> = handle.result().await;
 
         worker.shutdown();
         let _ = running.await;
 
-        assert_eq!(result?, "acct-ada@example.com: welcomed ada@example.com");
+        assert_eq!(result?, "acct-maria@example.com: welcomed maria@example.com");
         Ok(())
     }
     // [end:engine-test]

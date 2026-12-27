@@ -12,7 +12,7 @@ class ReceiptsTest {
     // [start:logic]
     @Test
     void showsTheAmountInDollars() {
-        assertEquals("Thanks, Ada. You paid $12.05.", Receipts.receiptText("Ada", 1205));
+        assertEquals("Thanks, Maria. You paid $12.05.", Receipts.receiptText("Maria", 1205));
     }
 
     // [end:logic]
@@ -23,7 +23,7 @@ class ReceiptsTest {
         var env = new TestWorkflowEnvironment();
         env.mockTask(Receipts::sendReceipt).returns("msg_test");
 
-        var payment = new Payment("Ada", 1205);
+        var payment = new Payment("Maria", 1205);
         assertEquals("done, msg_test", env.executeWorkflow(Receipts::finishOrder, payment));
     }
     // [end:workflow]

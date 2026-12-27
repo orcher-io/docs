@@ -58,7 +58,7 @@ public class Actors {
     }
 
     static boolean rename(Client client) {
-        return client.actor(Profile.class, "user-42").invoke(Profile::rename, "Ada");
+        return client.actor(Profile.class, "user-42").invoke(Profile::rename, "Maria");
     }
 
     // [end:elsewhere]

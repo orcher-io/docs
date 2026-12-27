@@ -26,7 +26,7 @@ public class Expenses {
     // [start:send]
     static void sendDecision(Client client, String workflowId) {
         var handle = client.getWorkflowHandle(String.class, workflowId);
-        handle.sendEvent("decision", new Decision(true, "ada"));
+        handle.sendEvent("decision", new Decision(true, "maria"));
     }
 
     // [end:send]

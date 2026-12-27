@@ -14,12 +14,12 @@ async def test_welcome_in_memory() -> None:
     env = TestWorkflowEnvironment()
     # Tasks are mocked by their registered names; no task code runs.
     env.mock_task("create-account").returns("acct-1")
-    env.mock_task("send-welcome").returns("welcomed ada@example.com")
+    env.mock_task("send-welcome").returns("welcomed maria@example.com")
 
     # A dict input is spread into keyword arguments, as a worker does.
-    result = await env.execute_workflow(welcome, {"email": "ada@example.com"})
+    result = await env.execute_workflow(welcome, {"email": "maria@example.com"})
 
-    assert result == "acct-1: welcomed ada@example.com"
+    assert result == "acct-1: welcomed maria@example.com"
     env.assert_task_called("send-welcome", times=1)
 # [end:unit-test]
 
@@ -47,7 +47,7 @@ async def test_welcome_on_the_engine() -> None:
                 "welcome",
                 task_queue=TASK_QUEUE,
                 workflow_id=f"welcome-test-{uuid.uuid4().hex[:8]}",
-                args=("ada@example.com",),
+                args=("maria@example.com",),
             )
             result = await handle.result(timeout=timedelta(minutes=1))
     finally:
@@ -55,5 +55,5 @@ async def test_welcome_on_the_engine() -> None:
         await worker.shutdown()
         await asyncio.gather(running, return_exceptions=True)
 
-    assert result == "acct-ada@example.com: welcomed ada@example.com"
+    assert result == "acct-maria@example.com: welcomed maria@example.com"
 # [end:engine-test]
