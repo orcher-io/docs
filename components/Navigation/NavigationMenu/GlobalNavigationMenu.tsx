@@ -3,7 +3,7 @@
 
 import React, { FC, Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { useCurrentPath } from '~/hooks/useCurrentPath'
 import {
   Badge,
   cn,
@@ -24,7 +24,7 @@ import { GLOBAL_MENU_ITEMS } from './NavigationMenu.constants'
  * Get TopNav active label based on current pathname
  */
 export const useActiveMenuLabel = (menu: typeof GLOBAL_MENU_ITEMS) => {
-  const pathname = usePathname()
+  const pathname = useCurrentPath()
   const [activeLabel, setActiveLabel] = useState('')
 
   useEffect(() => {
@@ -37,17 +37,17 @@ export const useActiveMenuLabel = (menu: typeof GLOBAL_MENU_ITEMS) => {
       const section = menu[index]
       if (section[0].enabled === false) continue
 
-      // check if first level menu items match beginning of url
-      if (section[0].href?.startsWith(pathname)) {
+      // check if first level menu items match the url
+      if (section[0].href === pathname) {
         return setActiveLabel(section[0].label)
       }
-      // check if second level menu items match beginning of url
+      // check if second level menu items match the url
       if (section[0].menuItems) {
         section[0].menuItems.map((menuItemGroup) =>
           menuItemGroup
             .filter((menuItem) => menuItem.enabled !== false)
             .map(
-              (menuItem) => menuItem.href?.startsWith(pathname) && setActiveLabel(section[0].label)
+              (menuItem) => menuItem.href === pathname && setActiveLabel(section[0].label)
             )
         )
       }
