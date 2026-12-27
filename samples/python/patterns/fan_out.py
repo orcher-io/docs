@@ -20,8 +20,10 @@ async def fetch_all(ctx: WorkflowContext, urls: list[str]) -> list[dict]:
 @workflow(name="process-regions")
 async def process_regions(ctx: WorkflowContext, regions: list[str]) -> dict:
     handles = [
-        await ctx.start_child_workflow("process-region", args=(r,)).workflow_id(f"region-{r}")
-        for r in regions
+        await ctx.start_child_workflow("process-region", args=(region,)).workflow_id(
+            f"{ctx.workflow_id}-{region}"
+        )
+        for region in regions
     ]
     totals = [await handle.result() for handle in handles]
     return {"regions": len(regions), "total": sum(totals)}
