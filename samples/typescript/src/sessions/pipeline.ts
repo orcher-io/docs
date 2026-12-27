@@ -1,5 +1,5 @@
 // Pinning a series of tasks to one worker with a session.
-import { task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
+import { Duration, task, workflow, type TaskContext, type WorkflowContext } from '@orcher/sdk';
 
 // [start:tasks]
 // Worker-local state the tasks share: it exists only in the process that set it.
@@ -38,16 +38,18 @@ export type TranscodeResult = { ok: true; location: string } | { ok: false; erro
 export const transcodeVideo = workflow({
   name: 'transcodeVideo',
   run: async (ctx: WorkflowContext, url: string): Promise<TranscodeResult> => {
-    // A worker with a free session slot takes the session; its tasks all run there.
-    const session = await ctx.createSession();
+    // A worker with room takes the session; its tasks all run there.
+    const session = await ctx.createSession({ executionTimeout: 2 * 60 * 60 * 1000 });
+    // Gives up on a task that no worker starts, if the session's worker is gone.
+    const wait = Duration.fromMinutes(5);
     try {
-      const path = await session.executeTask(download, url);
-      const output = await session.executeTask(transcode, path);
-      const location = await session.executeTask(upload, output);
-      session.complete(); // release the worker's slot
+      const path = await session.executeTask(download, url).queueTimeout(wait);
+      const output = await session.executeTask(transcode, path).queueTimeout(wait);
+      const location = await session.executeTask(upload, output).queueTimeout(wait);
+      session.complete(); // make room for another session
       return { ok: true, location };
     } catch (err) {
-      // A real failure. Release the slot and report it in the result: a workflow
+      // A real failure. Complete the session and report it in the result: a workflow
       // that throws sends nothing else from that activation, complete() included.
       session.complete();
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
