@@ -1,44 +1,163 @@
 ---
 id: 'actors'
 title: 'Actors'
-description: 'Learn how to build stateful, keyed entities with Orcher actors. Understand operations, server-backed state, concurrency modes, and the actor execution model.'
+description: 'Keep the state of one thing, and change it safely when many programs ask at once'
 sidebar_label: 'Actors'
 ---
 
-An **actor** is a stateful entity identified by a type name and an instance key — like `ShoppingCart["user-123"]` or `Counter["page-views"]`. Each actor instance has durable, server-backed state and exposes **operations** that callers invoke remotely. Orcher guarantees that exclusive operations on the same key are serialized — no two mutations run concurrently on the same actor instance, eliminating race conditions without locks.
+A delivery company has 900 parcel lockers across the country. A station has 40 doors. Couriers put parcels in, customers take them out, and it all happens at once: two couriers ask the same station for a free door in the same second.
 
-Actors are ideal when you need:
+They must never get the same door. And when a courier's phone loses its signal and asks again, the parcel must not get a second one.
 
-- **Per-entity state** — shopping carts, user sessions, device twins, game lobbies
-- **Single-writer safety** — counters, balances, inventory levels where concurrent writes would corrupt data
-- **Low-latency reads** — shared operations run concurrently, so reads never block behind other reads
-- **Location transparency** — callers invoke operations by name and key; Orcher routes to the right worker
+You could solve this with locks in a database. An **actor** solves it for you. It has a name, a key and its own state:
 
-### How Actors Differ from Workflows
+- **The name** says what kind of thing it is: `LockerStation`.
+- **The key** says which one: `oslo-central-17`.
+- **The state** is what it remembers: which parcel is behind which door. Orcher keeps it in the database.
 
-Workflows orchestrate a sequence of steps with journaling and replay. Actors manage persistent state for individual entities with operation-level concurrency control. Use workflows for multi-step processes ("process this order"), and actors for stateful objects ("this user's cart").
+You write **operations** for it, which are ordinary functions. Orcher runs them **one at a time for each key**. So an operation can look for a free door and then take it, and nobody else can take it in between.
 
 <RoutingDiagram
-  label="An actor instance is named by its type and key; add_item and remove_item are exclusive operations that run one at a time, and get_cart is a shared operation that may run many at once and cannot write"
-  caption="Exclusive operations on one instance never overlap. Shared operations may run together, and cannot change the instance's state."
-  source={{ title: 'ShoppingCart["user-123"]', note: 'type and key: one instance, with its own state', code: true }}
-  by="operations on its state"
+  label="The station oslo-central-17 is one actor. The operations assign and collect run one at a time, and free can run many at once but can't change anything."
+  caption="Each station has its own line. A busy one doesn't hold up the others."
+  source={{ title: 'LockerStation, oslo-central-17', note: 'one station, with its own state' }}
+  by="operations"
   paths={[
-    { title: 'add_item', note: 'exclusive: one at a time', code: true },
-    { title: 'remove_item', note: 'exclusive: one at a time', code: true },
-    { title: 'get_cart', note: 'shared: many at once', code: true },
+    { title: 'assign', note: 'one at a time', code: true },
+    { title: 'collect', note: 'one at a time', code: true },
+    { title: 'free', note: 'only reads: many at once', code: true },
   ]}
 />
 
 ---
 
-<div className="grid md:grid-cols-2 gap-4 mt-4 not-prose">
-  <Link href="/guides/core/actors/defining-actors" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Defining Actors & Operations</h3>
-    <p className="text-sm text-foreground-light">Define actors, operations, state management, and the ActorContext API.</p>
-  </Link>
-  <Link href="/guides/core/actors/using-actors" className="block border rounded-lg p-6 hover:border-foreground transition-colors">
-    <h3 className="text-lg font-semibold mb-2">Using Actors</h3>
-    <p className="text-sm text-foreground-light">Invoke actors, register them with a worker, and understand the execution model.</p>
-  </Link>
-</div>
+## The locker station
+
+<Tabs
+  scrollable
+  size="small"
+  type="underlined"
+  defaultActiveId="typescript"
+  queryGroup="language"
+>
+
+<TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/actors/lockers.ts" region="define" />
+
+</TabPanel>
+
+<TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/sdk-actors/src/lockers.rs" region="define" />
+
+</TabPanel>
+
+<TabPanel id="python" label="Python">
+
+<$CodeSample path="python/actors/lockers.py" region="define" />
+
+</TabPanel>
+
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/actors/lockers.go" region="lockers" />
+
+</TabPanel>
+
+<TabPanel id="java" label="Java">
+
+<$CodeSample path="java/actors/src/Lockers.java" region="define" />
+
+</TabPanel>
+
+</Tabs>
+
+There are two kinds of operations:
+
+- **Exclusive**, such as `assign` and `collect`. It runs alone for its key, and can change the state. This is the default.
+- **Shared**, such as `free`, which counts the free doors. Many can run at once, but they can only read.
+
+A worker runs the operations, as it runs [workflows and tasks](/guides/operations/workers).
+
+---
+
+## Ask it for a door
+
+The company's server calls the station by its key. You don't create the actor first: a new station starts with empty state.
+
+<Tabs
+  scrollable
+  size="small"
+  type="underlined"
+  defaultActiveId="typescript"
+  queryGroup="language"
+>
+
+<TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/actors/lockers.ts" region="call" />
+
+</TabPanel>
+
+<TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/sdk-actors/src/lockers.rs" region="call" />
+
+</TabPanel>
+
+<TabPanel id="python" label="Python">
+
+<$CodeSample path="python/actors/lockers.py" region="call" />
+
+</TabPanel>
+
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/actors/lockers.go" region="lockers-call" />
+
+</TabPanel>
+
+<TabPanel id="java" label="Java">
+
+<$CodeSample path="java/actors/src/Lockers.java" region="call" />
+
+</TabPanel>
+
+</Tabs>
+
+We tried it with 150 parcels for one empty station, and asked twice for each, all 300 calls at once. 40 parcels got 40 different doors, the other 110 got the answer "full", and every repeated call got the same answer as the first. It took between one and two seconds.
+
+---
+
+## What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| **The same call comes twice.** | Both run, one after the other. The operation must recognize the second, as `assign` does with the parcel. |
+| **An operation fails halfway.** | The caller gets the error. What the operation had already saved **stays saved**. So check first, and save once, at the end. |
+| **A worker dies during an operation.** | Orcher doesn't run it again. This one station answers nobody for up to 5 minutes, and its callers may get a timeout error. Then it goes on. All other stations work as usual. |
+| **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
+
+Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
+
+---
+
+## Actor or workflow?
+
+| | Actor | Workflow |
+| --- | --- | --- |
+| **It is** | A thing that is always there | A job with a beginning and an end |
+| **For example** | A locker station, a bank account, a game room | Deliver one parcel, from the warehouse to the customer |
+| **After a crash** | Its state is safe, and the caller asks again | It goes on by itself where it stopped |
+| **It can wait for days** | No, keep operations short | Yes |
+
+Often you need both. The workflow of a parcel runs for days, and has a task that asks the station for a door.
+
+---
+
+## Next Steps
+
+- [Defining Actors](/guides/core/actors/defining-actors): operations and state in detail
+- [Using Actors](/guides/core/actors/using-actors): calls, workers and how Orcher runs operations
+- [Tasks](/guides/core/tasks): work that Orcher repeats until it succeeds
