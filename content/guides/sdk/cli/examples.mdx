@@ -1,134 +1,166 @@
 ---
 id: cli-examples
 title: Examples & Troubleshooting
+description: 'One bad evening at a ticket shop, handled from the terminal, and what to do when a command fails'
 sidebar_label: Examples
 ---
 
-## Examples
+It is Friday evening. A shop sells tickets for operas and open-air concerts, and its payment provider was down for ten minutes. Each order is a workflow called `ticket-order`: it holds the seats, charges the card and sends the tickets. This page shows what the person on duty types.
 
-### Set Up Multiple Environments
+---
+
+## How bad is it?
 
 ```bash
-# Create contexts for each environment
-orcher config set-context local --server http://localhost:50051
-orcher config set-context staging --server https://staging.orcher.example.com --namespace staging
-orcher config set-context production --server https://orcher.example.com --namespace prod
+orcher queue stats orders
+```
 
-# Authenticate to production
-orcher config use-context production
-orcher auth login   # prompts for the production engine's API key
+```text
+Summary
+  Total Workflows:  3
+  Running:          0
+  Completed:        0
+  Failed:           3
+```
 
-# Switch between contexts
+`orders` is the task queue. Which orders are they?
+
+```bash
+orcher workflow list --type ticket-order --status failed --wide
+```
+
+`--wide` shows the full IDs. The list stops at 50 lines, so add `--limit 500` if you expect more.
+
+---
+
+## What happened to one order?
+
+```bash
+orcher workflow tasks order-4711
+```
+
+```text
+ TASK ID | TYPE        | STATUS      | ATTEMPT | STARTED  | DURATION
+---------+-------------+-------------+---------+----------+----------
+ task-0  | hold_seats  | ● Completed | 1       | just now | 18ms
+ task-1  | charge_card | ✗ Failed    | 1       | just now | 17ms
+ task-1  | charge_card | ✗ Failed    | 2       | just now | 36ms
+  task-1 └─ payment provider answered 503
+  task-1 └─ payment provider answered 503
+```
+
+The seats are held, but the card wasn't charged. Orcher tried twice, as the task's settings say, and then the order failed.
+
+---
+
+## Let the failed orders go on
+
+The payment provider is back. The orders don't have to start from the beginning. A **reset** keeps the first steps and runs the rest again. First, see where to cut:
+
+```bash
+orcher workflow history order-4711 --compact
+```
+
+```text
+1       WORKFLOW_EXECUTION_STARTED
+2       TASK_SCHEDULED
+3       TASK_COMPLETED
+4       STEP_COMPLETED
+5       TASK_SCHEDULED
+6       TASK_FAILED
+```
+
+Entries 2 to 4 are the seats. The charge starts at entry 5, so keep everything up to 4. The CLI has no reset command yet, so this script gets the orders from the CLI and calls the [REST API](/guides/api/workflows#reset-a-run). It needs `jq`:
+
+```bash
+for id in $(orcher workflow list --type ticket-order --status failed --limit 500 -o name | sort -u); do
+  run=$(orcher workflow get "$id" -o json)
+
+  # Skip orders that someone has started again in the meantime
+  [ "$(echo "$run" | jq -r .status)" = "FAILED" ] || continue
+
+  EXECUTION_ID=$(echo "$run" | jq -r .executionId)
+  curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/reset \
+    -H "Content-Type: application/json" \
+    -d '{"targetEventId": 4, "reason": "The payment provider is back"}'
+done
+```
+
+<Admonition type="caution">
+
+Do this only with orders that failed at the same step, because the number 4 is only right for those. Everything after entry 4 runs again. If a charge went through and only its answer was lost, the card is charged a second time, unless the task sends an [idempotency key](/guides/core/tasks/idempotency).
+
+</Admonition>
+
+---
+
+## Tell all waiting orders the same thing
+
+It starts to rain. The orders for the open-air concert are waiting for an event called `weather-decision`, and the concert moves to a hall. Send it to all running orders at once:
+
+```bash
+orcher batch start --operation send_event \
+  --namespace default --workflow-type ticket-order --status running \
+  --event-name weather-decision --event-payload '"hall 2"' \
+  --reason "Rain, the concert moves inside"
+```
+
+The command shows what it will do and asks before it starts. It prints an ID, and `orcher batch describe <id>` shows how far it is.
+
+`--operation cancel` stops all matching orders instead.
+
+<Admonition type="caution">
+
+Always write `--namespace` with `orcher batch`. CLI 0.2.1 doesn't take the namespace from your context here. It uses `default`, or the one in `ORCHER_NAMESPACE`.
+
+</Admonition>
+
+---
+
+## Work with staging and production
+
+Give each engine a name once. This is called a **context**:
+
+```bash
+orcher config set-context staging --server https://staging.example.com --namespace shop
+orcher config set-context production --server https://orcher.example.com --namespace shop
+```
+
+Stay in staging, and name production only in the commands that need it. That makes it harder to change the wrong one:
+
+```bash
 orcher config use-context staging
 orcher workflow list
+orcher workflow list --context production
+```
 
+If an engine asks for a key, log in once. `orcher auth` always works on the context in use, so switch to it first, and back again afterwards:
+
+```bash
 orcher config use-context production
-orcher workflow list
-```
-
-### Start and Monitor a Workflow
-
-```bash
-# Run a workflow with parameters
-orcher run process-order --param order_id=123 --param amount=99.99
-
-# Check status
-orcher workflow list --status running
-
-# View execution journal
-orcher workflow history wf-abc123
-
-# Send an event
-orcher workflow event wf-abc123 --name approval --payload '{"approved": true}'
-
-# View logs
-orcher logs wf-abc123 --follow
-```
-
-### Monitor Queue Health
-
-```bash
-# List the workflows on a queue
-orcher queue list --queue payment-tasks
-
-# Count them by status
-orcher queue stats payment-tasks
-
-# See who polls the queue and what waits on it
-curl http://localhost:8080/api/v1/task-queues/payment-tasks
-```
-
-### Server Management
-
-```bash
-# Start server in foreground
-orcher server start --foreground --log-level debug
-
-# Check server health
-orcher server status --verbose
-
-# Restart gracefully
-orcher server restart
-
-# Force stop
-orcher server stop --force
-```
-
----
-
-## Troubleshooting
-
-### Connection Refused
-
-The CLI tries gRPC first, then falls back to HTTP. If both fail:
-
-```bash
-# Check server status
-orcher server status
-
-# Test connection to a specific context
-orcher config test-connection --context production
-```
-
-### Authentication Issues
-
-```bash
-# Check auth status
-orcher auth status
-
-# Re-authenticate
-orcher auth logout
 orcher auth login
-
-# Use token directly
-export ORCHER_TOKEN="your-token"
-orcher workflow list
+orcher config use-context staging
 ```
 
-### Debug Mode
-
-```bash
-# Enable verbose output for any command
-orcher -v workflow list
-
-# Combine with quiet to see only errors
-orcher -q server start
-```
+After that, `--context production` uses the key of production. In a script, put the key in `ORCHER_TOKEN`.
 
 ---
 
-## Getting Help
+## When a command fails
 
-```bash
-# Show help for any command
-orcher --help
-orcher workflow --help
-orcher server start --help
-```
+| What you see | What to do |
+| --- | --- |
+| `Cannot reach the ORCHER orchestrator` | The message shows the address it tried. Is it the right context? `orcher config get-contexts` marks the one in use. Then try `orcher config test-connection`. |
+| `No workflows found`, but there are some | You are probably in another namespace. Add `-n <name>`, or `--all-namespaces`. |
+| The engine asks you to log in | Switch to its context. `orcher auth status` shows if you have a key, and `orcher auth login` saves a new one. |
+| A new workflow stays `RUNNING`, and nothing happens | No worker serves its task queue, or the queue's name is wrong. [Debugging](/guides/observability/debugging) shows how to find out. |
+| Something else | Add `-v` to see more of what the CLI does. |
+
+`orcher <command> --help` lists all options of a command.
 
 ---
 
-## Command Reference Summary
+## All commands
 
 | Command | Alias | Description |
 |---------|-------|-------------|
@@ -138,7 +170,7 @@ orcher server start --help
 | `orcher server` | — | Manage server processes |
 | `orcher queue` | `q` | View and manage task queues |
 | `orcher release` | — | [Check a release](/guides/core/journaling/versioning#checking-a-release-before-it-takes-new-work) against open runs, promote it, and choose which runs move to it |
-| `orcher batch` | — | Act on every workflow that matches a query |
+| `orcher batch` | — | Cancel, terminate or send an event to many workflows at once |
 | `orcher api-key` | — | Issue, list and revoke API keys |
 | `orcher run` | — | Run a workflow on the engine |
 | `orcher logs` | — | View execution logs |
@@ -147,3 +179,4 @@ orcher server start --help
 | `orcher config` | — | Manage CLI configuration |
 | `orcher auth` | — | Manage authentication |
 | `orcher dev` | — | Development mode |
+| `orcher completion` | — | Print a script that completes commands in your shell |
