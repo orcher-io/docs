@@ -50,6 +50,11 @@ async function headers() {
 async function redirects() {
   const moved = [
     {
+      source: "/guides/resources",
+      destination: "/guides/resources/glossary",
+      permanent: true,
+    },
+    {
       source: "/guides/core/actors/using-actors",
       destination: "/guides/core/actors/defining-actors",
       permanent: true,
