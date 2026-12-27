@@ -17,7 +17,7 @@ orcher workflow list [OPTIONS]
 orcher workflow list
 orcher workflow list --status running --limit 10
 orcher workflow list --all-namespaces --output json
-orcher workflow list --type process-order --query "status=failed"
+orcher workflow list --type process-order --status failed
 ```
 
 | Option | Default | Description |
@@ -26,7 +26,7 @@ orcher workflow list --type process-order --query "status=failed"
 | `-s, --status` | all | Filter: running, completed, failed, cancelled |
 | `-l, --limit` | `50` | Max results |
 | `-A, --all-namespaces` | `false` | Show across all namespaces |
-| `--query` | — | Advanced filter expression |
+| `--query` | — | A search, such as `status=failed`. The CLI then ignores `--type` and `--status`, and a search that the engine can't read returns all workflows |
 
 ### `workflow get`
 
