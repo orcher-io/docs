@@ -29,13 +29,13 @@ A class with an `async def run(self, ctx, ...)` method works too, and keeps its 
 
 ## Inputs and results
 
-A workflow's input arrives the way it was sent. A dict is spread into keyword arguments, any other single value is passed as one positional argument, and no input passes nothing:
+A workflow's input arrives the way it was sent. A dict is spread into keyword arguments, other values are passed as positional arguments in the order you give them, and no input passes nothing:
 
 <$CodeSample path="python/workflows/inputs.py" region="workflow" />
 
 <$CodeSample path="python/workflows/inputs.py" region="start" />
 
-Several values in `args` arrive as **one** list argument, not as separate arguments, so send a dict when the workflow takes more than one parameter.
+A dict with names is the safest choice when the workflow takes more than one parameter: the input still fits when you add a parameter or change their order.
 
 Inputs and results travel as JSON: return dicts, lists, strings, numbers, booleans or `None` from a workflow.
 
@@ -51,9 +51,20 @@ The first time the workflow reaches this line, the task is scheduled and the wor
 
 ### Per-call options
 
-The retry policy, timeout and heartbeat timeout default to what `@task` declared; pass them to override for one call. `queue_timeout` bounds how long the task may wait for a worker to pick it up, separately from how long it may run:
+To change an option for one call, chain it onto the call before you `await` it. What you leave out stays as `@task` declared it:
 
 <$CodeSample path="python/workflows/executing.py" region="overrides" />
+
+| Option | What it sets |
+|---|---|
+| `.retry_policy(policy)` | How failed attempts are retried |
+| `.timeout(timedelta)` | How long one attempt may run |
+| `.heartbeat_timeout(timedelta)` | How long an attempt may go without a heartbeat |
+| `.queue_timeout(timedelta)` | How long the task may wait for a worker to start it. No limit when you leave it out |
+| `.priority(n)` | Tasks with a higher number start first when several wait |
+| `.rate_limit(key, cost)` | The provider limit that the call counts against. See [Rate Limits](/guides/core/tasks/rate-limits) |
+
+Passing these options as keyword arguments of `execute_task` still works, but it is deprecated and gives a warning.
 
 ### When a task fails
 
@@ -162,7 +173,7 @@ What the handler changes in the workflow's state is kept, also when the workflow
 <$CodeSample path="python/workflows/determinism.py" region="helpers" />
 
 - `ctx.time.now()` is not the wall clock. It starts at the moment the engine journaled the workflow's start, and moves forward each time the workflow receives something it waited for (a task result, a fired timer, a child's outcome or an event) to when the engine journaled that. It doesn't move while the code runs between those points. `ctx.time.started_at()` never moves, and `ctx.time.elapsed()` is the difference.
-- `ctx.random` is seeded from the run's ids and offers `random()`, `randint(a, b)`, `choice(seq)`, `shuffle(seq)`, `sample(population, k)` and `uuid()` (a string).
+- `ctx.random` has its own seed for each run and offers `random()`, `randint(a, b)`, `choice(seq)`, `shuffle(seq)`, `sample(population, k)` and `uuid()` (a string).
 - `ctx.is_replaying` is `True` while the code is catching up with the journal. Use it to keep logs from repeating on every replay, never to change what the workflow does.
 
 ---
@@ -173,19 +184,18 @@ On replay the SDK checks the code against the journal. A run whose code no longe
 
 What is caught:
 
-- code that no longer reaches a step the journal recorded, for example a task call that was removed; and
-- code that issues different work at a recorded position, for example a different task where another used to be.
+- a step that is gone, or that now comes in another order;
+- a different task, child workflow or kind of step where another used to be; and
+- a timer with another duration.
 
-What is **not** caught (tracked in [sdk-core#14](https://github.com/orcher-io/sdk-core/issues/14)):
+Changing the **input** of a step isn't caught. A step that is already in the journal isn't run again, so the run keeps the result it has.
 
-- reordering steps of different kinds, such as moving a timer before a task; and
-- changing a timer's duration.
+Changing what a task does inside is safe as long as its result keeps the same shape, and so is adding steps after the last step of the old code. For any other change while runs are open:
 
-Step ids come from each step's position in the code and its name (`charge_1`, `timer_2`, `child_3`), so the safe changes are ones that leave existing runs' recorded steps where they were. To change a workflow with runs in flight:
-
-- Give each worker a [`version_id`](/guides/sdk/python/worker#versions) for the code it runs. The engine binds an execution to the version of the worker that first claims it, so it keeps replaying against that code.
-- Or put the new logic under a new workflow name and start new runs there, leaving old runs on the old code.
-- Or [reset](#reset) affected runs to a point before the change.
+- Ask `ctx.patched("some-id")` in the code. Runs that already passed that point take the old path, and all others take the new one. See [Changing code that open runs depend on](/guides/core/journaling/versioning#changing-code-that-open-runs-depend-on).
+- Give each worker a [`version_id`](/guides/sdk/python/worker#versions) for the code it runs. An open run stays with the release it started on, and moves to a newer one only when the new code replays it. See [Versioning](/guides/core/journaling/versioning).
+- [Test the new code against real runs](/guides/sdk/python/testing#checking-that-open-runs-still-replay) before you deploy it.
+- If a run is already stuck on a change, [reset](#reset) it to a point before the change.
 
 The `version=` label on `@workflow` is for people and metrics. It has no effect on how a run replays.
 
@@ -228,6 +238,7 @@ orcher workflow history order-12345
 | Method or property | Description |
 |---|---|
 | `await ctx.execute_task(fn, **kwargs)` | Run a task and return its result; raises `TaskError` if it fails for good |
+| `.retry_policy(policy)`, `.timeout(timedelta)`, `.heartbeat_timeout(timedelta)`, `.queue_timeout(timedelta)`, `.priority(n)`, `.rate_limit(key, cost)` | Options, chained onto the task call |
 | `await ctx.execute(name, fn)` | Run a no-argument function once and journal its result |
 | `await ctx.sleep(timedelta)` | Durable timer |
 | `await ctx.sleep_with_id(id, timedelta)` | Durable timer with an id you choose |
@@ -244,6 +255,7 @@ orcher workflow history order-12345
 | `ctx.restart_fresh(input=None, *, workflow_type=None, task_queue=None)` | End this run and start a new one with an empty journal |
 | `ctx.time` | Replay-safe clock: `now()`, `started_at()`, `elapsed()` |
 | `ctx.random` | Replay-safe random numbers |
+| `ctx.patched(id)` | Whether this run takes the new path of a [change to the code](#changing-workflow-code) |
 | `ctx.is_replaying` | Whether the code is catching up with the journal |
 | `ctx.workflow_id`, `ctx.run_id`, `ctx.workflow_type`, `ctx.task_queue`, `ctx.namespace`, `ctx.attempt` | Details of this run |
 | `ctx.info` / `ctx.execution` | The same details as one `WorkflowInfo` / `WorkflowExecution` |

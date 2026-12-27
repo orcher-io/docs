@@ -27,8 +27,9 @@ The first parameter is the `TaskContext`; the rest are the task's inputs, which 
 | `retry` | none | Shorthand for `RetryPolicy(max_attempts=retry)`; ignored when `retry_policy` is given |
 | `timeout` | 300 seconds | How long one attempt may run, in seconds |
 | `heartbeat_timeout` | engine default, 30 seconds | How long an attempt may go without a heartbeat, in seconds |
+| `priority` | 0 | Tasks with a higher number start first when several wait |
 
-A workflow can override `retry_policy`, `timeout` and `heartbeat_timeout` for a single call; see [per-call options](/guides/sdk/python/workflows#per-call-options).
+A workflow can change `retry_policy`, `timeout`, `heartbeat_timeout` and `priority` for a single call; see [per-call options](/guides/sdk/python/workflows#per-call-options).
 
 <$CodeSample path="python/tasks/standalone.py" region="shorthand" />
 

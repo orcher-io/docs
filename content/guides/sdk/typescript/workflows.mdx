@@ -56,15 +56,23 @@ workflow runs again and the call returns the journaled result.
 
 ### Per-Call Options
 
+To change an option for one call, chain it onto the call before you `await` it. What you leave out
+stays as the task declared it:
+
 <$CodeSample path="typescript/src/workflows/steps.ts" region="task-options" />
 
-| Option | Description |
+| Option | What it sets |
 |--------|-------------|
-| `timeout` | How long one attempt may run. Overrides the task's own `timeout`; with neither, 5 minutes. |
-| `heartbeatTimeout` | How long an attempt may go without a heartbeat. Overrides the task's own; with neither, the engine's default applies. |
-| `queueTimeout` | How long the task may wait for a worker to start it. Unbounded when omitted. |
+| `.timeout(duration)` | How long one attempt may run. 5 minutes when neither the call nor the task sets it |
+| `.heartbeatTimeout(duration)` | How long an attempt may go without a heartbeat |
+| `.queueTimeout(duration)` | How long the task may wait for a worker to start it. No limit when you leave it out |
+| `.priority(n)` | Tasks with a higher number start first when several wait |
+| `.rateLimit(key, cost)` | The provider limit that the call counts against. See [Rate Limits](/guides/core/tasks/rate-limits) |
 
-Each takes a `Duration` or a number of milliseconds.
+A `duration` is a `Duration` or a number of milliseconds. The retry policy is set on the task, not
+on the call.
+
+Passing these options as a third argument of `ctx.executeTask()` still works, but it is deprecated.
 
 ### Inline Steps
 
@@ -113,6 +121,9 @@ start several and wait for them together:
 
 <$CodeSample path="typescript/src/workflows/children.ts" region="start-child" />
 
+The handle can also send the child an event with `sendEvent(name, payload)`, or cancel it with
+`cancel()`.
+
 A child that fails throws a `ChildWorkflowFailedError` in the parent, with the child's
 `workflowType`, `workflowId` and failure `reason`:
 
@@ -139,7 +150,9 @@ returns it.
 ## Queries and State
 
 `ctx.registerQueryHandler(name, fn)` answers `handle.query(name)` from a client. The handler
-should only read; it is called with the workflow's state as of its latest step.
+should only read; it is called with the workflow's state as of its latest step. A worker answers
+the query by running the workflow's code, so it works only while the run is open and a worker for
+its queue is up.
 
 <$CodeSample path="typescript/src/workflows/queries.ts" region="queries" />
 
@@ -151,8 +164,8 @@ so set them only from the input and step results.
 
 ## Deterministic Helpers
 
-`ctx.random` returns the same values in the same order every time the code runs, seeded by the
-workflow id. `ctx.time` is the workflow's clock, read from its journal: it starts at the moment
+`ctx.random` returns the same values in the same order every time the code of a run is replayed.
+Each run has its own seed. `ctx.time` is the workflow's clock, read from its journal: it starts at the moment
 the engine journaled the workflow's start, and moves forward to when each task result, fired
 timer, child outcome or event the workflow receives was journaled. A run of the code reads the
 same time at the same point as every earlier run. A closure run with `ctx.execute()` does not
@@ -181,20 +194,17 @@ bad deploy continues once code that replays it is running again.
 
 What is caught:
 
-- code that no longer reaches a step the journal recorded, and then issues new work or
-  finishes; and
-- code that issues different work at a recorded position, for example a different task where
-  another used to be.
+- a step that is gone, or that now comes in another order;
+- a different task, child workflow or kind of step where another used to be; and
+- a timer with another duration.
 
-What is **not** caught (tracked in [sdk-core#14](https://github.com/orcher-io/sdk-core/issues/14)):
+Changing the **input** of a step isn't caught. A step that is already in the journal isn't run again, so the run keeps the result it has.
 
-- reordering steps of different kinds, such as moving a timer before a task; and
-- changing a timer's duration.
+Changing what a task does inside is safe as long as its result keeps the same shape, and so is adding steps after the last step of the old code. For any other change while runs are open:
 
-To change a workflow with runs in flight, let those runs finish before deploying an
-incompatible change, or put the new code under a new workflow name and start new runs there.
-Give each worker a [`versionId`](/guides/sdk/typescript/worker#configuration) for the code it
-runs; the engine records it on each execution.
+- Ask `ctx.patched('some-id')` in the code. Runs that already passed that point take the old path, and all others take the new one. See [Changing code that open runs depend on](/guides/core/journaling/versioning#changing-code-that-open-runs-depend-on).
+- Give each worker a [`versionId`](/guides/sdk/typescript/worker#configuration) for the code it runs. An open run stays with the release it started on, and moves to a newer one only when the new code replays it. See [Versioning](/guides/core/journaling/versioning).
+- [Test the new code against real runs](/guides/sdk/typescript/testing#checking-that-open-runs-still-replay) before you deploy it.
 
 ---
 
@@ -209,14 +219,6 @@ promise stays pending, and the run goes on in a later activation once the result
 journal. So neither `catch` nor `finally` runs while a step is only waiting:
 
 <$CodeSample path="typescript/src/workflows/errors.ts" region="catch" />
-
-<Admonition type="note">
-
-Before `@orcher/sdk` 0.5.23, a waiting step threw a suspension into the workflow's code, and every
-`catch` had to re-throw it first with `isWorkflowSuspension()`. That check is still exported and
-harmless to keep, but it is always false now and can be removed.
-
-</Admonition>
 
 ---
 
@@ -243,18 +245,20 @@ set a different `workflowType`, `taskQueue` or `timeout` for the new run.
 
 | Method | Description |
 |--------|-------------|
-| `ctx.executeTask(ref, input, options?)` | Run a task and wait for its result |
+| `ctx.executeTask(ref, input)` | Run a task and wait for its result |
+| `.timeout(duration)`, `.heartbeatTimeout(duration)`, `.queueTimeout(duration)`, `.priority(n)`, `.rateLimit(key, cost)` | Options, chained onto the task call |
 | `ctx.execute(name, closure)` | Run a closure once and journal its result |
 | `ctx.sleep(duration)` | Durable timer, for a `Duration` |
 | `ctx.sleepWithId(id, duration)` | Durable timer with an id you choose |
 | `ctx.waitForEvent<T>(name)` | Wait for an event |
 | `ctx.waitForEventWithTimeout<T>(name, timeout)` | Wait for an event; `null` on timeout |
 | `ctx.executeChildWorkflow<T>(type, input)` | Start a child workflow and wait for its result |
-| `ctx.startChildWorkflow<T>(type, input)` | Start a child workflow; returns a handle |
+| `ctx.startChildWorkflow<T>(type, input)` | Start a child workflow; returns a handle (`result()`, `sendEvent()`, `cancel()`) |
 | `ctx.createSession()` | Pin tasks to one worker; see [Sessions](/guides/sdk/typescript/sessions) |
 | `ctx.registerQueryHandler(name, handler)` | Answer client queries |
-| `ctx.registerUpdateHandler(name, handler)` | Accept an update from a client. Changes that a handler makes are kept when the workflow goes on, from version 0.7.0. In older versions they are lost |
+| `ctx.registerUpdateHandler(name, handler)` | Accept an update from a client. What the handler changes is kept, also after a replay |
 | `ctx.setState(key, value)` / `ctx.getState(key)` | Named values for the current run of the code |
+| `ctx.patched(id)` | Whether this run takes the new path of a [change to the code](#what-is-checked-on-replay) |
 | `ctx.random` | Deterministic random values |
 | `ctx.time` | The workflow's clock |
 | `ctx.restartFresh(input, options?)` | End this run and start a new one with an empty journal |

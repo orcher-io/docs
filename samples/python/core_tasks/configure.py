@@ -26,11 +26,10 @@ async def build_report(ctx: TaskContext, month: str) -> str:
 # [start:call]
 @workflow(name="preview_report")
 async def preview_report(ctx: WorkflowContext, month: str) -> str:
-    path = await ctx.execute_task(
-        build_report,
-        month=month,
-        timeout=timedelta(seconds=30),
-        queue_timeout=timedelta(seconds=10),
+    path = await (
+        ctx.execute_task(build_report, month=month)
+        .timeout(timedelta(seconds=30))
+        .queue_timeout(timedelta(seconds=10))
     )
     return str(path)
 # [end:call]

@@ -60,6 +60,20 @@ async fn charge_by_name(ctx: WorkflowContext, input: OrderInput) -> Result<Strin
 }
 // [end:task-by-name]
 
+// [start:task-options]
+#[workflow]
+async fn charge_quickly(ctx: WorkflowContext, input: OrderInput) -> Result<String> {
+    let charge_id: String = ctx
+        .execute_task(charge_card, input)
+        // Each of these is for this call only.
+        .timeout(std::time::Duration::from_secs(60))
+        .queue_timeout(std::time::Duration::from_secs(300))
+        .priority(5)
+        .await?;
+    Ok(charge_id)
+}
+// [end:task-options]
+
 // [start:closure]
 #[workflow]
 async fn tag_order(ctx: WorkflowContext, order_id: String) -> Result<String> {
