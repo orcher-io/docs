@@ -138,7 +138,7 @@ We tried it with 150 parcels for one empty station, and asked twice for each, al
 | **An operation fails halfway.** | The caller gets the error. What the operation had already saved **stays saved**. So check first, and save once, at the end. |
 | **A worker dies during an operation.** | Orcher doesn't run it again. This one station answers nobody for up to 5 minutes, and its callers may get a timeout error. Then it goes on. All other stations work as usual. |
 | **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
-| **An engine stops or restarts, and you run several.** | For a moment, two operations on one key can overlap, and a change that was already confirmed can be lost. It is rare, but some stations can also answer nobody for up to 5 minutes. |
+| **An engine stops or restarts, and you run several.** | For a moment, two operations on one key can overlap, and a change that was already confirmed can be lost. That is rare. More often, many stations answer nobody for a while, up to 5 minutes. |
 
 The last one is a known problem, seen in engine 0.7.20 with several engines. We haven't tested a single one. Until it is fixed, don't keep money, or anything else you can't afford to lose, only in an actor. Keep it in your own database.
 
