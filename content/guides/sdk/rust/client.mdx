@@ -27,7 +27,7 @@ The `Client` connects to the Orcher server over gRPC. It starts workflows and re
 | `with_timeout(duration)` | 30 s | Timeout for each request |
 | `with_identity(name)` | `orcher-client-<uuid>` | Identity reported to the server |
 
-The SDK doesn't read `ORCHER_API_KEY` or any other variable for the client; pass the key in yourself. A client that is already connected can also take a key: `Client::with_api_key` returns a client that sends it from the next call on, over the same connection (since 0.7.1; earlier it changed nothing that was sent). Clones taken before the call keep their old credentials.
+The SDK doesn't read `ORCHER_API_KEY` or any other variable for the client; pass the key in yourself. A client that is already connected can also take a key: `Client::with_api_key` returns a client that sends it from the next call on, over the same connection. Clones taken before the call keep their old credentials.
 
 With an API key and an `http` address on another machine, `Client::with_config` returns `ClientError::ConnectionFailed`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. A key you add to a connected client at such an address isn't sent, and there is no error. Versions before 0.18.7 send the key without this check.
 
@@ -55,8 +55,6 @@ The `_file` and `_files` methods read PEM files and return an `std::io::Error` n
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="tls-bytes" />
 
 A client certificate without its key, or PEM that doesn't parse, makes `Client::with_config` return `ClientError::ConnectionFailed`. When a handshake fails, the error names the cause, such as a certificate the client doesn't trust or a client certificate the server requires. The [worker](/guides/sdk/rust/worker#tls-and-mutual-tls) takes the same `ClientTlsConfig`.
-
-Automatic TLS for `https://` URLs needs `orcher-sdk` 0.7.1 or later; in 0.7.0 an `https://` URL connected only with `with_tls` set.
 
 ---
 

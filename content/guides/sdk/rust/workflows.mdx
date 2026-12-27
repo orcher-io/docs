@@ -29,7 +29,7 @@ A workflow function is `async`, takes `WorkflowContext` first and exactly one in
 | `timeout`, `version` | No effect; each produces a deprecation warning. Set the deadline per start with `StartWorkflowOptions::with_workflow_execution_timeout` ([Client](/guides/sdk/rust/client#execution-deadline)), and the code release on the worker with `WorkerBuilder::version_id` or `ORCHER_VERSION_ID` ([Worker](/guides/sdk/rust/worker#versioning-releases)). |
 | `namespace` | A compile error. A workflow runs in whatever namespace its worker serves; set the namespace on the worker and where workflows are started. |
 
-The macro also accepts `description`, `task_queue`, `max_concurrent`, `tags(...)`, `retry_policy(...)`, `cron`, `schedule` and `enabled`, but in 0.7 the worker does not apply them. Choose the task queue, retry policy and cron schedule when you start the workflow, with `StartWorkflowOptions` ([Client](/guides/sdk/rust/client)).
+`description`, `task_queue`, `max_concurrent`, `tags(...)`, `retry_policy(...)`, `cron`, `schedule` and `enabled` have no effect either, and the compiler warns about each one. Choose the task queue, retry policy and cron schedule when you start the workflow, with `StartWorkflowOptions` ([Client](/guides/sdk/rust/client)).
 
 ---
 
