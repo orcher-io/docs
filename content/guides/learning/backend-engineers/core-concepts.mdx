@@ -110,7 +110,7 @@ Don't spend attempts on an error that can't get better, such as a card number th
 **Two workflows that change the same row.** A workflow is not a database transaction, and it locks nothing. Say two runs each read a balance of 100 in one task, and write a new balance in the next. One adds 50 and the other 25. The balance ends at 150 or 125, and never at 175. There are two ways to avoid this:
 
 - Make the change in one task, with one statement: `UPDATE accounts SET balance = balance + $1 WHERE id = $2`. That is safe against other runs, but not against a repeat of the same task. [Record a key in the same statement](/guides/core/tasks/idempotency#write-to-a-database-so-that-a-repeat-changes-nothing) for that.
-- Keep the value in an [actor](/guides/core/actors), which can handle its changes one at a time.
+- Keep the value in an [actor](/guides/core/actors), which can handle its changes one at a time. Don't do this with money yet, because a change can be lost [when one of several engines stops](/guides/core/actors#what-can-go-wrong).
 
 **What others see halfway.** Each task's changes are visible as soon as it is done. Between the charge and the shipment, the order is paid and not shipped, and other code can read it like that. Give such a state a name in your own data, like `paid`.
 

@@ -138,6 +138,9 @@ We tried it with 150 parcels for one empty station, and asked twice for each, al
 | **An operation fails halfway.** | The caller gets the error. What the operation had already saved **stays saved**. So check first, and save once, at the end. |
 | **A worker dies during an operation.** | Orcher doesn't run it again. This one station answers nobody for up to 5 minutes, and its callers may get a timeout error. Then it goes on. All other stations work as usual. |
 | **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
+| **An engine stops or restarts, and you run several.** | For a moment, two operations on one key can overlap, and a change that was already confirmed can be lost. It is rare, but some stations can also answer nobody for up to 5 minutes. |
+
+The last one is a known problem, seen in engine 0.7.20 with several engines. We haven't tested a single one. Until it is fixed, don't keep money, or anything else you can't afford to lose, only in an actor. Keep it in your own database.
 
 Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
 
@@ -148,8 +151,8 @@ Because Orcher doesn't repeat an operation, the caller decides whether to ask ag
 | | Actor | Workflow |
 | --- | --- | --- |
 | **It is** | A thing that is always there | A job with a beginning and an end |
-| **For example** | A locker station, a bank account, a game room | Deliver one parcel, from the warehouse to the customer |
-| **After a crash** | Its state is safe, and the caller asks again | It goes on by itself where it stopped |
+| **For example** | A locker station, a shopping cart, a game room | Deliver one parcel, from the warehouse to the customer |
+| **After a crash** | Its state is still there, with [one exception](#what-can-go-wrong). The caller asks again | It goes on by itself where it stopped |
 | **It can wait for days** | No, keep operations short | Yes |
 
 Often you need both. The workflow of a parcel runs for days, and has a task that asks the station for a door.
