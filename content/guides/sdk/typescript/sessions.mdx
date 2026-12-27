@@ -22,14 +22,17 @@ Then call `ctx.createSession()` in the workflow and run the tasks through the se
 <$CodeSample path="typescript/src/sessions/pipeline.ts" region="session" />
 
 `session.executeTask()` takes the same typed references as `ctx.executeTask()`, and sends the
-task to a queue that only the session's worker polls. It takes no per-call options.
+task to a queue that only the session's worker polls. The same options are chained on it.
 
 ---
 
-## Releasing the Slot
+## Completing the Session
 
-Each worker hosts at most 10 sessions at once. `session.complete()` frees the session's slot on
-its worker; nothing else does, short of the worker shutting down. So:
+Each worker hosts at most 10 sessions at once. When all places are taken, `createSession()` waits
+for one, for up to `creationTimeout`, and then throws.
+
+`session.complete()` makes room for another session. A session that nobody completes keeps its
+place until its `executionTimeout`. So:
 
 - **Call `complete()` on every path that ends the session**, success and failure alike.
 - **Call it once the session's last task has finished**, on success or in the `catch` for a
@@ -42,16 +45,31 @@ its worker; nothing else does, short of the worker shutting down. So:
 
 ---
 
+## Session Options
+
+`createSession()` takes these options, in milliseconds:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `creationTimeout` | 30 seconds | How long to wait for a worker with room |
+| `executionTimeout` | 10 minutes | How long the session may stay open. Then its worker closes it. A task that is already running may finish. |
+| `maxConcurrentTasks` | 1 | Sent to the worker, but not enforced |
+| `heartbeatInterval` | 5 seconds | Sent to the worker, but not used |
+
+Set `executionTimeout` above the time that all the session's tasks can take together, retries
+included, but not much higher.
+
+---
+
 ## How It Works
 
 1. `ctx.createSession()` schedules an internal session-creation task on the workflow's queue.
-2. A worker picks it up and takes one of its session slots. If it has none free, the creation
-   task fails, and is retried like any task, possibly on another worker.
+2. A worker picks it up and takes one of its session places, or waits until one is free.
 3. That worker starts polling a queue of its own, `{queue}__session__{id}`, and the workflow
    receives the queue's name.
 4. `session.executeTask()` sends each task to that queue, so only that worker runs them.
-5. `session.complete()` schedules an internal task on that queue, which frees the slot and stops
-   the worker polling it.
+5. `session.complete()` schedules an internal task on that queue, which makes room for
+   another session.
 
 On replay the session comes from the journal; it is not created again.
 
@@ -60,17 +78,14 @@ On replay the session comes from the journal; it is not created again.
 ## Limitations
 
 - **A session lives and dies with its worker.** If the worker stops while one of the session's
-  tasks is running, that task times out (its heartbeat timeout, 30 seconds by default) and the
-  engine fails it and every other task on the session's queue as lost, so the workflow sees the
-  failure and can open a new session. A task only waiting on the queue is caught by its own queue
-  timeout, which by default is none.
-- **Two session options are not enforced.** `createSession()` accepts `maxConcurrentTasks` and
-  `heartbeatInterval`, but the worker does not apply them; `creationTimeout` and
-  `executionTimeout` are applied.
+  tasks is running, the engine fails that task as lost once its heartbeat timeout passes (30
+  seconds by default), and doesn't retry it. A task that the workflow sends to the session after
+  that waits for a worker that is gone, for ever unless it has a `queueTimeout`. In both cases the
+  workflow can catch the error and open a new session.
 - **No migration.** Worker-local state (files, models, connections) is not moved anywhere.
 - **One worker.** All of a session's tasks run on one worker; for work that can run anywhere, use
   ordinary tasks.
-- **The slot count is fixed** at 10 per worker; it is not a worker option.
+- **The number of sessions is fixed** at 10 per worker; it is not a worker option.
 
 ---
 
