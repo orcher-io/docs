@@ -36,7 +36,7 @@ function HomePageCover({ tabs }: { tabs: HeroTab[] }) {
             <span aria-hidden="true">·</span>
             <span>Apache-2.0</span>
             <span aria-hidden="true">·</span>
-            <span>Rust, Python, TypeScript, Go</span>
+            <span>Rust, Python, TypeScript, Go, Java</span>
           </div>
           <div className="flex flex-col gap-3">
             <h1 className="m-0 text-3xl sm:text-4xl font-heading font-bold tracking-tight text-foreground leading-[1.15]">
@@ -45,9 +45,9 @@ function HomePageCover({ tabs }: { tabs: HeroTab[] }) {
               <span className="text-foreground-lighter">survive crashes.</span>
             </h1>
             <p className="m-0 text-foreground-light text-sm sm:text-base leading-relaxed">
-              Write a workflow as ordinary code in Rust, Python, TypeScript or Go. Orcher
-              journals every step, so after a crash or a deploy a run resumes from its last
-              completed step.
+              Write a workflow as ordinary code in Rust, Python, TypeScript, Go or Java.
+              Orcher journals every step, so after a crash or a deploy a run resumes from
+              its last completed step.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -84,7 +84,7 @@ function HomePageCover({ tabs }: { tabs: HeroTab[] }) {
 
         {/* Right: the quickstart's workflow, in each language */}
         <div className="w-full min-w-0 lg:flex-1 lg:self-start border border-default flex flex-col">
-          <div className="flex items-center border-b border-default bg-surface-75" role="tablist">
+          <div className="flex items-center overflow-x-auto border-b border-default bg-surface-75" role="tablist">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -92,7 +92,7 @@ function HomePageCover({ tabs }: { tabs: HeroTab[] }) {
                 aria-selected={active?.id === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "px-4 sm:px-5 py-2.5 text-sm font-mono transition-colors relative",
+                  "px-2 sm:px-5 py-2.5 text-sm font-mono transition-colors relative",
                   active?.id === tab.id
                     ? "text-foreground bg-background"
                     : "text-foreground-lighter hover:text-foreground-light"
@@ -140,7 +140,7 @@ function StatsBar() {
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-y-8 md:gap-0 py-8 md:py-0 md:divide-x md:divide-default">
       {[
-        { value: "4", label: "SDKs: Rust, Python, TypeScript, Go" },
+        { value: "5", label: "SDKs: Rust, Python, TypeScript, Go, Java" },
         { value: "PostgreSQL", label: "The only service it needs" },
         { value: "Apache-2.0", label: "Engine, SDKs and CLI" },
         { value: "0", label: "Lines of YAML" },
