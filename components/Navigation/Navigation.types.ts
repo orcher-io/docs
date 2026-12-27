@@ -20,6 +20,8 @@ export interface NavMenuSection {
 
 type MenuItem = {
   label: string
+  /** One short line under the label in the desktop menu. */
+  description?: string
   icon?: string
   href?: `/${string}` | `https://${string}`
   level?: string

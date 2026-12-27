@@ -1,13 +1,12 @@
 // Derived from https://github.com/supabase/supabase; modified by The Orcher Authors. See NOTICE.
 'use client'
 
-import React, { FC, Fragment, useEffect, useState } from 'react'
+import React, { FC, useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { useCurrentPath } from '~/hooks/useCurrentPath'
 import {
   Badge,
   cn,
-  MenubarSeparator,
   NavigationMenu,
   NavigationMenuContent,
   NavigationMenuItem,
@@ -17,6 +16,7 @@ import {
   navigationMenuTriggerStyle,
 } from 'ui'
 
+import type { DropdownMenuItem } from '../Navigation.types'
 import MenuIconPicker from './MenuIconPicker'
 import { GLOBAL_MENU_ITEMS } from './NavigationMenu.constants'
 
@@ -57,6 +57,97 @@ export const useActiveMenuLabel = (menu: typeof GLOBAL_MENU_ITEMS) => {
   return activeLabel
 }
 
+type MenuGroups = NonNullable<DropdownMenuItem['menuItems']>
+
+/** Splits a group into the label without a link, if it has one, and its links. */
+const splitGroup = (group: MenuGroups[number]) => {
+  const items = group.filter((item) => item.enabled !== false)
+  return { heading: items.find((item) => !item.href), links: items.filter((item) => item.href) }
+}
+
+/**
+ * The panel of one section: a column for each group. With fewer groups than
+ * columns, the first group takes the space that is left.
+ */
+const MegaMenu: FC<{ groups: MenuGroups }> = ({ groups }) => {
+  const id = useId()
+  const pathname = useCurrentPath()
+  const firstIsWide = groups.length < 3
+
+  return (
+    <div className="grid grid-cols-3 gap-x-2 p-3">
+      {groups.map((group, groupIdx) => {
+        const { heading, links } = splitGroup(group)
+        const wide = firstIsWide && groupIdx === 0
+        const headingId = `${id}-${groupIdx}`
+
+        return (
+          <div
+            key={headingId}
+            className={cn(wide && 'col-span-2', groupIdx !== 0 && 'border-l border-overlay pl-2')}
+          >
+            {heading && (
+              <div
+                id={headingId}
+                className="font-mono tracking-wider text-foreground-lighter text-xs uppercase px-2 pt-2 pb-3 leading-none"
+              >
+                {heading.label}
+              </div>
+            )}
+            <ul
+              aria-labelledby={heading && headingId}
+              className={cn('grid gap-x-2', wide && 'grid-cols-2')}
+            >
+              {links.map((item) => (
+                <li key={item.href}>
+                  <NavigationMenuLink asChild active={item.href === pathname}>
+                    <MegaMenuLink item={item} active={item.href === pathname} />
+                  </NavigationMenuLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+const MegaMenuLink = React.forwardRef<
+  React.ElementRef<'a'>,
+  React.ComponentPropsWithoutRef<'a'> & { item: MenuGroups[number][number]; active: boolean }
+>(({ item, active, ...props }, ref) => (
+  <Link
+    {...props}
+    ref={ref}
+    href={item.href ?? '#'}
+    className={cn(
+      'group/menu-item flex items-start gap-3 rounded-md p-2 no-underline select-none !outline-none',
+      'hover:bg-overlay-hover focus-visible:ring-2 focus-visible:ring-foreground-lighter',
+      active && 'bg-overlay-hover'
+    )}
+  >
+    {item.icon && (
+      <MenuIconPicker
+        icon={item.icon}
+        className={cn(
+          'mt-0.5 shrink-0 text-foreground-lighter group-hover/menu-item:text-foreground',
+          active && 'text-foreground'
+        )}
+      />
+    )}
+    <span className="min-w-0 flex-1">
+      <span className="flex items-center gap-2 text-sm leading-5 text-foreground">
+        {item.label}
+        {item.community && <Badge>Community</Badge>}
+      </span>
+      {item.description && (
+        <span className="block text-xs leading-4 text-foreground-lighter">{item.description}</span>
+      )}
+    </span>
+  </Link>
+))
+
 const GlobalNavigationMenu: FC = () => {
   const activeLabel = useActiveMenuLabel(GLOBAL_MENU_ITEMS)
   const triggerClassName =
@@ -76,7 +167,9 @@ const GlobalNavigationMenu: FC = () => {
               section[0].menuItems ? (
                 <NavigationMenuItem
                   key={`desktop-docs-menu-section-${section[0].label}-${sectionIdx}`}
-                  className="text-sm relative h-full"
+                  // Not `relative`: the panel is placed against the whole menu, so
+                  // that every section opens in the same spot.
+                  className="text-sm h-full"
                 >
                   <NavigationMenuTrigger
                     className={cn(
@@ -91,40 +184,8 @@ const GlobalNavigationMenu: FC = () => {
                       section[0].label
                     )}
                   </NavigationMenuTrigger>
-                  <NavigationMenuContent className="absolute top-full left-0 mt-1 min-w-[14rem] max-h-[calc(100vh-4rem)] w-64 overflow-hidden overflow-y-auto rounded-md border border-overlay bg-overlay text-foreground-light shadow-md z-50">
-                    <div className="p-3 md:p-1">
-                      {section[0].menuItems?.map((menuItem, menuItemIndex) => (
-                        <Fragment
-                          key={`desktop-docs-menu-section-${menuItemIndex}-${menuItemIndex}`}
-                        >
-                          {menuItemIndex !== 0 && <MenubarSeparator className="bg-border-muted" />}
-                          {menuItem
-                            .filter((item) => item.enabled !== false)
-                            .map((item, itemIdx) =>
-                              !item.href ? (
-                                <div
-                                  key={`desktop-docs-menu-section-label-${item.label}-${itemIdx}`}
-                                  className="font-mono tracking-wider flex items-center text-foreground-muted text-xs uppercase rounded-md p-2 leading-none"
-                                >
-                                  {item.label}
-                                </div>
-                              ) : (
-                                <NavigationMenuLink
-                                  key={`desktop-docs-menu-section-label-${item.label}-${itemIdx}`}
-                                  asChild
-                                >
-                                  <MenuItem
-                                    href={item.href}
-                                    title={item.label}
-                                    community={item.community}
-                                    icon={item.icon}
-                                  />
-                                </NavigationMenuLink>
-                              )
-                            )}
-                        </Fragment>
-                      ))}
-                    </div>
+                  <NavigationMenuContent className="absolute top-full left-4 md:w-[min(56rem,calc(100vw-11rem))] max-h-[calc(100vh-4rem)] overflow-y-auto rounded-md border border-overlay bg-overlay text-foreground-light shadow-lg z-50">
+                    <MegaMenu groups={section[0].menuItems} />
                   </NavigationMenuContent>
                 </NavigationMenuItem>
               ) : (
@@ -186,6 +247,8 @@ export const MenuItem = React.forwardRef<
   )
 })
 
+MegaMenu.displayName = 'MegaMenu'
+MegaMenuLink.displayName = 'MegaMenuLink'
 GlobalNavigationMenu.displayName = 'GlobalNavigationMenu'
 MenuItem.displayName = 'MenuItem'
 

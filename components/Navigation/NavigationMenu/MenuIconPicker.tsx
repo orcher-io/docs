@@ -1,5 +1,5 @@
 // Derived from https://github.com/supabase/supabase; modified by The Orcher Authors. See NOTICE.
-import { Clock, Heart, Server, SquareStack, Telescope } from 'lucide-react'
+import { Clock, CodeXml, Heart, Server, SquareStack, Telescope } from 'lucide-react'
 
 import {
   IconBranching,
@@ -106,6 +106,8 @@ function getMenuIcon(menuKey: string, width: number = 16, height: number = 16, c
       return <Heart width={width} height={height} className={className} />
     case 'deployment':
       return <Server width={width} height={height} className={className} />
+    case 'code':
+      return <CodeXml width={width} height={height} className={className} />
     case 'cron':
       return <Clock width={width} height={height} className={className} />
     case 'queues':
