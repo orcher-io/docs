@@ -79,7 +79,8 @@ for id in $(orcher workflow list --type ticket-order --status failed --limit 500
   # Skip orders that someone has started again in the meantime
   [ "$(echo "$run" | jq -r .status)" = "FAILED" ] || continue
 
-  curl -X POST "http://localhost:8080/api/v1/executions/$(echo "$run" | jq -r .executionId)/reset" \
+  EXECUTION_ID=$(echo "$run" | jq -r .executionId)
+  curl -X POST http://localhost:8080/api/v1/executions/$EXECUTION_ID/reset \
     -H "Content-Type: application/json" \
     -d '{"targetEventId": 4, "reason": "The payment provider is back"}'
 done
