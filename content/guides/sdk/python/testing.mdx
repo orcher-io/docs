@@ -1,11 +1,11 @@
 ---
 id: python-testing
 title: Testing
-description: Test workflows with the Python SDK's in-memory environment, with mocked tasks, assertions on task calls and a test clock
+description: Test Python workflows in memory with mocked tasks, events and a clock you move yourself, and check that open runs still work with changed code
 sidebar_label: 'Testing'
 ---
 
-`orcher.testing.TestWorkflowEnvironment` runs a workflow in memory, with no engine and no worker. Every task the workflow calls is answered by a mock you set up by task name, the environment records the calls, and `ctx.sleep()` moves a test clock instead of waiting.
+`orcher.testing` runs a workflow in memory, with no engine and no worker. You decide what each task answers, you send the events, and you move the clock. A workflow that waits for three days is tested in milliseconds.
 
 The examples use [pytest](https://docs.pytest.org/) with [pytest-asyncio](https://pytest-asyncio.readthedocs.io/).
 
@@ -13,86 +13,108 @@ The examples use [pytest](https://docs.pytest.org/) with [pytest-asyncio](https:
 
 ## The workflow under test
 
-<$CodeSample path="python/testing/orders.py" region="workflow" />
+A food company gets a complaint about a jar of baby food. It stops the sale of that batch at once, and sends a sample to a laboratory. The laboratory has three days to answer. If the batch is dangerous, or if nobody knows, every shop has to clear its shelves:
 
-<$CodeSample path="python/testing/test_orders.py" region="imports" />
+<$CodeSample path="python/testing/recall.py" region="workflow" />
+
+The dangerous paths are the ones you hope never to see: no answer from the laboratory, or a laboratory that can't be reached. Tests are the place to try them.
 
 ---
 
 ## Mocking tasks
 
-Mock each task by its registered name. A task the workflow calls without a mock raises `ValueError`, so a fixture that mocks them all keeps each test short:
+Say what each task answers, by its registered name. A fixture that does this for all tasks keeps the tests short:
 
-<$CodeSample path="python/testing/test_orders.py" region="fixture" />
+<$CodeSample path="python/testing/test_recall.py" region="setup" />
 
-## Running a workflow
+- The input reaches the workflow as a worker would pass it: a dict becomes keyword arguments.
+- A task that the workflow calls without a mock raises `ValueError`.
+- `start_workflow` is typed for workflow classes only, so mypy needs the `type: ignore` when the workflow is a function.
 
-`execute_workflow` takes the workflow function (or class) and its input, which reaches the workflow as a worker would pass it: a dict is spread into keyword arguments. It returns the workflow's result, or raises what the workflow raised:
-
-<$CodeSample path="python/testing/test_orders.py" region="basic" />
+| Mock | The task |
+|---|---|
+| `.returns(value)` | Returns this on every call |
+| `.returns_sequence([a, b, error])` | Gives the next one on each call; an exception in the list is raised |
+| `.with_fn(function)` | Returns what your function makes of the input, which is one dict |
+| `.throws(error)` | Raises on every call |
+| `.returns_once_then(a, b)`, `.throws_once_then(error, b)` | Does the first thing once, then returns `b` |
 
 ---
 
-## Asserting on task calls
+## Events, queries and time
 
-Pass `TestWorkflowOptions(workflow_id=...)` to refer to the run afterwards. A mock receives the task's keyword arguments as one dict, which is what `assert_task_called_with` compares:
+`start_workflow` runs the workflow until it waits for something. Then the test plays the outside world: it asks for the status, lets two days pass, and sends the laboratory's answer:
 
-<$CodeSample path="python/testing/test_orders.py" region="assertions" />
+<$CodeSample path="python/testing/test_recall.py" region="event" />
 
-The other assertions are `assert_task_not_called(name)` and `assert_workflow_failed(workflow_id)`; `get_execution_trace(workflow_id)` returns everything recorded about a run.
+The next test sends nothing. The clock passes the deadline, and the workflow has to decide by itself:
+
+<$CodeSample path="python/testing/test_recall.py" region="deadline" />
+
+The child workflows ran too. They are registered with `@workflow`, so the environment runs their real code, and their tasks use the same mocks.
+
+`env.update_workflow(id, name, ...)` sends an update and `env.cancel_workflow(id)` cancels a run. `env.advance_time_to(datetime)` and `env.set_current_time(datetime)` set the clock to a date. `ctx.sleep()` moves the clock by itself, so a workflow that only sleeps needs no `advance_time`.
 
 ---
 
 ## Failures
 
-`.throws()` makes a mocked task raise. The exception reaches the workflow as raised, so a test can also cover a workflow that catches it:
+`execute_workflow` runs a workflow to its end, and returns its result or raises its error. Here the laboratory can't be reached:
 
-<$CodeSample path="python/testing/test_orders.py" region="failure" />
+<$CodeSample path="python/testing/test_recall.py" region="failure" />
 
-In the environment a mocked task is called once: there are no retries, and a failure is not turned into the `TaskError` a real worker raises after the retries are used up. A workflow that catches `TaskError` needs the mock to throw one to take that path.
-
----
-
-## Other mock strategies
-
-<$CodeSample path="python/testing/test_orders.py" region="strategies" />
-
-`MockTaskBuilder` also has `returns_once_then(first, rest)`, `throws_once_then(error, value)` and the aliases `resolves()` and `rejects()`.
+A mocked task is called once and is not retried. Its exception reaches the workflow as you gave it. A worker raises `TaskError` after the last attempt, so give the mock a `TaskError` to test how the workflow handles one.
 
 ---
 
-## Time
+## Assertions
 
-`ctx.sleep()` advances the environment's clock by its duration instead of waiting, so a workflow that sleeps for an hour finishes at once:
-
-<$CodeSample path="python/testing/test_orders.py" region="time" />
-
-`env.advance_time(ms)`, `env.advance_time_to(datetime)` and `env.set_current_time(datetime)` move the clock directly.
-
----
-
-## What the environment supports
-
-The workflow runs with a test context, not a `WorkflowContext`, and that context supports only part of the API:
-
-| Supported | Not supported |
+| Method | Fails unless |
 |---|---|
-| `execute_task`, `sleep`, `set_state`, `get_state(key)` (no default argument), `now()`, `is_replaying`, `workflow_id`, `workflow_type` | `execute`, `ctx.time`, `ctx.random`, `ctx.info`, events, child workflows, sessions, `restart_fresh`, queries and updates |
+| `env.assert_task_called(name, times=n)` | The task was called, `n` times if you say so |
+| `env.assert_task_called_with(name, input)` | A call had this input: the keyword arguments as one dict |
+| `env.assert_task_not_called(name)` | The task was never called |
+| `env.assert_workflow_completed(id)`, `env.assert_workflow_failed(id)` | The run ended this way |
+| `env.assert_state_equals(id, key, value)` | The run's state has this value |
 
-A workflow that uses the unsupported parts fails in the environment with `AttributeError` or `TypeError`. Test those workflows against a real engine instead: the [quickstart](/guides/getting-started/quickstart) starts one locally.
+`env.get_task_call_count(name)` returns the number of calls, and `env.get_execution_trace(id)` everything that was recorded about a run.
 
 ---
 
-## Testing task logic
+## Checking that open runs still replay
 
-A task is an ordinary function, so test its logic directly. Keep the logic in plain functions and the task a thin wrapper around them, so the tests need no `TaskContext`:
+A recall can be waiting for the laboratory while you release a new version of the code. The worker then [replays](/guides/core/journaling) the run with the new code, and that fails if the steps no longer match. A test can find this before the release.
 
-<$CodeSample path="python/testing/pricing.py" region="logic" />
+First save the histories of the open runs with the [CLI](/guides/sdk/cli/workflows):
+
+```bash
+orcher workflow export --type recall --out histories
+```
+
+Then replay them with the code you are about to release:
+
+<$CodeSample path="python/testing/test_replay.py" region="replay" />
+
+No task runs, and no engine is needed. If a run doesn't replay, the test names the step and says what changed. Histories hold the inputs and results of real runs, so keep them only where that data may be stored. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow that has open runs.
+
+---
+
+## Testing a task
+
+A task is an ordinary function that also takes a `TaskContext`. Keep its logic in plain functions, and test those without a context. Test the calls to other systems against a test version of each system.
+
+---
+
+## What the environment doesn't cover
+
+- **Retries and timeouts of tasks.** A mock answers once, at once.
+- **Replay while the test runs.** The workflow's code runs one time from start to end. Code that isn't deterministic passes here, and is found by the replay test above.
+- **The worker's setup**: its queue, its connection and its options. For that, run a worker against a [local engine](/guides/local-development/getting-started).
 
 ---
 
 ## Next steps
 
 - [Workflows](/guides/sdk/python/workflows): what the workflows under test can do
-- [Tasks](/guides/sdk/python/tasks): task design for testability
+- [Tasks](/guides/sdk/python/tasks): retries and errors
 - [Patterns](/guides/sdk/python/patterns): workflows worth testing
