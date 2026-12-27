@@ -15,26 +15,22 @@ One claim, but it needs three kinds of machines:
 
 A **task queue** is how you say that. It's a named line of work, such as `claims`, `gpu` or `payments`. Each run waits in one of them, and each worker takes work from one of them.
 
-<StepsDiagram
-  label="One claim uses three task queues, and each queue has its own workers"
-  columns={[
-    {
-      title: 'claims',
-      steps: [
-        { title: 'settle_claim', note: 'claim and letter', code: true },
-      ],
-      end: 'ordinary',
-    },
-    {
-      title: 'gpu',
-      steps: [{ title: 'estimate_damage', note: 'reads the photos', code: true }],
-      end: 'graphics card',
-    },
-    {
-      title: 'payments',
-      steps: [{ title: 'pay_claim', note: 'the bank pays', code: true }],
-      end: 'bank network',
-    },
+<PartsDiagram
+  label="The workflow settle_claim runs on ordinary machines. Through the queue gpu it starts estimate_damage on a machine with a graphics card, and gets the damage back. Through the queue payments it starts pay_claim in the bank network, and hears that the claim is paid."
+  parts={[
+    { over: 'queue: gpu', title: 'estimate_damage', note: 'graphics card', code: true },
+    { over: 'queue: claims', title: 'settle_claim', note: 'ordinary machine', code: true },
+    { over: 'queue: payments', title: 'pay_claim', note: 'payments network', code: true },
+  ]}
+  links={[
+    [
+      { text: 'the claim number', to: 'left' },
+      { text: 'the damage', to: 'right' },
+    ],
+    [
+      { text: 'the amount', to: 'right' },
+      { text: 'paid', to: 'left' },
+    ],
   ]}
 />
 

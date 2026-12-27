@@ -32,6 +32,7 @@ import { GlassPanel } from 'ui-patterns/GlassPanel'
 import { IconPanel } from 'ui-patterns/IconPanel'
 import { GlassPanelWithIconPicker } from '~/features/ui/GlassPanelWithIconPicker'
 import SystemDiagram from '~/components/Diagrams/SystemDiagram'
+import PartsDiagram from '~/components/Diagrams/PartsDiagram'
 import RunCrashDiagram from '~/components/Diagrams/RunCrashDiagram'
 import { RoutingDiagram, StatesDiagram } from '~/components/Diagrams/StatesDiagram'
 import { FanOutDiagram, StepsDiagram } from '~/components/Diagrams/StaticDiagrams'
@@ -117,6 +118,7 @@ const components = {
   IconMessageSquare: MessageSquare,
   IconPanel,
   ReplayTimeline,
+  PartsDiagram,
   RunCrashDiagram,
   SystemDiagram,
   StepsDiagram,
