@@ -2,7 +2,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { usePathname } from 'next/navigation'
+import { useCurrentPath } from '~/hooks/useCurrentPath'
 import { memo, type PropsWithChildren, type ReactNode, useEffect } from 'react'
 // End of third-party imports
 
@@ -229,7 +229,7 @@ function SidebarSkeleton({
   hideSideNav,
   additionalNavItems,
 }: SkeletonProps) {
-  const pathname = usePathname()
+  const pathname = useCurrentPath()
   const menuId = _menuId ?? getMenuId(pathname)
 
   const mobileMenuOpen = useMenuMobileOpen()

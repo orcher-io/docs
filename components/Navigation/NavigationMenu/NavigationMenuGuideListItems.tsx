@@ -1,12 +1,12 @@
 // Derived from https://github.com/supabase/supabase; modified by The Orcher Authors. See NOTICE.
 import * as Accordion from '@radix-ui/react-accordion'
-import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { ChevronDown } from 'lucide-react'
 import Image from 'next/legacy/image'
 import Link from 'next/link'
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
+import { useCurrentPath } from '~/hooks/useCurrentPath'
 import MenuIconPicker from './MenuIconPicker'
 
 const HeaderLink = React.memo(function HeaderLink(props: {
@@ -14,7 +14,7 @@ const HeaderLink = React.memo(function HeaderLink(props: {
   id: string
   url: string
 }) {
-  const pathname = usePathname()
+  const pathname = useCurrentPath()
 
   return (
     <span
@@ -30,13 +30,19 @@ const HeaderLink = React.memo(function HeaderLink(props: {
 })
 
 const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any) {
-  const pathname = usePathname()
+  const pathname = useCurrentPath()
   const { resolvedTheme } = useTheme()
   const activeItem = props.subItem.url === pathname
   const activeItemRef = useRef<HTMLLIElement>(null)
 
   const isChildActive =
     props.subItem.items && props.subItem.items.some((child: any) => child.url === pathname)
+
+  // Open the group of the current page, also when a link in the text led here
+  const [openItem, setOpenItem] = useState<string>(isChildActive ? props.subItem.url : '')
+  useEffect(() => {
+    if (isChildActive) setOpenItem(props.subItem.url)
+  }, [isChildActive, props.subItem.url])
 
   const LinkContainer = (props) => {
     const isExternal = props.url.startsWith('https://')
@@ -45,6 +51,7 @@ const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any
       <Link
         href={props.url}
         className={props.className}
+        aria-current={props.active ? 'page' : undefined}
         target={isExternal ? '_blank' : undefined}
         rel={isExternal ? 'noopener noreferrer' : undefined}
       >
@@ -54,14 +61,13 @@ const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any
   }
 
   useEffect(() => {
-    // scroll to active item
-    if (activeItem && activeItemRef.current) {
-      // this is a hack, but seems a common one on Stackoverflow
-      setTimeout(() => {
-        activeItemRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      }, 0)
-    }
-  })
+    if (!activeItem && !isChildActive) return
+    // A group has to be open before its item has a place to scroll to
+    const timer = setTimeout(() => {
+      activeItemRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [activeItem, isChildActive, pathname])
   return (
     <>
       {props.subItemIndex === 0 && (
@@ -77,15 +83,16 @@ const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any
           collapsible
           type="single"
           className="space-y-0.5"
-          defaultValue={isChildActive ? props.subItem.url : undefined}
+          value={openItem}
+          onValueChange={setOpenItem}
         >
           <Accordion.Item key={props.subItem.url || props.subItem.name} value={props.subItem.url}>
             <Accordion.Trigger
               className={[
                 'flex items-center gap-2 w-full',
                 'cursor-pointer transition text-sm',
-                activeItem
-                  ? 'text-brand-link font-medium'
+                isChildActive
+                  ? 'text-foreground font-medium'
                   : 'hover:text-foreground text-foreground-lighter',
               ].join(' ')}
             >
@@ -109,13 +116,17 @@ const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any
                 .filter((subItem) => subItem.enabled !== false)
                 .map((subSubItem) => {
                   return (
-                    <li key={`${props.subItem.name}-${subSubItem.url}`}>
+                    <li
+                      key={`${props.subItem.name}-${subSubItem.url}`}
+                      ref={subSubItem.url === pathname ? activeItemRef : null}
+                    >
                       <Link
                         href={`${subSubItem.url}`}
+                        aria-current={subSubItem.url === pathname ? 'page' : undefined}
                         className={[
                           'cursor-pointer transition text-sm',
                           subSubItem.url === pathname
-                            ? 'text-brand-link'
+                            ? 'text-brand-link font-medium'
                             : 'hover:text-brand-link text-foreground-lighter',
                         ].join(' ')}
                       >
@@ -131,6 +142,7 @@ const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any
         <li key={props.subItem.name} ref={activeItem ? activeItemRef : null}>
           <LinkContainer
             url={props.subItem.url}
+            active={activeItem}
             className={[
               'flex items-center gap-2',
               'cursor-pointer transition text-sm',
@@ -159,16 +171,17 @@ const ContentAccordionLink = React.memo(function ContentAccordionLink(props: any
 })
 
 const ContentLink = React.memo(function ContentLink(props: any) {
-  const pathname = usePathname()
+  const pathname = useCurrentPath()
 
   return (
     <li className="mb-1.5">
       <Link
         href={props.url}
+        aria-current={props.url === pathname ? 'page' : undefined}
         className={[
           'cursor-pointer transition text-sm',
           props.url === pathname
-            ? 'text-brand-link'
+            ? 'text-brand-link font-medium'
             : 'hover:text-foreground text-foreground-lighter',
         ].join(' ')}
       >
