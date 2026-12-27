@@ -11,22 +11,22 @@ Then a developer releases a fix. One of the machines dies. And the engine restar
 
 This works because **a worker keeps nothing that you need**. After each step, the engine saves the result in its database. If a worker is gone, another one asks for the work, and goes on after the last saved step.
 
-<StepsDiagram
-  label="The first worker dies after the restaurant was told, and the second one goes on from there"
-  columns={[
-    {
-      title: 'Worker 1',
-      steps: [
-        { title: 'pay_meal', note: 'saved', code: true },
-        { title: 'tell_restaurant', note: 'saved', code: true },
-      ],
-      end: 'machine dies',
-    },
-    {
-      title: 'Worker 2',
-      steps: [{ title: 'send_courier', note: 'goes on from here', code: true }],
-      end: 'delivered',
-    },
+<PartsDiagram
+  label="Worker 1 reports to the engine that the meal is paid and the restaurant knows about it, and then its machine dies. The engine has saved both steps, and gives the next one, send_courier, to worker 2."
+  parts={[
+    { title: 'Worker 1', note: 'its machine dies', tone: 'failed' },
+    { title: 'Engine', note: 'saved both steps' },
+    { title: 'Worker 2', note: 'goes on from there' },
+  ]}
+  links={[
+    [
+      { text: 'pay_meal done', to: 'right' },
+      { text: 'tell_restaurant done', to: 'right' },
+    ],
+    [
+      { text: 'run send_courier', to: 'right' },
+      { text: 'send_courier done', to: 'left' },
+    ],
   ]}
 />
 

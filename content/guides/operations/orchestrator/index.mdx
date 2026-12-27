@@ -14,24 +14,22 @@ A company puts solar panels on roofs. One order takes two months:
 
 Somebody has to remember where each order is, start the next step at the right time, and notice when a step got stuck. **That is the engine.** You also meet it as the orchestrator, because its program is called `orchestrator`.
 
-<StepsDiagram
-  label="A worker checks the roof, the engine decides what comes next, and the database keeps both"
-  columns={[
-    {
-      title: 'Your worker',
-      steps: [{ title: 'check_roof', note: 'does the work', code: true }],
-      end: 'roof is fine',
-    },
-    {
-      title: 'Engine',
-      steps: [{ title: "What's next?", note: 'wait for the permit' }],
-      end: 'saves both',
-    },
-    {
-      title: 'Database',
-      steps: [{ title: 'Order 83', note: 'every step so far' }],
-      end: 'remembers',
-    },
+<PartsDiagram
+  label="The engine is in the middle. It gives your worker the step to check the roof, and the worker answers that the roof is fine. The engine saves each step in the database, and reads there what comes next."
+  parts={[
+    { title: 'Your worker', note: 'runs your code' },
+    { title: 'Engine', note: "decides what's next" },
+    { title: 'Database', note: 'remembers every step' },
+  ]}
+  links={[
+    [
+      { text: 'check the roof', to: 'left' },
+      { text: 'the roof is fine', to: 'right' },
+    ],
+    [
+      { text: 'saves each step', to: 'right' },
+      { text: 'what is done so far', to: 'left' },
+    ],
   ]}
 />
 
