@@ -15,7 +15,7 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 
 - `ctx.createSession(options)` waits for a worker of the workflow's queue that has room, and returns a `SessionContext`. If none has room in time, it throws a `TaskFailedException`.
 - `session.executeTask(task, input)` is `ctx.executeTask`, on the session's worker. The same options are chained on it.
-- The end of the `try` completes the session, which makes room on the worker for another, also when the workflow fails. `session.complete()` does it earlier. Tasks called on the session after that fail.
+- The end of the `try` completes the session, which makes room on the worker for another. When the workflow itself fails, that isn't sent, and the session stays open until its `executionTimeout`. `session.complete()` does it earlier. Tasks called on the session after that fail.
 
 ---
 
@@ -24,11 +24,11 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 | Method | Default | Description |
 |-------|---------|-------------|
 | `creationTimeout` | 30 seconds | How long to wait for a worker with room |
-| `executionTimeout` | 10 minutes | How long the session may last. Its worker closes it then, even if its tasks still run. |
-| `maxConcurrentTasks` | 1 | How many of the session's tasks may run at once |
-| `heartbeatInterval` | 5 seconds | How often the session's worker says it is alive |
+| `executionTimeout` | 10 minutes | How long the session may last. Then its worker closes it. A task that is already running may finish. |
+| `maxConcurrentTasks` | 1 | Sent to the worker, but not enforced |
+| `heartbeatInterval` | 5 seconds | Sent to the worker, but not used |
 
-Set `executionTimeout` above the time that all the session's tasks can take together, retries included.
+Set `executionTimeout` above the time that all the session's tasks can take together, retries included. It is also how long the session of a workflow that fails keeps its place on the worker, so don't set it much higher.
 
 ---
 
@@ -51,7 +51,7 @@ Each worker holds at most `maxSessions` sessions at once, 10 by default ([Worker
 
 ## When the Session's Worker Dies
 
-A session isn't moved to another worker, because what it was for, a file or a loaded model, is gone with the first. Its tasks wait for a worker that no longer exists. Give them a `queueTimeout`, and start over on a new session, a limited number of times:
+A session isn't moved to another worker, because what it was for, a file or a loaded model, is gone with the first. A task that was running fails as lost once its heartbeat timeout passes. A task sent after that waits for a worker that no longer exists. Give the tasks a `queueTimeout`, and start over on a new session, a limited number of times:
 
 <$CodeSample path="java/sessions/src/Sessions.java" region="recover" />
 

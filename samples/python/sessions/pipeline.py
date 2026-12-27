@@ -31,33 +31,33 @@ async def upload(ctx: TaskContext, path: str) -> str:
 
 # [start:workflow]
 @workflow(name="transcode-video")
-async def transcode_video(ctx: WorkflowContext, url: str) -> str:
+async def transcode_video(ctx: WorkflowContext, url: str) -> dict[str, str]:
     session = await ctx.create_session(
-        SessionOptions(creation_timeout=timedelta(seconds=30))
+        SessionOptions(execution_timeout=timedelta(hours=2))
     )
 
     try:
         local = await session.execute_task(download, url=url)
         output = await session.execute_task(transcode, path=local)
         link: str = await session.execute_task(upload, path=output)
-    except Exception:
-        # Not `finally`: that would also run each time the workflow suspends.
+    except TaskError as error:
+        # Return the failure: raising it would leave the session open.
         session.complete()
-        raise
+        return {"error": str(error)}
 
-    session.complete()  # frees the worker's session slot
-    return link
+    session.complete()  # makes room on the worker for another session
+    return {"link": link}
 # [end:workflow]
 
 
 # [start:retry]
 @workflow(name="transcode-video-retrying")
-async def transcode_video_retrying(ctx: WorkflowContext, url: str) -> str:
+async def transcode_video_retrying(ctx: WorkflowContext, url: str) -> dict[str, str]:
     for _ in range(3):
         try:
             session = await ctx.create_session()
         except TaskError:
-            # No worker had a free session slot. Wait, then ask again.
+            # No worker had room for a session. Wait, then ask again.
             await ctx.sleep(timedelta(seconds=30))
             continue
         # If the session's worker stops, its queue is never polled again:
@@ -71,8 +71,8 @@ async def transcode_video_retrying(ctx: WorkflowContext, url: str) -> str:
             session.complete()
             continue  # start over in a new session
         session.complete()
-        return link
-    raise RuntimeError("could not finish in a session")
+        return {"link": link}
+    return {"error": "could not finish in a session"}
 # [end:retry]
 
 
