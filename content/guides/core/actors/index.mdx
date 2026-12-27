@@ -140,7 +140,7 @@ We tried it with 150 parcels for one empty station, and asked twice for each, al
 | **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
 | **An engine stops or restarts, and you run several.** | For a moment, two operations on one key can overlap, and a change that was already confirmed can be lost. That is rare. More often, many stations answer nobody for a while, up to 5 minutes. |
 
-The last one is a known problem, seen in engine 0.7.20 with several engines. We haven't tested a single one. Until it is fixed, don't keep money, or anything else you can't afford to lose, only in an actor. Keep it in your own database.
+The last one is a known problem, seen in engines 0.7.20 and 0.7.21 when several run. We haven't tested a single one. Until it is fixed, don't keep money, or anything else you can't afford to lose, only in an actor. Keep it in your own database.
 
 Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
 
