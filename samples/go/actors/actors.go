@@ -55,7 +55,7 @@ var Profile = orcher.Actor("Profile")
 var Rename = Profile.Operation[string, bool]("rename", nil)
 
 func rename(ctx context.Context, client *orcher.Client) (bool, error) {
-	return client.Actor(Profile, "user-42").Invoke(ctx, Rename, "Ada")
+	return client.Actor(Profile, "user-42").Invoke(ctx, Rename, "Maria")
 }
 
 // [end:elsewhere]

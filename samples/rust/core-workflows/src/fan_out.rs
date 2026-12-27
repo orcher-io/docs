@@ -11,7 +11,7 @@ struct Account {
 #[task(retry = 10)]
 async fn list_customers(_ctx: TaskContext, _month: String) -> Result<Vec<String>> {
     // Read the IDs of the customers to bill from your database.
-    Ok(["ada", "bob", "eve", "kim", "no-money"]
+    Ok(["maria", "daniel", "sofia", "kim", "no-money"]
         .map(String::from)
         .to_vec())
 }

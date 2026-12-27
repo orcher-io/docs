@@ -8,7 +8,7 @@ from orcher import TaskContext, TaskError, WorkflowContext, task, workflow
 @task(name="list_customers", retry=10)
 async def list_customers(ctx: TaskContext, month: str) -> list[str]:
     # Read the IDs of the customers to bill from your database.
-    return ["ada", "bob", "eve", "kim", "no-money"]
+    return ["maria", "daniel", "sofia", "kim", "no-money"]
 
 
 @task(name="create_invoice", retry=10)

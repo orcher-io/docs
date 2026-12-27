@@ -25,7 +25,7 @@ pub async fn send_decision(client: &Client, workflow_id: &str) -> Result<()> {
     let handle = client.get_workflow_handle(workflow_id).await?;
     let decision = Decision {
         approved: true,
-        by: "ada".to_string(),
+        by: "maria".to_string(),
     };
     handle.send_event("decision", decision).await?;
     Ok(())

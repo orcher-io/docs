@@ -10,7 +10,7 @@ async function main(): Promise<void> {
     workflowType: 'process_order',
     workflowId: 'order-42',
     taskQueue: 'orders',
-    args: [{ orderId: '42', email: 'ada@example.com' }],
+    args: [{ orderId: '42', email: 'maria@example.com' }],
   });
 
   console.log(`charged: ${await handle.result()}`);

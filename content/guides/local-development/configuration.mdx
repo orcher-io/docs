@@ -78,7 +78,7 @@ Workers that poll the same task queue in the same namespace share its work, whoe
 A different task queue needs nothing set up. Start the worker and the workflow with the same name:
 
 ```bash
-export ORCHER_TASK_QUEUE=welcome-ada
+export ORCHER_TASK_QUEUE=welcome-maria
 ```
 
 A namespace has to exist before a worker can poll it. Until it does, the worker logs `Namespace 'dev' does not exist or is not active` and keeps retrying. Create it once:

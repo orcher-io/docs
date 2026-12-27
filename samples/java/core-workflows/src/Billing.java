@@ -16,7 +16,7 @@ public class Billing {
     @Task(retry = 10)
     static List<String> listCustomers(TaskContext ctx, String month) {
         // Read the IDs of the customers to bill from your database.
-        return List.of("ada", "bob", "eve", "kim", "no-money");
+        return List.of("maria", "daniel", "sofia", "kim", "no-money");
     }
 
     @Task(retry = 10)

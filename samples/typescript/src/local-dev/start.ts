@@ -23,7 +23,7 @@ export async function runWelcome(email: string): Promise<string> {
 // [end:client]
 
 if (require.main === module) {
-  runWelcome(process.argv[2] ?? 'ada@example.com')
+  runWelcome(process.argv[2] ?? 'maria@example.com')
     .then((result) => console.log(result))
     .catch((err) => {
       console.error(err);

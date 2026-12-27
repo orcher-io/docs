@@ -5,7 +5,7 @@ import { it } from 'node:test';
 import { receiptText } from './receipts';
 
 it('shows the amount in dollars', () => {
-  assert.equal(receiptText('Ada', 1205), 'Thanks, Ada. You paid $12.05.');
+  assert.equal(receiptText('Maria', 1205), 'Thanks, Maria. You paid $12.05.');
 });
 // [end:logic]
 
@@ -17,10 +17,10 @@ it('returns the message ID', async () => {
   const env = await TestWorkflowEnvironment.create();
   env.mockTask('send_receipt').returns('msg_test');
 
-  const result = await env.executeWorkflow(finishOrder, { name: 'Ada', cents: 1205 });
+  const result = await env.executeWorkflow(finishOrder, { name: 'Maria', cents: 1205 });
 
   assert.equal(result, 'done, msg_test');
-  env.assertTaskCalledWith('send_receipt', { name: 'Ada', cents: 1205 });
+  env.assertTaskCalledWith('send_receipt', { name: 'Maria', cents: 1205 });
   await env.cleanup();
 });
 // [end:workflow]

@@ -45,7 +45,7 @@ var ProcessOrder = orcher.Workflow("process_order",
 
 // [start:start]
 func startOrder(ctx context.Context, client *orcher.Client) error {
-	handle, err := client.StartWorkflow(ctx, ProcessOrder, Order{ID: "42", Email: "ada@example.com"},
+	handle, err := client.StartWorkflow(ctx, ProcessOrder, Order{ID: "42", Email: "maria@example.com"},
 		orcher.StartWorkflowOptions{WorkflowID: "order-42", TaskQueue: "orders"})
 	if err != nil {
 		return err
