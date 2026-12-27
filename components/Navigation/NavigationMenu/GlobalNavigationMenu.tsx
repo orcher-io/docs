@@ -184,7 +184,7 @@ const GlobalNavigationMenu: FC = () => {
                       section[0].label
                     )}
                   </NavigationMenuTrigger>
-                  <NavigationMenuContent className="absolute top-full left-4 md:w-[min(56rem,calc(100vw-11rem))] max-h-[calc(100vh-4rem)] overflow-y-auto rounded-md border border-overlay bg-overlay text-foreground-light shadow-lg z-50">
+                  <NavigationMenuContent className="absolute top-full left-4 md:w-[min(56rem,calc(100vw-11rem))] max-h-[calc(100vh-4rem)] overflow-y-auto rounded-md border border-overlay bg-background text-foreground-light shadow-lg z-50">
                     <MegaMenu groups={section[0].menuItems} />
                   </NavigationMenuContent>
                 </NavigationMenuItem>
