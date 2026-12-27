@@ -54,7 +54,7 @@ ORCHER_PG_MAX_CONNECTIONS=20
 
 - **The name must be different on each engine**, and stay the same after a restart. The name of the machine is a good one.
 - **Don't forget the address.** Without it, the engine warns in its log that `owner forwarding is OFF`.
-- **Count the connections.** Three engines with 20 each use 60. PostgreSQL allows 100, unless you [change it](/guides/operations/storage#connections). Don't give an engine fewer than 14. With 8, our engines blocked themselves under load and stood still.
+- **Count the connections.** Each engine opens up to 9 more than this number, so three engines with 20 can use 87. PostgreSQL allows 100, unless you [change it](/guides/operations/storage#connections).
 
 ### 2. Put a load balancer in front
 
