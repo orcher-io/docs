@@ -6,7 +6,7 @@
 
 .orx.orxd {
   --edge: #6c797c;
-  // The frame is thinner and softer than the lines inside it. It is a shadow,
+  // The frame is as thin and soft as the boxes inside it. It is a shadow,
   // because a browser may round a border under one pixel up to a full one.
   box-shadow: 0 0 0 0.5px var(--line-2);
   background: var(--panel);
@@ -31,7 +31,7 @@
   }
 
   // boxes
-  .b rect { fill: var(--bg); stroke: var(--edge); stroke-width: 0.4; }
+  .b rect { fill: var(--bg); stroke: var(--line-2); stroke-width: 0.5; }
   .b text { fill: var(--fg); font: 400 14px var(--font-rubik), sans-serif; }
   .b text.m { fill: var(--fg-3); font: 400 10.5px var(--font-jetbrains-mono), monospace; letter-spacing: 0.3px; }
   .b text.n { fill: var(--fg-3); font: 500 10.5px var(--font-jetbrains-mono), monospace; }
@@ -41,7 +41,7 @@
   .b.accent rect { stroke: var(--cyan); }
   .b.failed rect { stroke: var(--red); fill: color-mix(in srgb, var(--red) 8%, var(--bg)); }
   .b.failed text.mk, .b.failed.end text.t { fill: var(--red); }
-  .b.failed.end rect { stroke: var(--edge); fill: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
+  .b.failed.end rect { stroke: var(--line-2); fill: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
   .b.undo rect, .b.quiet rect { stroke-dasharray: 4 3; }
   .b.quiet text.t { fill: var(--fg-3); }
 
@@ -54,7 +54,7 @@
 
   // labels
   .lab text { fill: var(--fg-2); font: 400 11px var(--font-jetbrains-mono), monospace; }
-  .lab rect { fill: var(--panel); stroke: var(--edge); stroke-width: 0.4; }
+  .lab rect { fill: var(--panel); stroke: var(--line-2); stroke-width: 0.5; }
   .lab.accent text { fill: var(--cyan); }
   .lab.failed text { fill: var(--red); }
   .lab.quiet text { fill: var(--fg-3); }
