@@ -6,8 +6,9 @@
 
 .orx.orxd {
   --edge: #6c797c;
-  // Softer than the lines inside, so the frame never outweighs the picture
-  border: 0.5px solid var(--line-2);
+  // The frame is thinner and softer than the lines inside it. It is a shadow,
+  // because a browser may round a border under one pixel up to a full one.
+  box-shadow: 0 0 0 0.5px var(--line-2);
   background: var(--panel);
   // 20px at the sides leaves the 760px canvas unscaled in the docs column
   padding: 32px 20px 24px;
