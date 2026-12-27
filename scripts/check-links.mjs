@@ -21,6 +21,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { movedPages } from '../lib/moved-pages.mjs'
 import { GUIDES, ROOT, guidePages, headingsOf, stripFences, walk } from './lib/guides.mjs'
 
 const PUBLIC = join(ROOT, 'public')
@@ -150,11 +151,23 @@ for (const dir of CODE_DIRS) {
   }
 }
 
+// Guides that moved: the new address is a page, and the old one no longer is.
+const moved = movedPages()
+for (const [from, to] of moved) {
+  const [path, anchor] = to.split('#')
+  const file = pages.get(path)
+  let problem = ''
+  if (!file) problem = `leads to ${to}, which is not a page`
+  else if (anchor && !headingsOf(readFileSync(file, 'utf-8')).some((h) => h.slug === anchor)) problem = `leads to ${to}, which has no such heading`
+  else if (pages.has(from)) problem = 'is listed as moved, but still has a page'
+  if (problem) problems.push({ file: join('lib', 'moved-pages.mjs'), line: 1, link: from, problem })
+}
+
 if (!quiet || problems.length) {
   for (const p of problems) console.log(`${p.file}:${p.line}  ${p.link}  — ${p.problem}`)
 }
 console.log(
   `\ncheck-links: ${pages.size} pages, ${mdxFiles} MDX + ${codeFiles} code files, ` +
-    `${checked} internal links checked, ${problems.length} problem(s)`
+    `${checked} internal links and ${moved.length} old addresses checked, ${problems.length} problem(s)`
 )
 process.exit(problems.length ? 1 : 0)
