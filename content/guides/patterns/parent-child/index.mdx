@@ -31,8 +31,8 @@ You could write this as one very large workflow. It is easier to give each fligh
       down: ['starts each passenger', 'sends the new flight'],
       up: 'flying or refunded',
       boxes: [
-        { title: 'Ada', note: '1 workflow' },
-        { title: 'Bob', note: '1 workflow' },
+        { title: 'Maria', note: '1 workflow' },
+        { title: 'Daniel', note: '1 workflow' },
         { title: '148 more passengers', note: '148 workflows', rest: true },
       ],
     },
@@ -156,11 +156,11 @@ Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samp
 
 ## Help one passenger by hand
 
-Every child is a normal workflow, so you can look at it, send it an event or cancel it on its own. Bob calls the service desk and wants his money back:
+Every child is a normal workflow, so you can look at it, send it an event or cancel it on its own. Daniel calls the service desk and wants his money back:
 
 ```bash
-orcher workflow get OR12-bob
-orcher workflow event OR12-bob answer --payload '"refund"'
+orcher workflow get OR12-daniel
+orcher workflow event OR12-daniel answer --payload '"refund"'
 ```
 
 And this shows all the passengers who are still waiting:

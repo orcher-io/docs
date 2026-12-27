@@ -13,7 +13,7 @@ export const listBookings = task({
   retryPolicy: { maxAttempts: 10 },
   execute: async (_ctx: TaskContext, flight: string): Promise<string[]> => {
     // Read them from your booking system.
-    return ['ada', 'bob', 'eve', 'no-phone'].map((name) => `${flight}-${name}`);
+    return ['maria', 'daniel', 'sofia', 'no-phone'].map((name) => `${flight}-${name}`);
   },
 });
 

@@ -15,7 +15,7 @@ public class Flights {
     @Task(retry = 10)
     static List<String> listBookings(TaskContext ctx, String flight) {
         // Read them from your booking system.
-        return Stream.of("ada", "bob", "eve", "no-phone").map(n -> flight + "-" + n).toList();
+        return Stream.of("maria", "daniel", "sofia", "no-phone").map(n -> flight + "-" + n).toList();
     }
 
     @Task(retry = 10)

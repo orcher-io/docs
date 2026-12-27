@@ -8,7 +8,7 @@ from orcher import TaskContext, WorkflowContext, WorkflowError, task, workflow
 @task(name="list_bookings", retry=10)
 async def list_bookings(ctx: TaskContext, flight: str) -> list[str]:
     # Read them from your booking system.
-    return [f"{flight}-ada", f"{flight}-bob", f"{flight}-eve", f"{flight}-no-phone"]
+    return [f"{flight}-maria", f"{flight}-daniel", f"{flight}-sofia", f"{flight}-no-phone"]
 
 
 @task(name="find_plane", retry=10)

@@ -14,7 +14,7 @@ import (
 var ListBookings = orcher.Task("list_bookings",
 	func(ctx orcher.TaskContext, flight string) ([]string, error) {
 		// Read them from your booking system.
-		return []string{flight + "-ada", flight + "-bob", flight + "-eve", flight + "-no-phone"}, nil
+		return []string{flight + "-maria", flight + "-daniel", flight + "-sofia", flight + "-no-phone"}, nil
 	}).Retry(10)
 
 var FindPlane = orcher.Task("find_plane",
