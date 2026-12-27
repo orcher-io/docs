@@ -1,7 +1,5 @@
 """A parcel locker station as an actor: content/guides/core/actors/index.mdx."""
 
-from datetime import timedelta
-
 from orcher import (
     Client,
     ClientConfig,
@@ -51,7 +49,7 @@ class LockerStation:
 # [start:call]
 async def deliver(client: Client, parcel: str) -> int:
     station = client.actor(LockerStation, "oslo-central-17")
-    door: int = await station.invoke("assign", parcel, timeout=timedelta(seconds=10))
+    door: int = await station.invoke("assign", parcel)
     return door
 # [end:call]
 

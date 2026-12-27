@@ -16,7 +16,7 @@ class ShoppingCart:
         await ctx.state.set("items", items)
         return len(items)
 
-    @operation(mode=OperationMode.SHARED, timeout=5.0)
+    @operation(mode=OperationMode.SHARED)
     async def total(self, ctx: SharedActorContext) -> float:
         items: list[dict[str, Any]] = await ctx.state.get("items") or []
         return sum(float(item["price"]) for item in items)
