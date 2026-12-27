@@ -72,7 +72,8 @@ A client certificate without its key, or PEM that doesn't parse, makes `Client::
 | `with_workflow_id(id)` | Your own id; generated when unset |
 | `with_namespace(name)` | Start in this namespace instead of the client's |
 | `with_workflow_execution_timeout(duration)` | Deadline for the whole execution ([below](#execution-deadline)) |
-| `with_workflow_run_timeout(duration)` | Limit on a single run |
+| `with_workflow_run_timeout(duration)` | Limit on one run. A retry or a fresh restart gets the full time again |
+| `with_workflow_task_timeout(duration)` | How long a worker may take to answer for one step of the workflow's code, before another worker gets it |
 | `with_id_reuse_policy(policy)` | What to do if the id is already in use ([below](#duplicate-starts-and-id-reuse)) |
 | `with_retry_policy(policy)` | Retry a failed workflow as a fresh run ([below](#retrying-a-workflow)) |
 | `with_cron_schedule(expr)` | Create a schedule instead of a run ([below](#cron-schedules)) |

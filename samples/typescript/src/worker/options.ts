@@ -65,6 +65,21 @@ export async function compiledAutoDiscover(): Promise<Worker> {
   return worker;
 }
 
+export async function withLimits(): Promise<Worker> {
+  // [start:limits]
+  const worker = new Worker({
+    serverUrl: 'http://localhost:50051',
+    namespace: 'default',
+    taskQueue: 'scans',
+    maxConcurrentTasks: 20,
+    // Take no new work above 3 GiB of memory or 90% of the machine's CPU.
+    pressureLimits: { maxMemoryBytes: 3 * 1024 ** 3, maxCpu: 0.9 },
+  });
+  await worker.run();
+  // [end:limits]
+  return worker;
+}
+
 export async function withApiKey(): Promise<Worker> {
   // [start:api-key]
   // The builder has no apiKey or tls setter; pass them to the constructor.
