@@ -2,7 +2,16 @@
 
 from datetime import timedelta
 
-from orcher import Client, actor, operation
+from orcher import (
+    Client,
+    ClientConfig,
+    TaskContext,
+    WorkflowContext,
+    actor,
+    operation,
+    task,
+    workflow,
+)
 from orcher.actor import ActorContext, OperationMode, SharedActorContext
 
 # [start:define]
@@ -45,3 +54,37 @@ async def deliver(client: Client, parcel: str) -> int:
     door: int = await station.invoke("assign", parcel, timeout=timedelta(seconds=10))
     return door
 # [end:call]
+
+
+# [start:state]
+@actor(name="LockerRepairs")
+class LockerRepairs:
+    @operation()
+    async def report(self, ctx: ActorContext, door: int, problem: str) -> None:
+        await ctx.state.set(f"door:{door}", problem)
+
+    @operation()
+    async def repaired(self, ctx: ActorContext, door: int) -> bool:
+        return await ctx.state.delete(f"door:{door}")  # False if there was no report
+
+    @operation(mode=OperationMode.SHARED)
+    async def open(self, ctx: SharedActorContext) -> list[str]:
+        return await ctx.state.list("door:")
+# [end:state]
+
+
+# [start:workflow]
+@task(name="assign_door")
+async def assign_door(ctx: TaskContext, parcel: str) -> int:
+    async with Client(ClientConfig(server_url="http://localhost:50051")) as client:
+        door: int = await client.actor(LockerStation, "oslo-central-17").invoke("assign", parcel)
+    return door
+
+
+@workflow(name="deliver_parcel")
+async def deliver_parcel(ctx: WorkflowContext, parcel: str) -> str:
+    door = await ctx.execute_task(assign_door, parcel=parcel)
+    if door == 0:
+        return "take it to another station"
+    return f"door {door}"
+# [end:workflow]

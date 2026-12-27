@@ -2,6 +2,7 @@ package actors
 
 import (
 	"context"
+	"fmt"
 
 	orcher "github.com/orcher-io/sdk-go"
 )
@@ -72,3 +73,55 @@ func deliver(ctx context.Context, client *orcher.Client, parcel string) (int, er
 }
 
 // [end:lockers-call]
+
+// [start:lockers-state]
+type Fault struct {
+	Door    int    `json:"door"`
+	Problem string `json:"problem"`
+}
+
+var LockerRepairs = orcher.Actor("LockerRepairs")
+
+var Report = LockerRepairs.Operation("report",
+	func(ctx orcher.ActorContext, fault Fault) (struct{}, error) {
+		key := fmt.Sprintf("door:%d", fault.Door)
+		return struct{}{}, ctx.State().Set(key, fault.Problem)
+	})
+
+// Repaired returns false if there was no report.
+var Repaired = LockerRepairs.Operation("repaired",
+	func(ctx orcher.ActorContext, door int) (bool, error) {
+		return ctx.State().Delete(fmt.Sprintf("door:%d", door))
+	})
+
+var OpenRepairs = LockerRepairs.SharedOperation("open",
+	func(ctx orcher.SharedActorContext, _ struct{}) ([]string, error) {
+		return ctx.State().List("door:")
+	})
+
+// [end:lockers-state]
+
+// [start:lockers-workflow]
+type Stations struct {
+	Client *orcher.Client
+}
+
+func (s *Stations) assignDoor(ctx orcher.TaskContext, parcel string) (int, error) {
+	return s.Client.Actor(LockerStation, "oslo-central-17").Invoke(ctx, Assign, parcel)
+}
+
+var AssignDoor = orcher.TaskMethod("assign_door", (*Stations).assignDoor)
+
+var DeliverParcel = orcher.Workflow("deliver_parcel",
+	func(ctx *orcher.WorkflowContext, parcel string) (string, error) {
+		door, err := ctx.ExecuteTask(AssignDoor, parcel).Get()
+		if err != nil {
+			return "", err
+		}
+		if door == 0 {
+			return "take it to another station", nil
+		}
+		return fmt.Sprintf("door %d", door), nil
+	})
+
+// [end:lockers-workflow]
