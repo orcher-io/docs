@@ -72,11 +72,35 @@
   ol.keyed li::before { content: counter(k); width: 18px; height: 18px; margin-top: 2px; border-radius: 50% !important; background: var(--fg); color: var(--bg); font: 500 10.5px/18px var(--font-jetbrains-mono), monospace; text-align: center; }
 }
 
-.dark .orx.orxd,
-[data-theme='dark'] .orx.orxd,
-[data-theme='deep-dark'] .orx.orxd,
-[data-theme='classic-dark'] .orx.orxd {
+.dark .orx:is(.orxd, .orxkey),
+[data-theme='dark'] .orx:is(.orxd, .orxkey),
+[data-theme='deep-dark'] .orx:is(.orxd, .orxkey),
+[data-theme='classic-dark'] .orx:is(.orxd, .orxkey) {
   --edge: #7d8c90;
+}
+
+// The card under a tree diagram: what each kind of arrow means.
+.orx.orxd:has(+ .orxkey) { margin-bottom: 12px; }
+.orx.orxkey {
+  --edge: #6c797c;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px 32px;
+  margin-top: 0;
+  padding: 18px 20px;
+  background: var(--panel);
+  box-shadow: 0 0 0 0.5px var(--line-2);
+  font-size: 14px;
+  line-height: 24px;
+
+  p { margin: 0 0 6px; color: var(--fg); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  li { display: grid; grid-template-columns: 12px 1fr; gap: 12px; margin: 0; }
+  .line { fill: none; stroke: var(--edge); stroke-width: 1; }
+  .head { fill: var(--edge); }
+  .accent .line { stroke: var(--cyan); }
+  .accent .head { fill: var(--cyan); }
+  .quiet .line { stroke-dasharray: 4 3; }
 }
 
 // The system diagram (SystemDiagram.tsx): boundaries, icon nodes, connectors.

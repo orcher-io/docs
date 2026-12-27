@@ -18,8 +18,11 @@ You could write this as one very large workflow. It is easier to give each fligh
     },
     {
       role: 'Children, and parents',
-      down: ['starts each flight'],
-      up: 'a report per flight',
+      between: {
+        title: 'Between the airport and its flights',
+        down: ['The airport starts each flight.'],
+        up: 'Each flight sends back a report.',
+      },
       boxes: [
         { title: 'Flight OR 118', note: '1 workflow' },
         { title: 'Flight OR 204', note: '1 workflow' },
@@ -28,8 +31,11 @@ You could write this as one very large workflow. It is easier to give each fligh
     },
     {
       role: 'Children of one flight',
-      down: ['starts each passenger', 'sends the new flight'],
-      up: 'flying or refunded',
+      between: {
+        title: 'Between a flight and its passengers',
+        down: ['The flight starts each passenger.', 'Later it sends them the new flight.'],
+        up: 'Each passenger sends back "flying" or "refunded".',
+      },
       boxes: [
         { title: 'Maria', note: '1 workflow' },
         { title: 'Daniel', note: '1 workflow' },
