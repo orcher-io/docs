@@ -32,6 +32,7 @@ first and the task's input second.
 | `execute` | (required) `async (ctx, input) => result` |
 | `timeout` | How long one attempt may run, in milliseconds. 5 minutes when no timeout is set here or on the call. |
 | `heartbeatTimeout` | How long an attempt may go without a heartbeat, in milliseconds |
+| `priority` | Tasks with a higher number start first when several wait. 0 when you leave it out |
 | `retryPolicy` | How failed attempts are retried; see below |
 
 ---
@@ -51,9 +52,9 @@ first and the task's input second.
   named `charge`, and the second replaces the first (with a warning). Give methods names that are
   unique across the process.
 
-`@Task()` takes `timeout` and `retryPolicy`, with the same meaning as for `task()`. To set a
-heartbeat timeout for a class-based task, pass `heartbeatTimeout` on the call (see
-[per-call options](/guides/sdk/typescript/workflows#per-call-options)).
+`@Task()` takes `timeout`, `heartbeatTimeout`, `priority` and `retryPolicy`, with the same meaning
+as for `task()`. A workflow can change all but the retry policy for a single call; see
+[per-call options](/guides/sdk/typescript/workflows#per-call-options).
 
 ### Dependency Injection
 

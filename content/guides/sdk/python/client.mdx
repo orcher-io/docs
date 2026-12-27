@@ -67,7 +67,7 @@ The client certificate and key go together: `ClientConfig` raises `Configuration
 | `cron_schedule` | none | Create a schedule instead of a run, see [cron schedules](#cron-schedules) |
 | `id_reuse_policy` | engine default | What to do when `workflow_id` was used before |
 
-`args` follows the rules in [Inputs and results](/guides/sdk/python/workflows#inputs-and-results): pass a one-element tuple holding a dict to call the workflow with keyword arguments, or holding a single value to pass one positional argument. Several values arrive as a single list.
+`args` follows the rules in [Inputs and results](/guides/sdk/python/workflows#inputs-and-results): pass a one-element tuple holding a dict to call the workflow with keyword arguments, or holding other values to pass them as positional arguments, in order.
 
 ### Execution deadline
 
