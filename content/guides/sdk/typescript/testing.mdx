@@ -1,13 +1,13 @@
 ---
 id: typescript-testing
 title: Testing
-description: Test workflows with the TypeScript SDK — run them in memory with mocked tasks, assert on calls, and move a test clock instead of waiting
+description: Test workflows with the TypeScript SDK — run them in memory with mocked tasks, assert on calls, and move a test clock instead of waiting, and replay open runs
 sidebar_label: 'Testing'
 ---
 
 `@orcher/sdk/testing` runs a workflow's code in memory, with no engine and no worker. Tasks are
 replaced by mocks you configure by task name, and durable timers wait on a test clock that you
-move forward. It works with any test runner; the samples use Node's built-in `node:test`.
+move forward. It can also replay real runs, to check that changed code still fits them. It works with any test runner; the samples use Node's built-in `node:test`.
 
 ---
 
@@ -85,7 +85,7 @@ The environment runs the workflow against a stand-in for `WorkflowContext` that 
 - `sleep` and `ctx.time`, on the test clock
 - `waitForEvent`, `registerQueryHandler`, `setState`, `workflowId()`, `taskQueue()`
 - `getState`, which returns a `Promise` here, unlike the real context
-- `ctx.random.uuid()` and `ctx.random.random()`
+- `ctx.random.uuid()`, `ctx.random.random()` and `ctx.random.int()`
 
 It does not implement `execute`, `sleepWithId`, `waitForEventWithTimeout`, `startChildWorkflow`,
 `createSession`, `ctx.random.choose`/`randomRange`/`shuffle`, or the other metadata methods, and
@@ -93,7 +93,31 @@ It does not implement `execute`, `sleepWithId`, `waitForEventWithTimeout`, `star
 needs a registration step the environment does not expose. Test workflows that use these against
 a real engine, or move the logic they guard into functions you can test directly.
 
-The environment also does not replay, so it does not check determinism.
+The environment runs the workflow's code once, so it does not find code that isn't deterministic.
+The replay test below does.
+
+---
+
+## Checking That Open Runs Still Replay
+
+An order can be waiting for its receipt while you release a new version of the code. The worker
+then [replays](/guides/core/journaling) the run with the new code, and that fails if the steps no
+longer match. A test can find this before the release.
+
+First save the histories of the open runs with the [CLI](/guides/sdk/cli/workflows):
+
+```bash
+orcher workflow export --type order --out histories
+```
+
+Then replay them with the code you are about to release:
+
+<$CodeSample path="typescript/src/testing/replay.test.ts" region="replay" />
+
+No task runs, and no engine is needed. If a run doesn't replay, the test names the step and says
+what changed. Histories hold the inputs and results of real runs, so keep them only where that
+data may be stored. [Versioning](/guides/core/journaling/versioning) shows how to change a workflow that has
+open runs.
 
 ---
 

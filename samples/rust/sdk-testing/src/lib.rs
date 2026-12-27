@@ -2,178 +2,180 @@
 //! unit tests for it.
 
 // [start:workflow]
+use std::time::Duration;
+
+use orcher_sdk::error::WorkflowError;
 use orcher_sdk::prelude::*;
 
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
 #[derive(Clone, Serialize, Deserialize)]
-pub struct Order {
-    pub order_id: String,
-    pub items: Vec<u64>,
+pub struct Batch {
+    pub id: String,
+    pub shops: Vec<String>,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
-pub struct Receipt {
-    pub order_id: String,
-    pub charge_id: String,
-    pub total_cents: u64,
-}
-
-/// Plain logic, tested without any Orcher type.
-pub fn total_cents(items: &[u64]) -> u64 {
-    items.iter().sum()
+#[task(retry = 10)]
+pub async fn stop_sales(_ctx: TaskContext, batch: String) -> Result<()> {
+    let _ = batch; // Block the batch at every checkout.
+    Ok(())
 }
 
 #[task(retry = 3)]
-pub async fn charge_card(_ctx: TaskContext, amount_cents: u64) -> Result<String> {
-    // Call your payment provider here.
-    Ok(format!("ch_{amount_cents}"))
+pub async fn order_lab_test(_ctx: TaskContext, batch: String) -> Result<String> {
+    Ok(format!("lab-{batch}")) // Send a sample to the laboratory.
 }
 
-#[task]
-pub async fn email_receipt(_ctx: TaskContext, receipt: Receipt) -> Result<bool> {
-    // Send the email here.
-    Ok(!receipt.charge_id.is_empty())
-}
-
+/// Asks one shop to clear its shelves, and returns the number of jars.
 #[workflow]
-pub async fn checkout(ctx: WorkflowContext, order: Order) -> Result<Receipt> {
-    let total = total_cents(&order.items);
-    let charge_id: String = ctx.execute_task(charge_card, total).await?;
-    let receipt = Receipt {
-        order_id: order.order_id,
-        charge_id,
-        total_cents: total,
-    };
-    let _sent: bool = ctx
-        .execute_task(
-            email_receipt,
-            Receipt {
-                order_id: receipt.order_id.clone(),
-                charge_id: receipt.charge_id.clone(),
-                total_cents: receipt.total_cents,
-            },
-        )
+pub async fn clear_shop(ctx: WorkflowContext, shop: String) -> Result<u32> {
+    ctx.execute_task(call_shop, shop).await
+}
+
+#[task(retry = 5)]
+pub async fn call_shop(ctx: TaskContext, shop: String) -> Result<u32> {
+    ctx.heartbeat_with_details(Some(format!("calling {shop}")))
         .await?;
-    Ok(receipt)
+    Ok(0) // Call the shop.
+}
+
+/// Stops the sale, waits for the laboratory, and clears the shops.
+#[workflow]
+pub async fn recall(ctx: WorkflowContext, batch: Batch) -> Result<String> {
+    let () = ctx.execute_task(stop_sales, batch.id.clone()).await?;
+
+    let lab: Result<String> = ctx.execute_task(order_lab_test, batch.id).await;
+    let safe = match lab {
+        Ok(_) => ctx
+            .wait_for_event_with_timeout::<bool>("lab_result", 3 * DAY)
+            .await?
+            .unwrap_or(false), // No answer counts as dangerous.
+        Err(Error::Workflow(WorkflowError::TaskFailed { .. })) => false,
+        Err(other) => return Err(other),
+    };
+    if safe {
+        return Ok("nothing found".to_string());
+    }
+
+    let mut jars = 0;
+    for shop in batch.shops {
+        let cleared: u32 = ctx.execute_child_workflow("clear_shop", shop).await?;
+        jars += cleared;
+    }
+    Ok(format!("{jars} jars back"))
 }
 // [end:workflow]
 
-// [start:closure-workflow]
-#[workflow]
-pub async fn greet(ctx: WorkflowContext, name: String) -> Result<String> {
-    // An inline step runs during the test; there is no task to mock.
-    ctx.execute("format", move || async move { Ok(format!("Hello, {name}!")) })
-        .await
-}
-// [end:closure-workflow]
-
 #[cfg(test)]
 mod tests {
-    // [start:executor]
+    // [start:setup]
     use super::*;
     use orcher_sdk::testing::{MockRegistry, MockTaskBuilder, TestWorkflowExecutor};
     use orcher_sdk::workflow::WorkflowExecution;
     use std::sync::{Arc, RwLock};
 
-    fn execution() -> WorkflowExecution {
+    type Mocks = Arc<RwLock<MockRegistry>>;
+
+    fn mock(mocks: &Mocks, name: &str) -> MockTaskBuilder {
+        MockTaskBuilder::new(name.to_string(), mocks.clone())
+    }
+
+    fn run() -> WorkflowExecution {
         WorkflowExecution::new(
-            "order-1".to_string(), // workflow id
-            "run-1".to_string(),   // run id
-            "checkout".to_string(),
+            "recall-B-207".to_string(), // workflow ID
+            "run-1".to_string(),        // run ID
+            "recall".to_string(),
             "default".to_string(), // namespace
-            "orders".to_string(),  // task queue
+            "recalls".to_string(), // task queue
         )
     }
 
+    fn batch() -> Batch {
+        Batch {
+            id: "B-207".to_string(),
+            shops: vec!["Bergen".to_string(), "Oslo".to_string()],
+        }
+    }
+
+    /// Tasks and child workflows that all go well.
+    fn all_well() -> (Mocks, Mocks) {
+        let (tasks, children) = (Mocks::default(), Mocks::default());
+        mock(&tasks, "stop_sales").returns(());
+        mock(&tasks, "order_lab_test").returns("lab-1");
+        mock(&children, "clear_shop").returns_seq(vec![40, 25]);
+        (tasks, children)
+    }
+    // [end:setup]
+
+    // [start:event]
     #[tokio::test]
-    async fn charges_the_order_total() -> Result<()> {
-        let mocks = Arc::new(RwLock::new(MockRegistry::new()));
-        // Mocks are keyed by task name. Pass the success value itself.
-        MockTaskBuilder::new("charge_card".to_string(), mocks.clone()).returns("ch_test");
-        MockTaskBuilder::new("email_receipt".to_string(), mocks.clone()).returns(true);
+    async fn a_safe_batch_is_not_recalled() -> Result<()> {
+        let (tasks, _) = all_well();
+        let mut executor =
+            TestWorkflowExecutor::new(tasks).with_event_after(2 * DAY, "lab_result", true);
 
-        let order = Order {
-            order_id: "ord_1".to_string(),
-            items: vec![1_500, 2_500],
-        };
-        let receipt: Receipt = TestWorkflowExecutor::new(mocks)
-            .execute_workflow(checkout, execution(), order)
-            .await?;
+        let result: String = executor.execute_workflow(recall, run(), batch()).await?;
 
-        assert_eq!(receipt.charge_id, "ch_test");
-        assert_eq!(receipt.total_cents, 4_000);
+        assert_eq!(result, "nothing found");
+        assert_eq!(executor.elapsed(), 2 * DAY);
         Ok(())
     }
-    // [end:executor]
+    // [end:event]
 
-    // [start:inputs]
+    // [start:deadline]
     #[tokio::test]
-    async fn charges_once_with_the_total() -> Result<()> {
-        use std::sync::atomic::{AtomicUsize, Ordering};
+    async fn no_answer_means_recall() -> Result<()> {
+        let (tasks, children) = all_well();
+        let mut executor = TestWorkflowExecutor::new(tasks).with_child_mocks(children);
 
-        let mocks = Arc::new(RwLock::new(MockRegistry::new()));
-        let calls = Arc::new(AtomicUsize::new(0));
-        let seen = Arc::clone(&calls);
-        // A function mock gets the task's JSON input and returns JSON.
-        MockTaskBuilder::new("charge_card".to_string(), mocks.clone()).with_fn(move |input| {
-            seen.fetch_add(1, Ordering::SeqCst);
-            let amount: u64 = serde_json::from_slice(&input)?;
-            assert_eq!(amount, 4_000);
-            Ok(serde_json::to_vec("ch_test")?)
-        });
-        MockTaskBuilder::new("email_receipt".to_string(), mocks.clone()).returns(true);
+        let result: String = executor.execute_workflow(recall, run(), batch()).await?;
 
-        let order = Order {
-            order_id: "ord_1".to_string(),
-            items: vec![1_500, 2_500],
-        };
-        let _: Receipt = TestWorkflowExecutor::new(mocks)
-            .execute_workflow(checkout, execution(), order)
-            .await?;
-
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(result, "65 jars back");
+        assert_eq!(executor.elapsed(), 3 * DAY);
         Ok(())
     }
-    // [end:inputs]
+    // [end:deadline]
 
     // [start:failure]
     #[tokio::test]
-    async fn a_failing_mock_fails_the_run() {
-        let mocks = Arc::new(RwLock::new(MockRegistry::new()));
-        MockTaskBuilder::new("charge_card".to_string(), mocks.clone()).fails_with("declined");
+    async fn a_laboratory_that_is_down_means_recall() -> Result<()> {
+        let (tasks, children) = all_well();
+        mock(&tasks, "order_lab_test").fails_with("the laboratory does not answer");
 
-        let order = Order {
-            order_id: "ord_1".to_string(),
-            items: vec![100],
-        };
-        let outcome: Result<Receipt> = TestWorkflowExecutor::new(mocks)
-            .execute_workflow(checkout, execution(), order)
-            .await;
+        let result: String = TestWorkflowExecutor::new(tasks)
+            .with_child_mocks(children)
+            .execute_workflow(recall, run(), batch())
+            .await?;
 
-        // The error ends the test run itself; the workflow never sees it.
-        assert!(outcome.is_err());
+        assert_eq!(result, "65 jars back");
+        Ok(())
     }
     // [end:failure]
 
-    // [start:test-env]
+    // [start:task]
     #[tokio::test]
-    async fn greets_by_name() -> Result<()> {
-        use orcher_sdk::testing::TestEnv;
+    async fn the_call_reports_which_shop() -> Result<()> {
+        use orcher_sdk::testing::TestTaskContext;
 
-        let mut env = TestEnv::new();
-        env.register_workflow_with_context("greet", greet);
+        let (ctx, probe) = TestTaskContext::new().attempt(2).build();
+        // `#[task]` keeps the body as `<name>_impl`.
+        call_shop_impl(ctx, "Oslo".to_string()).await?;
 
-        let greeting: String = env.execute_workflow("greet", "Ada").await?;
-        assert_eq!(greeting, "Hello, Ada!");
+        let details: Vec<String> = probe.heartbeat_details()?;
+        assert_eq!(details, ["calling Oslo"]);
         Ok(())
     }
-    // [end:test-env]
+    // [end:task]
 
-    // [start:logic]
-    #[test]
-    fn totals_the_items() {
-        assert_eq!(total_cents(&[1_500, 2_500]), 4_000);
+    // [start:replay]
+    #[tokio::test]
+    #[ignore = "needs exported runs"]
+    async fn open_runs_still_replay() -> Result<()> {
+        let report = orcher_sdk::testing::replay_histories("histories").await?;
+        report.assert_replays();
+        Ok(())
     }
-    // [end:logic]
+    // [end:replay]
 
     // [start:actor]
     mod actors {
