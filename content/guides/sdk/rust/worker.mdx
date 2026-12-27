@@ -34,6 +34,8 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 | `workflow_poller_count(n)` / `task_poller_count(n)` | 4 / 4 | Long-poll requests held open at once |
 | `actor_poller_count(n)` / `max_concurrent_actor_operations(n)` | 4 / 100 | The same for actor operations |
 | `max_sessions(n)` | 10 | [Sessions](/guides/sdk/rust/sessions) this worker accepts at once |
+| `max_live_runs(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
+| `pressure_limits(limits)` | None | Take no new work above these limits ([below](#limits-on-memory-and-cpu)) |
 | `heartbeat_interval(duration)` | 10 s | How often the worker re-announces itself to the server |
 | `shutdown_grace_time(duration)` | 30 s | How long a stopping worker lets running work finish ([below](#graceful-shutdown)) |
 | `encryption(Encryption::new(key))` / `compression(Compression::Gzip)` / `with_codec_chain(chain)` | None | Encrypt, compress or otherwise encode every payload; must match the [client](/guides/sdk/rust/client#payload-encoding). See [Payload Encryption](/guides/security/payload-encryption) |
@@ -41,7 +43,19 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 
 <$CodeSample path="rust/sdk-worker/src/main.rs" region="tuning" />
 
-The SDK reads three environment variables: `ORCHER_VERSION_ID`, the default for `version_id`; `ORCHER_MAX_MESSAGE_BYTES`, the largest gRPC message the worker sends or receives (32 MiB by default); and `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS`, described below. Read anything else, such as the server URL or an API key, yourself, as `main` above does with `ORCHER_API_KEY`.
+The SDK reads four environment variables: `ORCHER_VERSION_ID`, the default for `version_id`; `ORCHER_MAX_LIVE_RUNS`, the default for `max_live_runs`; `ORCHER_MAX_MESSAGE_BYTES`, the largest gRPC message the worker sends or receives (32 MiB by default); and `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS`, described below. Read anything else, such as the server URL or an API key, yourself, as `main` above does with `ORCHER_API_KEY`.
+
+### Limits on memory and CPU
+
+A hospital sends scans to a worker that measures them. Most scans are small, but a few fill the machine's memory. A fixed number of tasks at once is then either too low on most days or too high on a bad one. Pressure limits look at the machine instead:
+
+<$CodeSample path="rust/sdk-worker/src/main.rs" region="limits" />
+
+Over a limit, the worker takes no new work and finishes what it has. Other workers on the queue take the rest. It starts again when each value is under 80% of its limit. Set the memory limit well above what an idle worker uses, or it never takes work. `with_max_loop_delay` and `with_max_queue_depth` do the same for a Tokio runtime that can't keep up.
+
+### Keeping runs in memory
+
+By default a workflow's code is replayed from the start each time it goes on. With `max_live_runs`, that many waiting runs keep their code in memory and go on from where they were. It saves work for runs with a long history, and costs the memory that their code holds. A run that isn't in memory is replayed as before, so nothing depends on it.
 
 ### Namespaces and authentication
 

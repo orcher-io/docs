@@ -87,3 +87,23 @@ async fn tuned() -> Result<Worker> {
         .await
 }
 // [end:tuning]
+
+#[allow(dead_code)]
+// [start:limits]
+async fn limited() -> Result<Worker> {
+    use orcher_sdk::worker::PressureLimits;
+
+    Worker::builder()
+        .server_url("http://localhost:50051")
+        .task_queue("scans")
+        .max_concurrent_tasks(20)
+        // Take no new work above 3 GiB of memory or 90% of the machine's CPU.
+        .pressure_limits(
+            PressureLimits::new()
+                .with_max_memory_bytes(3 * 1024 * 1024 * 1024)
+                .with_max_cpu(0.9),
+        )
+        .build()
+        .await
+}
+// [end:limits]
