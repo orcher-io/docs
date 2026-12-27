@@ -30,6 +30,7 @@ The `Client` talks to the engine over gRPC. Use it from any process (a web handl
 | `tls_client_key_path` | `None` | Client private key (PEM), for mutual TLS |
 | `connection_timeout` | `timedelta(seconds=10)` | How long connecting may take |
 | `request_timeout` | `timedelta(seconds=30)` | Default timeout for requests |
+| `encryption`, `compression` | `None` | Encrypt or compress every payload; must match the workers. See [Payload Encryption](/guides/security/payload-encryption) |
 
 Like the worker builder, `ClientConfig` reads `ORCHER_API_KEY` when `api_key` isn't given.
 
@@ -61,7 +62,8 @@ The client certificate and key go together: `ClientConfig` raises `Configuration
 | `args` | `()` | The input; see below |
 | `retry_policy` | none | A `RetryPolicy` (or dict) for the workflow itself |
 | `execution_timeout` | none | Bounds the whole workflow, retries included |
-| `run_timeout`, `task_timeout` | none | Accepted, but the current engine ignores them |
+| `run_timeout` | none | Bounds one run. A retry or a fresh restart gets the full time again |
+| `task_timeout` | none | How long a worker may take to answer for one step of the workflow's code, before another worker gets it |
 | `cron_schedule` | none | Create a schedule instead of a run, see [cron schedules](#cron-schedules) |
 | `id_reuse_policy` | engine default | What to do when `workflow_id` was used before |
 
@@ -149,6 +151,7 @@ Waiting for a result needs no retry of your own: it keeps trying while the engin
 | `client.get_workflow_handle(workflow_id)`, then `.for_run(run_id)` for one run | A handle to an existing workflow |
 | `await client.list_workflows(**filters)` | A `WorkflowListPage` of executions |
 | `await client.search_workflows(query, page_size=100, next_page_token=None)` | Executions matching a query |
+| `client.actor(actor, key)` | A reference to one [actor](/guides/sdk/python/actors) |
 | `await client.invoke_actor(actor, key, operation, input)` | Run an [actor](/guides/sdk/python/actors) operation and return its result |
 | `create_namespace`, `get_namespace`, `list_namespaces`, `update_namespace`, `deprecate_namespace`, `delete_namespace` | Manage namespaces |
 | `await client.close()` | Close the connection |
@@ -165,7 +168,7 @@ Waiting for a result needs no retry of your own: it keeps trying while the engin
 | `handle.stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `await handle.query(name, *args)` | Run a query handler and return its result |
 | `await handle.update(name, *args)` | Run an update handler and return its result |
-| `await handle.cancel()` | Ask the workflow to stop |
+| `await handle.cancel(cleanup_timeout=None)` | Ask the workflow to stop; `cleanup_timeout` bounds how long it may take |
 | `await handle.terminate(reason="")` | End the workflow now |
 | `await handle.reset(target_event_id, reason="")` | Rewind the run; returns the new execution's id |
 

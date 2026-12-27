@@ -33,7 +33,7 @@ Then create a session in the workflow and run the tasks through it. `session.exe
 
 ## When no worker has room
 
-Each worker hosts up to 10 sessions at a time. When all places are taken, `create_session()` waits for one, for up to `creation_timeout`. After that it raises `TaskError`. Handle that by waiting and trying again. The same loop starts over in a new session when a task in the session fails, which is also how to recover from losing the session's worker (see [Limitations](#limitations)):
+Each worker holds up to 10 sessions at a time; `max_sessions` on the [worker](/guides/sdk/python/worker#builder-reference) changes that. When all places are taken, `create_session()` waits for one, for up to `creation_timeout`. After that it raises `TaskError`. Handle that by waiting and trying again. The same loop starts over in a new session when a task in the session fails, which is also how to recover from losing the session's worker (see [Limitations](#limitations)):
 
 <$CodeSample path="python/sessions/pipeline.py" region="retry" />
 
@@ -74,7 +74,7 @@ Sessions are built from task queues; the engine has no separate session concept.
 
 - **A session ends with its worker.** If the worker stops while one of the session's tasks is running, the engine fails that task as lost once its heartbeat timeout passes (30 seconds by default), and doesn't retry it. A task that the workflow sends to the session after that waits for a worker that is gone, for ever unless it has a `queue_timeout`. So give session tasks a `queue_timeout`, catch the `TaskError`, and start over in a new session, as the example above does.
 - **Everything runs on one machine.** For work that can run anywhere, use ordinary tasks, which spread across workers.
-- **Capacity is fixed.** Ten sessions per worker, not configurable from Python; run more workers for more sessions.
+- **Limited room.** Each worker holds 10 sessions, or as many as you set with [`max_sessions`](/guides/sdk/python/worker#builder-reference). Run more workers for more sessions.
 
 ---
 

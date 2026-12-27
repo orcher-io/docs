@@ -61,8 +61,8 @@ mutual TLS. Setting `tls` at all turns TLS on:
 | `taskQueue` | `'default'` | The queue whose workers run it |
 | `args` | none | The input, as a one-element array: `args: [input]`. Only the first element is sent. |
 | `workflowExecutionTimeout` | none | Bounds the whole workflow, retries included |
-| `workflowRunTimeout` | none | Bounds a single run |
-| `workflowTaskTimeout` | none | Bounds the processing of one workflow activation |
+| `workflowRunTimeout` | none | Bounds one run. A retry or a fresh restart gets the full time again |
+| `workflowTaskTimeout` | none | How long a worker may take to answer for one step of the workflow's code, before another worker gets it |
 | `workflowIdReusePolicy` | engine default | Whether `workflowId` may be reused; see below |
 | `retryPolicy` | none | Retry a failed workflow as a fresh run (opt-in) |
 | `cronSchedule` | none | Create a schedule instead of a run ([below](#on-a-schedule)) |
@@ -162,14 +162,6 @@ broader `instanceof` checks still match.
 
 <$CodeSample path="typescript/src/client/handle.ts" region="errors" />
 
-<Admonition type="caution">
-
-Against engine 0.5.5, `result()` does not return for a workflow that ran past its
-`workflowExecutionTimeout`: `status()` reports `WorkflowStatus.TimedOut`, but the wait does
-not end. Bound the wait with `resultWithTimeout()` where a deadline is set.
-
-</Admonition>
-
 `resultWithTimeout(duration)` bounds only how long the call waits. When it gives up it throws a
 `TimeoutError`, which is not a workflow outcome: the workflow keeps running.
 
@@ -205,11 +197,13 @@ is deployed:
 
 | Method | Description |
 |--------|-------------|
-| `new Client(config)` | Create a client: `serverUrl`, `namespace`, and optionally `apiKey`, `tls`, `identity` |
+| `new Client(config)` | Create a client: `serverUrl`, `namespace`, and optionally `apiKey`, `tls`, `identity`, `encryption`, `compression` ([Payload Encryption](/guides/security/payload-encryption)) |
 | `client.connect()` | Connect to the engine |
 | `client.startWorkflow<T>(options)` | Start a workflow; resolves with a `WorkflowHandle<T>` |
 | `client.getWorkflowHandle<T>(workflowId)` | A handle for an existing workflow; `.forRun(runId)` picks one run |
 | `client.listWorkflows(options?)` | List workflows, filtered by type, queue or status |
+| `client.searchWorkflows(query, options?)` | Executions that match a query, such as `Status = 'FAILED'` |
+| `client.createNamespace()`, `getNamespace()`, `listNamespaces()`, `updateNamespace()`, `deprecateNamespace()`, `deleteNamespace()` | Manage namespaces |
 | `client.actor(ActorClass, key)` | A typed reference to an actor; see [Actors](/guides/sdk/typescript/actors) |
 | `client.close()` | Close the connection |
 
@@ -225,6 +219,7 @@ is deployed:
 | `handle.sendEvent(name, payload?)` | Send an event to `ctx.waitForEvent(name)` |
 | `handle.stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `handle.query<T>(name, args?)` | Call a query handler the workflow registered |
+| `handle.update<T>(name, args?)` | Run an update handler and wait for its result |
 | `handle.cancel(options?)` | Ask the workflow to stop; `cleanupTimeout` bounds how long it may take |
 | `handle.terminate(reason?)` | Stop the workflow at once, without cleanup |
 | `handle.reset(eventId, reason?)` | Reset to a journal event; resolves with the new execution id |
