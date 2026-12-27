@@ -19,6 +19,8 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
    The running engines keep working on the new schema.
 
    One exception when you come from 0.7.17: until every engine is on the new version, starting a workflow with a cron expression can fail with an `INTERNAL` error. Schedules that exist keep running, and you can still [create one over HTTP](/guides/api/schedules#create-a-schedule).
+
+   When you come from an engine before 0.7.21, count your connections first: each engine now opens [up to 9 more](/guides/operations/storage#connections). If you copied the Kubernetes files, change `ORCHER_PG_MAX_CONNECTIONS` from 14 to 6, or raise PostgreSQL's `max_connections`.
 4. Replace the engines one at a time. Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
@@ -37,10 +39,18 @@ Workers are upgraded separately. A new version of your workflow code needs its o
 Put the previous version of the engine back, and leave the schema as it is:
 
 ```bash
-kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.19 -n orcher
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.20 -n orcher
 ```
 
-Engine 0.7.19 uses the same schema as 0.7.20. If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
+Engine 0.7.20 works on the schema of 0.7.21. Before you stop the last 0.7.21 engine, check that no event between two workflows is still on its way. This must be 0:
+
+```sql
+SELECT count(*) FROM event_sends;
+```
+
+An older engine doesn't send what is left there. It waits until a newer engine runs again.
+
+If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
 
 ## Back up
 

@@ -98,22 +98,9 @@ The next clean-up deletes everything older, so copy what you still need first, f
 
 **The disk doesn't get emptier at once.** PostgreSQL keeps the space and uses it for new rows, so the database stops growing. To give the space back to the disk, stop the engines and run `VACUUM FULL`. It needs room for a copy of the largest table.
 
-<Admonition type="caution" title="One table isn't cleaned">
+<Admonition type="note" title="When you come from an engine before 0.7.21">
 
-Engine 0.7.20 leaves the rows of deleted runs in `execution_log`. They hold the inputs and results of tasks, so delete them yourself if that data has to go.
-
-**Only do this when `ORCHER_SHARD_DATABASE_URLS` is not set.** With [several databases](/guides/operations/orchestrator/high-availability#several-databases), this query would also delete rows of runs that are still open.
-
-It removes up to 10,000 rows whose run is gone. The engines can keep running. Repeat it until it says `DELETE 0`:
-
-```sql
-DELETE FROM execution_log
-WHERE ctid IN (
-  SELECT e.ctid FROM execution_log e
-  WHERE NOT EXISTS (SELECT 1 FROM workflow_executions w WHERE w.id = e.workflow_id)
-  LIMIT 10000
-);
-```
+Older engines left the rows of deleted runs in `execution_log`, with the inputs and results of tasks. The new engine deletes them by itself, once they are older than your longest period.
 
 </Admonition>
 
@@ -150,10 +137,14 @@ Only the engines connect to the database, so you can add as many workers as you 
 
 | Variable | Default | In the engine's image | Meaning |
 | --- | --- | --- | --- |
-| `ORCHER_PG_MAX_CONNECTIONS` | 80 | 20 | The most connections one engine opens |
+| `ORCHER_PG_MAX_CONNECTIONS` | 80 | 20 | The most connections one engine uses for its work, 4 or more |
 | `ORCHER_PG_MIN_CONNECTIONS` | 20 | 2 | How many it keeps open when there is little to do |
 
-PostgreSQL allows 100 connections by default, for everybody together. Three engines with 20 each take 60 of them. If the engines need more, raise PostgreSQL's `max_connections` too, and leave some room for yourself. Don't give an engine fewer than 14: with 8, ours blocked themselves under load and stood still.
+On top of that, each engine opens up to 9 more to hear about changes, and one more for each [extra database](/guides/operations/orchestrator/high-availability#several-databases).
+
+PostgreSQL allows 100 connections by default, for everybody together. Three engines with 20 each take up to 87 of them: 3 × (20 + 9). If the engines need more, raise PostgreSQL's `max_connections` too, and leave some room for yourself.
+
+Engines before 0.7.21 take all of them from the one number. Don't give those fewer than 14: with 8, ours blocked themselves under load and stood still.
 
 ### Connection poolers
 

@@ -15,7 +15,7 @@ These have another default in the image than in the engine itself, or exist only
 | --- | --- | --- |
 | `GRPC_BIND_ADDR` | `0.0.0.0:50051` | Where the gRPC API listens |
 | `HTTP_BIND_ADDR` | `0.0.0.0:8080` | Where the dashboard, REST API and health checks listen |
-| `ORCHER_PG_MAX_CONNECTIONS` | `20` | Most connections the engine opens to PostgreSQL |
+| `ORCHER_PG_MAX_CONNECTIONS` | `20` | Most connections the engine uses for its work, 4 or more. It [opens up to 9 more](/guides/operations/storage#connections). |
 | `ORCHER_PG_MIN_CONNECTIONS` | `2` | Connections it keeps open when idle |
 | `ORCHER_AUTO_MIGRATE` | `true` | Apply missing migrations on every start |
 | `ORCHER_DB_WAIT_SECS` | `60` | How long to retry the migrations while PostgreSQL starts |

@@ -29,7 +29,7 @@ The database holds everything, so it's the part to spend the most care on. A man
 - Use PostgreSQL 14 or newer, and create an empty database for Orcher. Don't create any tables. The engine's image does that.
 - Turn on backups with point-in-time recovery.
 - Connect to the database itself and not to a [pooler in transaction mode](/guides/operations/storage#connection-poolers).
-- Set `max_connections` above what all engines can open together. With the files below, Kubernetes runs up to 6 engines with up to 14 connections each. That is 84, so PostgreSQL's default of 100 is enough. [Raise both together](/guides/deployment/kubernetes/autoscaling#connections) if you change them.
+- Set `max_connections` above what all engines can open together. With the files below, Kubernetes runs up to 6 engines with up to 15 connections each. That is 90, so PostgreSQL's default of 100 is enough. [Raise both together](/guides/deployment/kubernetes/autoscaling#connections) if you change them.
 
 ## 2. Run the engine on Kubernetes
 

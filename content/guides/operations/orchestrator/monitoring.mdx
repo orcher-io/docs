@@ -21,7 +21,7 @@ The engine answers three questions, each at its own address:
 | --- | --- | --- |
 | `:8080/health/live` | Is the program running? | 200 |
 | `:8080/health/ready` | Can it do work now? | 503 |
-| `:9464/metrics` | [How is it doing?](/guides/observability/metrics) | It takes 10 seconds to answer, and `orcher_db_health_status` is 0 |
+| `:9464/metrics` | [How is it doing?](/guides/observability/metrics) | It answers within about 3 seconds, and `orcher_db_health_status` is 0 |
 
 ```bash
 curl http://localhost:8080/health/ready

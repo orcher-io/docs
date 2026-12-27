@@ -11,13 +11,13 @@ This needs the [metrics server](https://github.com/kubernetes-sigs/metrics-serve
 
 ## Connections
 
-Each engine opens up to 14 connections to PostgreSQL. Six engines open 84, which leaves room below PostgreSQL's default limit of 100 for the migration job and your own sessions.
+Each engine opens up to 15 connections to PostgreSQL: 6 for its work, and 9 to hear about changes. Six engines open 90, which leaves room below PostgreSQL's default limit of 100 for the migration job and your own sessions.
 
 When you want more engines, or more connections for each, change these together:
 
-1. Raise `max_connections` in PostgreSQL first. It must be more than the two numbers below multiplied.
+1. Raise `max_connections` in PostgreSQL first. It must be more than `maxReplicas` × (`ORCHER_PG_MAX_CONNECTIONS` + 9).
 2. Change `maxReplicas` in `hpa.yaml`.
-3. Change `ORCHER_PG_MAX_CONNECTIONS` in `deployment.yaml`.
+3. Change `ORCHER_PG_MAX_CONNECTIONS` in `deployment.yaml`. The least is 4.
 
 If there are too few connections, a new engine can't connect and restarts again and again.
 

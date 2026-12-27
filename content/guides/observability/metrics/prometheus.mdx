@@ -14,7 +14,6 @@ Add the engine to your `prometheus.yml`. List every engine if you run several.
 ```yaml
 global:
   scrape_interval: 15s
-  scrape_timeout: 15s
 
 scrape_configs:
   - job_name: 'orcher'
@@ -22,7 +21,7 @@ scrape_configs:
       - targets: ['orcher:9464']
 ```
 
-Keep `scrape_timeout` above 10 seconds, which is Prometheus's default. While the database is down, engine 0.7.20 needs 10 seconds to answer. With the default, Prometheus gives up just before that, and the alert [`OrcherDatabaseDown`](/guides/observability/metrics/alerting) never fires.
+While the database is down, the engine still answers, within about 3 seconds. That is how the alert [`OrcherDatabaseDown`](/guides/observability/metrics/alerting) can fire. Engines before 0.7.21 need 10 seconds, which is where Prometheus gives up by default, so set `scrape_timeout: 15s` for those.
 
 For infrastructure metrics, add an exporter for PostgreSQL:
 

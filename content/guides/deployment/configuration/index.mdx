@@ -103,7 +103,7 @@ The Docker image already opens the first two to other machines.
 | Variable | Without it | What it does |
 | --- | --- | --- |
 | `DATABASE_URL` | | The address of PostgreSQL. Use [its own address](/guides/operations/storage#connection-poolers), not a pooler's. |
-| `ORCHER_PG_MAX_CONNECTIONS` | 80, in the image 20 | The most [connections](/guides/operations/storage#connections) one engine opens |
+| `ORCHER_PG_MAX_CONNECTIONS` | 80, in the image 20 | The most [connections](/guides/operations/storage#connections) one engine uses for its work. It opens up to 9 more. |
 | `ORCHER_PG_MIN_CONNECTIONS` | 20, in the image 2 | How many it keeps open when there is little to do |
 
 ### Logs
