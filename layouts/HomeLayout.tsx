@@ -16,6 +16,7 @@ const HERO_SAMPLES = [
   { id: 'python', label: 'Python', file: 'worker.py', lang: 'python', path: 'python/quickstart/worker.py' },
   { id: 'typescript', label: 'TypeScript', file: 'worker.ts', lang: 'typescript', path: 'typescript/src/quickstart/worker.ts' },
   { id: 'go', label: 'Go', file: 'main.go', lang: 'go', path: 'go/quickstart/main.go' },
+  { id: 'java', label: 'Java', file: 'Orders.java', lang: 'java', path: 'java/quickstart/src/Orders.java' },
 ]
 
 const HomeLayout = ({ children }: PropsWithChildren) => {

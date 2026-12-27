@@ -28,13 +28,16 @@ public class Orders {
         return "shipped " + orderId;
     }
 
+    // [start:hero]
     @Workflow
     static String order(WorkflowContext ctx, String orderId) {
         String charged = ctx.executeTask(Orders::charge, orderId).await();
-        // A durable timer: the engine keeps it, so a worker restart doesn't reset it.
+        // A durable timer: the engine keeps it, so a worker
+        // restart doesn't reset it.
         ctx.sleep(Duration.ofSeconds(10));
         String shipped = ctx.executeTask(Orders::ship, orderId).await();
         return charged + ", then " + shipped;
     }
+    // [end:hero]
 }
 // [end:workflow]
