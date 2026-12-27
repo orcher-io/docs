@@ -1,31 +1,38 @@
 ---
 id: 'events'
-title: 'Events & Signals'
-description: 'Learn how to handle events and external signals in Orcher workflows. Understand event-driven patterns, timeouts, and inter-workflow communication.'
+title: 'Events'
+description: 'Let a running workflow wait for people, other systems and other workflows'
 sidebar_label: 'Events'
 ---
 
-Events (also called signals) enable workflows to receive asynchronous messages from external systems and other workflows. A workflow can pause execution with `wait_for_event()`, and an external caller — a REST API handler, another workflow, or a cron job — delivers the event with `send_event()`. The workflow resumes from exactly where it left off.
+A gearbox in an offshore wind turbine must be replaced. The ship costs 90,000 euros a day, so nobody sends it before everything is ready. The workflow that plans the job has to wait for three answers, and none of them comes from its own code:
 
-### Key Characteristics
+- **The weather service** calls a webhook when three calm days are ahead.
+- **The factory** reports that the gearbox is on the quay.
+- **The safety manager** approves the plan, with a click in the company's app.
 
-- **Asynchronous** — Events are delivered without blocking the sender
-- **Buffered** — Events sent before the workflow calls `wait_for_event()` are queued and delivered immediately when the workflow is ready
-- **Durable** — Event delivery is journaled and survives crashes and replays
-- **Type-Safe** — Events carry strongly-typed payloads that are deserialized automatically
-- **Named** — Events are identified by string names, allowing a workflow to wait for different event types at different points
+They come in any order, over weeks. An **event** is how each of them reaches the workflow. It's a message with a name and a value, sent to one running workflow.
 
 <StepsDiagram
-  label="A workflow runs its tasks, waits for an event named approval while holding no worker, receives the event from a client, the CLI or another workflow, and resumes with its payload"
-  caption="An event sent before the workflow waits for it is kept, and delivered as soon as the workflow asks."
+  label="The planning workflow orders the gearbox and waits for three events: gearbox-ready, plan-approved and calm-weather. Then it books the ship."
+  caption="The approval came first, while the workflow waited for the gearbox. It was kept until the workflow asked for it."
   columns={[
     {
-      title: 'A workflow waiting for an event',
+      title: 'The workflow',
       steps: [
-        { title: 'The workflow runs its tasks' },
-        { title: 'wait_for_event("approval")', note: 'suspended: it holds no worker', code: true, accent: true },
-        { title: 'send_event("approval", payload)', note: 'from a client, the CLI or another workflow', code: true },
-        { title: 'The workflow resumes', note: "with the event's payload" },
+        { title: 'Orders the gearbox' },
+        { title: 'Waits for gearbox-ready', note: 'five weeks', accent: true },
+        { title: 'Waits for plan-approved', note: 'already there', accent: true },
+        { title: 'Waits for calm-weather', note: 'four days', accent: true },
+        { title: 'Books the ship' },
+      ],
+    },
+    {
+      title: 'Who sends the events',
+      steps: [
+        { title: 'The safety manager', note: 'in week two' },
+        { title: 'The factory', note: 'in week five' },
+        { title: 'The weather service', note: 'four days later' },
       ],
     },
   ]}
@@ -33,34 +40,30 @@ Events (also called signals) enable workflows to receive asynchronous messages f
 
 ---
 
-## Topics
+## What you can rely on
 
-<div className="grid md:grid-cols-2 gap-6 mt-8">
-  <Link href="/guides/core/events/receiving-events" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Receiving Events</h3>
-      <p className="text-sm text-foreground-light">Wait for events, use timeouts, and handle multi-step approval chains</p>
-    </div>
-  </Link>
+- **Waiting costs almost nothing.** The workflow holds no worker while it waits. It can wait for months.
+- **An early event isn't lost.** Orcher keeps it until the workflow asks for one with that name.
+- **A crash changes nothing.** Workers and the engine can restart. The events that came are saved, and so is the wait.
+- **You can set a deadline.** If the weather stays bad for 30 days, the workflow goes on and tells the planner.
 
-  <Link href="/guides/core/events/sending-events" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Sending Events & Signals</h3>
-      <p className="text-sm text-foreground-light">Send events between workflows and understand event buffering</p>
-    </div>
-  </Link>
+---
 
-  <Link href="/guides/core/events/patterns" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Event Patterns</h3>
-      <p className="text-sm text-foreground-light">Human approval, webhook callbacks, and dynamic workflow control</p>
-    </div>
-  </Link>
+## What you must take care of
 
-  <Link href="/guides/core/events/best-practices" className="no-underline">
-    <div className="border rounded-lg p-6 hover:border-brand-600 transition-colors">
-      <h3 className="text-lg font-semibold mb-2">Best Practices & Troubleshooting</h3>
-      <p className="text-sm text-foreground-light">Naming conventions, timeout strategies, and common issues</p>
-    </div>
-  </Link>
-</div>
+| What happens | What to do |
+| --- | --- |
+| **The name has a typing mistake.** | Nobody gets an error, and the workflow waits. Keep the names in one place that both sides use. |
+| **The same event comes twice.** Webhooks often do. | The second one stays, and a later wait for the same name takes it. [Put an ID in the value](/guides/core/events/best-practices#expect-an-event-twice). |
+| **The value is wrong.** | It can end the workflow. [Check it](/guides/core/events/best-practices#check-the-value-before-you-send-it) before you send it. |
+| **The workflow has already finished.** | Your application gets the error "Workflow is not running". |
+| **Nothing comes.** | Without a deadline, the workflow waits forever. [Set one](/guides/core/events/receiving-events#set-a-deadline). |
+
+---
+
+## Where to go next
+
+- [Receiving Events](/guides/core/events/receiving-events): the code to wait, to send and to set a deadline
+- [Sending Events](/guides/core/events/sending-events): from one workflow to another
+- [Event Patterns](/guides/core/events/patterns): wait for a person, wait for a webhook, pause a running workflow
+- [Best Practices](/guides/core/events/best-practices): and what to check when an event doesn't arrive
