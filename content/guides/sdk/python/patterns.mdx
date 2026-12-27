@@ -15,9 +15,11 @@ When a workflow changes several systems and a later step fails, undo the earlier
 
 <$CodeSample path="python/patterns/saga.py" region="saga" />
 
-- Compensations are tasks, so they are journaled and retried like any task. A compensation that still fails is logged and the rest still run.
-- Register a compensation after its step succeeds, so it can use the step's result (the reservation id here). `saga.add_step(action, compensation)` runs an action and registers its compensation in one call when the compensation doesn't need the result.
+- Compensations are tasks, so they are journaled and retried like any task. Give them many attempts, and make them safe to repeat.
+- A compensation that still fails doesn't stop the others. When all have run, `compensate()` raises `SagaCompensationError` from `orcher.errors`, whose `failed` names the ones that failed. In the example the workflow then fails with that error.
+- Register a compensation after its step succeeds, so it can use the step's result (the reservation id here). `saga.add_step(action, compensation)` runs an action and registers its compensation in one call when the compensation doesn't need the result. If the action fails, it runs the earlier compensations by itself and raises the error.
 - `except Exception` is safe here: the signal the SDK uses to suspend a workflow is not an `Exception`, so a workflow that is merely waiting for a task never compensates.
+- A step that failed may still have done its work, for example when the answer got lost. [The Saga pattern](/guides/patterns/saga) shows how to undo such a step too, with a full example.
 
 ---
 
@@ -27,11 +29,13 @@ To run independent tasks at the same time, schedule them together with `asyncio.
 
 <$CodeSample path="python/patterns/fan_out.py" region="tasks" />
 
+[Fan-Out and Fan-In](/guides/patterns/fan-out-fan-in) shows a full example and what can go wrong.
+
 For larger units of work, fan out to child workflows. `start_child_workflow` doesn't wait, so all the children start before the parent waits on any of them:
 
 <$CodeSample path="python/patterns/fan_out.py" region="children" />
 
-If one fails, `handle.result()` raises `WorkflowError` for it.
+If one fails, `handle.result()` raises `WorkflowError` for it. When you choose the children's ids, build them from the parent's id as above, so two parents never ask for the same id. [Parent and Child Workflows](/guides/patterns/parent-child) shows when children are worth it.
 
 ---
 
