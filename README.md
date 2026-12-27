@@ -96,8 +96,9 @@ NEXT_OUTPUT=export NEXT_PUBLIC_BASE_PATH= NEXT_PUBLIC_SITE_URL=https://docs.orch
 npx serve out                                # every page is a file under out/
 ```
 
-A static export sets no response headers and makes no redirects; the server
-builds below do both.
+A static export sets no response headers. For guides that moved
+(`lib/moved-pages.mjs`), the build writes a small page at the old address that
+leads to the new one; the server builds below redirect instead.
 
 The site also runs as a Node server (`next start`), rendering pages from the
 MDX on disk:

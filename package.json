@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm build:search && next dev --port 3001",
-    "build": "pnpm build:search && next build",
+    "build": "pnpm build:search && next build && node scripts/write-redirects.mjs",
     "start": "next start",
     "build:search": "node scripts/build-search-index.mjs",
     "typecheck": "tsc --noEmit",
