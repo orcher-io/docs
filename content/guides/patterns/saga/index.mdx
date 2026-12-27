@@ -9,39 +9,25 @@ A customer buys a lamp and a table on a marketplace. They come from two sellers,
 
 Now everything before it has to be undone: the lamp's courier, the lamp's stock, and the money on hold. These are all different companies, so no database transaction can do it for you. A **saga** can: each step comes with a task that undoes it, called its **compensation**. When a step fails for good, the compensations run, newest first.
 
-<StepsDiagram
-  label="A marketplace order: on the left the money is held, both sellers reserve stock and get a courier, and the money is taken; on the right the second seller is sold out, and the earlier steps are undone, newest first"
-  caption="When a step fails for good, the steps are undone, newest first."
-  columns={[
-    {
-      title: 'All goes well',
-      steps: [
-        { title: 'Hold the money', mark: 'done' },
-        { title: 'Lamp: stock and courier', mark: 'done' },
-        { title: 'Table: stock and courier', mark: 'done' },
-        { title: 'Take the money', mark: 'done' },
-      ],
-      end: 'Ordered',
-    },
-    {
-      title: 'The table is sold out',
-      failure: true,
-      steps: [
-        { title: 'Hold the money', mark: 'done' },
-        { title: 'Lamp: stock and courier', mark: 'done' },
-        { title: 'Table: reserve stock', mark: 'failed', failed: true },
-      ],
-      undo: {
-        label: 'compensate, newest first',
-        steps: [
-          { n: 3, title: 'Table: release stock', mark: 'undone' },
-          { n: 2, title: 'Lamp: courier and stock', mark: 'undone' },
-          { n: 1, title: 'Cancel the payment', mark: 'undone' },
-        ],
-      },
-      end: 'Rolled back',
-    },
+<SagaDiagram
+  label="A marketplace order. The workflow holds the money, reserves the lamp and books its courier. The table is sold out, so the table's courier and taking the money never run. From there the way goes back up, one compensation for each step: release the table, cancel the lamp's courier, release the lamp, cancel the payment."
+  start="Order placed"
+  steps={[
+    { title: 'Hold the money', undo: 'Cancel the payment' },
+    { title: 'Lamp: reserve stock', undo: 'Lamp: release stock' },
+    { title: 'Lamp: book courier', undo: 'Lamp: cancel courier' },
+    { title: 'Table: reserve stock', undo: 'Table: release stock', fails: 'sold out' },
+    { title: 'Table: book courier' },
+    { title: 'Take the money' },
   ]}
+  end="Ordered"
+  undone="Rolled back"
+  explain={{
+    forward: 'The workflow runs one step after the other.',
+    pair: 'Each step has a task that undoes it.',
+    fails: 'The table is sold out, so the order turns back here.',
+    back: 'The compensations run, newest first.',
+  }}
 />
 
 ---

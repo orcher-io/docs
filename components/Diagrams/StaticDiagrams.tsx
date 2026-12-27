@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { Box, Figure, Label, Wire, sides, type Tone } from './svg'
+import { Box, Figure, KeyArrow, Label, Wire, sides } from './svg'
 
 /**
  * The diagram shapes the docs use, each described by its content: a page says
@@ -12,7 +12,7 @@ const WIDTH = 760
 
 // ---------------------------------------------------------------------------
 // Steps: one or two columns of numbered steps, each ending in a result. A
-// column can fail part way and undo what it finished.
+// column can fail part way.
 // ---------------------------------------------------------------------------
 
 interface Step {
@@ -34,8 +34,6 @@ interface StepColumn {
   /** The column shows a failure: its title is drawn in red */
   failure?: boolean
   steps: Step[]
-  /** What the steps that finished are undone by, in the order they run */
-  undo?: { label: string; steps: (Step & { n: number })[] }
   /** Where the column ends, if it is worth saying */
   end?: string
 }
@@ -57,8 +55,8 @@ export function StepsDiagram({
   const TOP = 34
   const pitch = H + GAP
   const gutter = (WIDTH - columns.length * W) / (columns.length + 1)
-  const rows = (c: StepColumn) => c.steps.length + (c.undo ? c.undo.steps.length : 0) + (c.end ? 1 : 0)
-  const height = TOP + Math.max(...columns.map(rows)) * pitch - GAP + Math.max(...columns.map((c) => (c.undo ? 20 : 0))) + 8
+  const rows = (c: StepColumn) => c.steps.length + (c.end ? 1 : 0)
+  const height = TOP + Math.max(...columns.map(rows)) * pitch - GAP + 8
 
   return (
     <Figure height={height} label={label} caption={caption}>
@@ -69,9 +67,8 @@ export function StepsDiagram({
         ]
         let y = TOP
         let previous: { x: number; y: number; w: number; h: number } | null = null
-        let tone: Tone = 'plain'
         const place = (key: string, box: Parameters<typeof Box>[0]) => {
-          if (previous) out.push(<Wire key={key + '-w'} from={sides(previous).bottom} to={sides(box).top} tone={tone} />)
+          if (previous) out.push(<Wire key={key + '-w'} from={sides(previous).bottom} to={sides(box).top} />)
           out.push(<Box key={key} {...box} />)
           previous = box
         }
@@ -79,16 +76,6 @@ export function StepsDiagram({
           place('s' + i, { x, y, w: W, h: H, title: step.title, note: step.note, code: step.code, n: i + 1, mark: step.mark, tone: step.failed ? 'failed' : step.accent ? 'accent' : 'plain' })
           y += pitch
         })
-        if (column.undo) {
-          tone = 'undo'
-          y += 20
-          column.undo.steps.forEach((step, i) => {
-            place('u' + i, { x, y, w: W, h: H, title: step.title, n: step.n, mark: step.mark, tone: 'undo' })
-            y += pitch
-          })
-          // The label sits on the connector between the failure and the first undo
-          out.push(<Label key="undo" x={x + W / 2} y={TOP + column.steps.length * pitch + 4} text={column.undo.label} pill />)
-        }
         if (column.end) place('end', { x: x + 60, y, w: W - 120, h: 44, title: column.end, end: true })
         return <g key={c}>{out}</g>
       })}
@@ -217,12 +204,12 @@ export function TreeDiagram({ levels, label }: { levels: TreeLevel[]; label: str
                 <ul>
                   {between.down.map((text) => (
                     <li key={text}>
-                      <KeyArrow way="down" />
+                      <KeyArrow way="down" tone="accent" />
                       {text}
                     </li>
                   ))}
                   <li>
-                    <KeyArrow way="up" />
+                    <KeyArrow way="up" tone="quiet" />
                     {between.up}
                   </li>
                 </ul>
@@ -231,18 +218,5 @@ export function TreeDiagram({ levels, label }: { levels: TreeLevel[]; label: str
         )}
       </div>
     </>
-  )
-}
-
-/** A small copy of an arrow in the picture, for the card under it. */
-function KeyArrow({ way }: { way: 'down' | 'up' }) {
-  return (
-    <svg width="12" height="24" viewBox="0 0 12 24" role="img" aria-label={way === 'down' ? 'Down:' : 'Back up:'}>
-      {way === 'down' ? (
-        <Wire from={[6, 2]} to={[6, 22]} tone="accent" />
-      ) : (
-        <Wire from={[6, 22]} to={[6, 2]} tone="quiet" />
-      )}
-    </svg>
   )
 }
