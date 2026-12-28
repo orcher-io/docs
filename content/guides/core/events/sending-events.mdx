@@ -45,6 +45,14 @@ Starting a child gives you a handle, and the handle sends events. Here the paren
   </TabPanel>
 </Tabs>
 
+<Admonition type="caution" title="Rust SDK 0.21.0, TypeScript SDK 0.8.0 and Go SDK 0.2.0 lose events">
+
+With these versions, a workflow can send only one event to its children. Only the first event arrives. The others are lost, and the workflows that wait for them don't go on. That goes for several events to one child, and for one event to each of several children.
+
+Until a fix is released, use Rust SDK 0.20, TypeScript SDK 0.7 or Go SDK 0.1.2 for such workflows. Python SDK 0.7 and Java SDK 0.1 aren't affected, and neither are events that a client sends.
+
+</Admonition>
+
 The send is recorded in the parent's journal, so a replay doesn't send the event again. The child gets it once, even if an engine stops in the middle. Engine 0.7.21 tries a failed delivery again every 5 seconds, and an event that had to be repeated can arrive after one you sent later. Older engines could lose such an event, or deliver it twice.
 
 The parent isn't told whether the event arrived. If the child has already finished, the event does nothing and the parent goes on. When the parent has to know, let it wait for the child's result.
