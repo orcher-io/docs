@@ -13,9 +13,9 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 
 <$CodeSample path="rust/sdk-sessions/src/lib.rs" region="session" />
 
-`ctx.create_session(options)` returns a `SessionContext`. `session.execute_task(task, input)` takes the same task references and string names as `ctx.execute_task`, and sends the task to the session's worker. `session.complete()` makes room on the worker for another session. Tasks run through the session after that fail.
+`ctx.create_session(options)` returns a `SessionContext`. `session.execute_task(task, input)` takes the same task references, string names and [chained options](/guides/sdk/rust/workflows#per-call-options) as `ctx.execute_task`, and sends the task to the session's worker. `session.complete()` makes room on the worker for another session. Tasks run through the session after that fail.
 
-A workflow that returns an error doesn't complete its session, even if it calls `complete()` just before. The session then stays open until its execution timeout.
+A workflow that returns an error doesn't complete its session, even if it calls `complete()` just before. The worker notices that the workflow has ended, and closes the session within about 10 seconds. This needs engine 0.7.22. With an older one, the session stays open until its execution timeout.
 
 `SessionOptions` is in `orcher_sdk::workflow`, not the prelude.
 
@@ -27,10 +27,8 @@ A workflow that returns an error doesn't complete its session, even if it calls 
 |--------|---------|-------------|
 | `with_creation_timeout(duration)` | 30 s | How long to wait for a worker with room |
 | `with_execution_timeout(duration)` | 600 s | How long the session may stay open. Then its worker closes it. A task that is already running may finish. |
-| `with_max_concurrent_tasks(n)` | 1 | Sent to the worker, but not enforced |
-| `with_heartbeat_interval(duration)` | 5 s | Sent to the worker, but not used |
 
-Set the execution timeout above the time that all the session's tasks can take together, retries included. It is also how long a session that nobody completes keeps its place on the worker, so don't set it much higher.
+Set the execution timeout above the time that all the session's tasks can take together, retries included. It is also how long a session keeps its place on the worker when a workflow that goes on forgets to complete it, so don't set it much higher.
 
 ---
 
@@ -53,9 +51,9 @@ Each worker accepts at most `max_sessions` sessions at once (10 by default; [Wor
 Nothing moves a session to another worker, because what it was for, a loaded model or a downloaded file, is gone with the first.
 
 - A task that was running fails as lost once its heartbeat timeout passes (30 seconds by default). It isn't retried.
-- A task that the workflow sends to the session after that waits for a worker that is gone. `session.execute_task` takes no per-call options yet, so there is no `queue_timeout` to end that wait. Set a deadline for the whole run when you start the workflow ([Client](/guides/sdk/rust/client#execution-deadline)).
+- A task that the workflow sends to the session after that waits for a worker that is gone, for ever unless it has a `queue_timeout`.
 
-In the first case the workflow receives `WorkflowError::TaskFailed`. Start over on a new session, a limited number of times:
+So give each of the session's tasks a `queue_timeout`. In both cases the workflow then receives `WorkflowError::TaskFailed`. Start over on a new session, a limited number of times:
 
 <$CodeSample path="rust/sdk-sessions/src/lib.rs" region="recover" />
 

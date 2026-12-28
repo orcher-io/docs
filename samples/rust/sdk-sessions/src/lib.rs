@@ -81,8 +81,17 @@ async fn transcode_video(ctx: WorkflowContext, url: String) -> Result<String> {
         attempt += 1;
         let mut session = ctx.create_session(SessionOptions::default()).await?;
         let outcome: Result<String> = async {
-            let path: String = session.execute_task(download, url.clone()).await?;
-            session.execute_task(transcode, path).await
+            // Without the limit, a call would wait for ever for a worker
+            // that is gone.
+            let wait = Duration::from_secs(60);
+            let path: String = session
+                .execute_task(download, url.clone())
+                .queue_timeout(wait)
+                .await?;
+            session
+                .execute_task(transcode, path)
+                .queue_timeout(wait)
+                .await
         }
         .await;
         match outcome {

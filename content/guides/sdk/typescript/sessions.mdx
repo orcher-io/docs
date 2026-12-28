@@ -39,9 +39,10 @@ place until its `executionTimeout`. So:
   real failure. A task that is still running throws nothing into the workflow (see
   [handling failures](/guides/sdk/typescript/workflows#handling-failures-in-a-workflow)), so a
   `catch` around the session's tasks runs only when one of them fails.
-- **Don't throw after `complete()`.** A workflow that throws fails, and nothing else it did in
-  that run of its code is sent to the engine, `complete()` included. Report the failure in the
-  workflow's result instead, as the sample does.
+
+When a workflow throws, it fails, and a `complete()` just before is not sent to the engine. The
+worker notices that the workflow has ended, and closes the session within about 10 seconds. This
+needs engine 0.7.22. With an older one, the session keeps its place until its `executionTimeout`.
 
 ---
 
@@ -53,8 +54,6 @@ place until its `executionTimeout`. So:
 |--------|---------|-------------|
 | `creationTimeout` | 30 seconds | How long to wait for a worker with room |
 | `executionTimeout` | 10 minutes | How long the session may stay open. Then its worker closes it. A task that is already running may finish. |
-| `maxConcurrentTasks` | 1 | Sent to the worker, but not enforced |
-| `heartbeatInterval` | 5 seconds | Sent to the worker, but not used |
 
 Set `executionTimeout` above the time that all the session's tasks can take together, retries
 included, but not much higher.

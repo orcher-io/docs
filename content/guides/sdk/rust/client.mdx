@@ -184,6 +184,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 | `list_workflows(options)` / `search_workflows(query, options)` | List executions, a page at a time |
 | `actor::<A>(key)` / `invoke_actor(...)` / `send_actor(...)` | Call actors |
 | `create_namespace`, `get_namespace`, `list_namespaces`, `update_namespace`, `deprecate_namespace`, `delete_namespace` | Manage namespaces |
+| `create_namespace_with(name, settings)`, `update_namespace_with(name, settings)` | The same, with a description, an owner and [how long runs are kept](/guides/api/namespaces#how-long-runs-are-kept), as `NamespaceSettings` |
 
 ### WorkflowHandle
 
