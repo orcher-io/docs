@@ -5,16 +5,16 @@ description: 'Build backends that finish what they start, even when a server or 
 sidebar_label: 'Backend Engineers'
 ---
 
-A customer changes to your mobile phone company and wants to keep their number. Your backend checks who they are, charges the first month, asks the old company for the number, waits up to three days for the answer, sends a SIM card, and switches the number over at night.
+This path shows how to build backends that finish what they start, even when a server or another company is down.
 
-Now your server restarts on day two. Does anyone still wait for that answer? Was the customer charged? And if the old company says no, who gives the money back?
-
-With Orcher, the change is one **workflow**, a normal function in your code. Each call to another system is a **task**. The engine writes down every task that is done. After a crash, another worker goes on from there, and the customer isn't charged again for a step that was finished.
+With Orcher, a business process is one **workflow**, a normal function in your code. Each call to another system is a **task**. The engine writes down every task that is done, so after a crash another worker goes on from there.
 
 <div className="not-prose my-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
   <div><span className="text-foreground-muted">You need</span> <span className="text-foreground">Some experience with APIs and databases, and one of the five languages</span></div>
   <div><span className="text-foreground-muted">Time</span> <span className="text-foreground">About an hour</span></div>
 </div>
+
+---
 
 ## What Orcher does, and what you do
 
@@ -22,7 +22,7 @@ With Orcher, the change is one **workflow**, a normal function in your code. Eac
 | --- | --- |
 | Remembers which steps are done | Decide what the steps are |
 | Tries a failed step again | Make each step [safe to run twice](/guides/core/tasks/idempotency) |
-| Waits three days for an answer | Decide what happens if [no answer comes](/guides/core/events/receiving-events) |
+| Waits for an answer, for days if it has to | Decide what happens if [no answer comes](/guides/core/events/receiving-events) |
 | Runs your undo steps, the last one first | Write how to [undo each step](/guides/patterns/saga) |
 | Hands work to your workers | [Run the workers](/guides/operations/workers) on your own servers |
 
@@ -30,11 +30,25 @@ The second line matters most. If a worker crashes after it charged the card, but
 
 You don't need to move your whole backend. Start with one process that often gets stuck halfway, and leave the rest as it is. Your API and your database stay where they are.
 
+---
+
 ## When you don't need it
 
 - **One write to your own database.** A transaction does that already.
 - **An answer that has to be there in a few milliseconds.** Orcher saves each step in PostgreSQL before the next one starts.
 - **A step that may be lost**, such as counting a page view.
+
+---
+
+## Use case: keep your phone number
+
+A customer changes to your mobile phone company and wants to keep their number. Your backend checks who they are, charges the first month, asks the old company for the number, waits up to three days for the answer, sends a SIM card, and switches the number over at night.
+
+Now your server restarts on day two. Does anyone still wait for that answer? Was the customer charged? And if the old company says no, who gives the money back?
+
+With Orcher, the change is one workflow. After the restart, another worker goes on from the last finished step, still waits for the answer, and doesn't charge the customer again for a step that was finished. If the old company says no, the undo steps give the money back.
+
+---
 
 ## The path
 

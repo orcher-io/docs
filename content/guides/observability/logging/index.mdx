@@ -5,9 +5,9 @@ description: 'Put the workflow ID in every log line, collect the logs of your wo
 sidebar_label: 'Logging'
 ---
 
-A customer sent back a pair of shoes two weeks ago, and the money has not arrived. The shop says that it asked for the refund. The payment service says that it never got the question. Somewhere between the website, the workers and the payment service is the answer, and each of them writes its own log.
+One run leaves lines in several logs: the log that Orcher keeps for it, the logs of your workers, the log of the engine, and those of the systems that your tasks call. When every line has the ID of the workflow run in it, one search shows them all, in the right order.
 
-If every line about this return has the ID of its workflow run in it, one search shows them all, in the right order. This page sets that up.
+This page shows who logs what, and how to set that up.
 
 ---
 
@@ -30,13 +30,13 @@ orcher logs workflow/return-1001 --follow        # keep printing
 
 `--since` also takes a point in time, such as `2026-12-26T12:30:00Z`. These lines are kept for [30 days](/guides/operations/storage#automatic-clean-up).
 
-The log of a run says **that** the refund task ran. What the payment service answered is only in the lines that your own code writes.
+The log of a run says **that** a task ran. What the other system answered is only in the lines that your own code writes.
 
 ---
 
 ## Put the workflow ID in your lines
 
-The task asks the payment service for the refund. It logs before and after, and it hands its workflow ID to the payment service:
+This task asks a payment service for a refund. It logs before and after, and it hands its workflow ID to the payment service:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -72,8 +72,6 @@ The task asks the payment service for the refund. It logs before and after, and 
 - **Pass the ID on.** If the payment service writes it in its own log, the search finds those lines too. Many teams send it as the `X-Request-Id` header.
 - **Log the run ID as well.** The workflow ID is the name that you chose, such as `return-1001`. The run ID is made by Orcher, and it's the one that the [engine's lines](#find-everything-about-one-run) have.
 - **Leave out personal data.** Card numbers, addresses and passwords don't belong in a log.
-
-Now the answer is easy to see. If there is a line "asking for the refund" and no "refund accepted", the call failed, and the log of the run shows the error of each try. If both are there, the payment service has the refund, and its ID is in the line.
 
 ### Make sure the lines come out
 
@@ -212,6 +210,14 @@ The tables can change between engine versions, so don't build an application on 
 - **From the engine:** see if `RUST_LOG` is set. It replaces `LOG_LEVEL`, and hides each part that it doesn't name.
 - **From a task:** see if the [logger is set up](#make-sure-the-lines-come-out), and if the task ran at all: `orcher workflow tasks return-1001`.
 - **From a run:** the ID may be in another namespace. Add `--namespace`.
+
+---
+
+## Use case: a missing refund
+
+A customer sent back a pair of shoes two weeks ago, and the money has not arrived. The shop says that it asked for the refund. The payment service says that it never got the question. Somewhere between the website, the workers and the payment service is the answer, and each of them writes its own log.
+
+The return is the run `return-1001`, and the [task above](#put-the-workflow-id-in-your-lines) logs before and after its call. So one search for `return-1001` shows what happened. If there is a line "asking for the refund" and no "refund accepted", the call failed, and the log of the run shows the error of each try. If both are there, the payment service has the refund, and its ID is in the line.
 
 ---
 
