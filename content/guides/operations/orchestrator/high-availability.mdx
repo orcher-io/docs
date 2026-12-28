@@ -9,6 +9,8 @@ Orcher can run on several engines that share the work. When one breaks, the othe
 
 With one engine, nothing is lost either, because everything is in the [database](/guides/operations/storage). But the open workflows stand still until an engine runs again. Three engines are a good start, so that one can fail.
 
+On Kubernetes, all this is done for you: [Orcher's own files](/guides/deployment/kubernetes) start three engines. This page is for when you set it up yourself, or want to know how it works.
+
 ---
 
 ## How it works
@@ -148,7 +150,17 @@ The engine starts as usual and even accepts events for these workflows, so you m
 
 A payroll company pays the wages of 40,000 people. On payday, the bank takes payments until 6 in the evening. Each payment is a workflow: calculate the wage, send the payment, wait for the bank, send the payslip.
 
-At 5 o'clock, the machine with an engine breaks. With one engine, the payments stand still until somebody starts a new one, and the bank doesn't wait. With three engines, the other two go on.
+At 5 o'clock, the machine with an engine breaks. With one engine, the payments stand still until somebody starts a new one, and the bank doesn't wait. With three engines, the other two go on and share its payments:
+
+<PartsDiagram
+  label="Three engines share the payments. When engine 2 dies, engine 1 and engine 3 each take over half of its payments, and go on with their own."
+  parts={[
+    { title: 'Engine 1', note: 'goes on' },
+    { title: 'Engine 2', note: 'dies', tone: 'failed' },
+    { title: 'Engine 3', note: 'goes on' },
+  ]}
+  links={[[{ text: 'half its payments', to: 'left' }], [{ text: 'half its payments', to: 'right' }]]}
+/>
 
 ### What can go wrong
 
