@@ -5,7 +5,7 @@ description: 'The Prometheus metrics that the Orcher engine reports, with their 
 sidebar_label: 'Metric Reference'
 ---
 
-These are the metrics engine 0.7.21 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
+These are the metrics engine 0.7.22 reports at [`/metrics`](/guides/observability/metrics). A metric appears once there is something to report, so a new engine shows fewer. Histograms have the usual `_bucket`, `_sum` and `_count` series.
 
 Counters start from zero when an engine restarts, and each engine counts only its own work. Add them up across engines. `orcher_workflows_executing` and the two `oldest_ready` gauges come from the shared database, so every engine reports the same number. Use `max` for those.
 
@@ -15,7 +15,7 @@ Counters start from zero when an engine restarts, and each engine counts only it
 | --- | --- | --- | --- |
 | `orcher_workflows_executing` | Gauge | `namespace`, `workflow_type` | Open runs, counted in the database at each scrape |
 | `orcher_workflows_oldest_ready_seconds` | Gauge | `namespace` | Age of the oldest run that is ready but not picked up by a worker |
-| `orcher_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | How long a run waited for a worker each time it was ready to continue. Time spent sleeping doesn't count. Before engine 0.7.19, this was measured from the start of the run |
+| `orcher_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue`, `transport` | How long a run waited for a worker each time it was ready to continue. Time spent sleeping doesn't count. Before engine 0.7.19, this was measured from the start of the run |
 | `orcher_workflows_completed_total` | Counter | `namespace`, `workflow_type` | Runs that completed |
 | `orcher_workflows_failed_total` | Counter | `namespace`, `workflow_type` | Runs whose workflow failed |
 | `orcher_stale_completions_total` | Counter | `namespace` | Answers refused because the worker no longer held the run |
@@ -29,7 +29,7 @@ Counters start from zero when an engine restarts, and each engine counts only it
 | `orcher_tasks_completed_total` | Counter | `namespace`, `task_type` | Tasks that completed |
 | `orcher_tasks_failed_total` | Counter | `namespace`, `task_type` | Tasks that failed |
 | `orcher_task_duration_seconds` | Histogram | `namespace`, `task_type` | How long tasks ran |
-| `orcher_task_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue` | How long each attempt of a task waited for a worker, once it was due. The wait before a retry doesn't count. Needs engine 0.7.19 |
+| `orcher_task_schedule_to_start_seconds` | Histogram | `namespace`, `task_queue`, `transport` | How long each attempt of a task waited for a worker, once it was due. The wait before a retry doesn't count. Needs engine 0.7.19 |
 | `orcher_tasks_oldest_ready_seconds` | Gauge | `namespace` | Age of the oldest task that is ready but not picked up |
 
 ## Polling
@@ -38,11 +38,11 @@ Workers ask the engine for work by polling. These show how that goes.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `orcher_poll_total` | Counter | `namespace`, `task_queue` | Polls received |
+| `orcher_poll_total` | Counter | `namespace`, `task_queue`, `transport` | Polls received |
 | `orcher_poll_success_total` | Counter | `namespace`, `task_queue` | Polls that got work |
 | `orcher_poll_timeout_total` | Counter | `namespace`, `task_queue` | Polls that ended without work. Normal for idle workers |
 | `orcher_poll_error_total` | Counter | `namespace`, `task_queue` | Polls that failed |
-| `orcher_poll_duration_seconds` | Histogram | `namespace`, `task_queue`, `outcome` | How long polls took |
+| `orcher_poll_duration_seconds` | Histogram | `namespace`, `task_queue`, `outcome`, `transport` | How long polls took |
 | `orcher_poll_queue_depth` | Gauge | `namespace`, `task_queue` | Polls open now |
 | `orcher_claim_duration_seconds` | Histogram | `task_queue`, `success` | How long the database took to hand out work |
 | `orcher_batch_claim_size` | Histogram | `task_queue` | Items claimed at once |
@@ -50,6 +50,21 @@ Workers ask the engine for work by polling. These show how that goes.
 | `orcher_worker_task_permits_total` | Gauge | `namespace`, `task_queue`, `worker_id` | A worker's capacity |
 | `orcher_worker_task_permits_used` | Gauge | `namespace`, `task_queue`, `worker_id` | Capacity in use |
 | `orcher_worker_task_permits_available` | Gauge | `namespace`, `task_queue`, `worker_id` | Capacity left |
+
+From engine 0.7.22, four metrics have the label `transport`: `orcher_poll_total`, `orcher_poll_duration_seconds` and the two `schedule_to_start` metrics above. It is `poll` for a normal worker, and `stream` for one that uses a [worker stream](#worker-streams).
+
+## Worker streams
+
+Instead of polling, a worker can keep one connection open, and the engine sends the work over it. This is experimental and off by default, so most installations never see these. They need engine 0.7.22.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `orcher_worker_sessions_open` | Gauge | none | Streams open now |
+| `orcher_worker_sessions_opened_total` | Counter | `resumed` | Streams opened. `resumed` is `true` when a worker came back after losing its connection |
+| `orcher_worker_sessions_ended_total` | Counter | `reason` | Streams ended: `shutdown` (the worker finished first), `disconnected` (the connection was lost), `error` (the engine closed it because of a message it couldn't accept) or `refused` (it never opened) |
+| `orcher_worker_session_work_handed_back_total` | Counter | `kind` | Work that a worker no longer had when it came back, so the engine gave it out again. `kind` is `task` or `activation` (a step of a workflow) |
+
+These sessions have nothing to do with the [sessions](/guides/sdk/rust/sessions) that keep several tasks on one worker.
 
 ## Direct hand-off
 
