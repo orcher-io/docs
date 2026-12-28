@@ -141,6 +141,8 @@ Three things to take from this:
 
 One PostgreSQL is enough for most companies. Try [a larger one](/guides/learning/platform-engineers/scaling#3-prepare-the-database) first. When the largest isn't enough, the engines can divide the workflows over several.
 
+**Decide this for a new installation, before the first workflow starts.** An engine that already has workflows can't get more databases, [not even its second](#the-list-stays-as-it-is).
+
 Create empty databases, and list the extra ones on every engine, on one line:
 
 ```bash
@@ -152,11 +154,27 @@ Then run `orcher-migrate run` once with both settings. It prepares all the datab
 
 Know this before you start:
 
-- **You can't change the list later.** Workflows stay in the database they started in, and the engine looks for them by the list. When we took one database away, a third of the workflows couldn't be found any more. Don't add one either.
 - **An engine opens its connections to each database.** With 20 connections and three databases, one engine uses 60.
 - **All of them must be up.** Back them all up, too.
 
 Each workflow stays in one database with everything that belongs to it. We killed an engine in this setup as well: all 1,000 workflows completed, and no task ran twice.
+
+### The list stays as it is
+
+Don't add a database to the list, don't take one away, and don't change the order. The engine works out from the list which database a workflow is in. With another list, it looks for many of them in the wrong place.
+
+We tried it with 300 open workflows each time. We stopped the engine, changed the list, ran `orcher-migrate run` and started it again:
+
+| Change | What happened |
+| --- | --- |
+| From one database to two | 165 of the 300 workflows stood still. |
+| From two databases to three | 139 of the 300 stood still. |
+
+The engine starts as usual and even accepts events for these workflows, so you may not notice it at first. Changing the engines one after the other is worse: they then use different lists at the same time, and the same workflow can start twice.
+
+**Do you need more databases?** Set up new engines with new, empty databases and the full list. Start new workflows there, and keep the old engines and their workers until their last workflow has finished. The two don't know each other's workflow IDs, so don't start the same workflow on both.
+
+**Did you change the list already?** Stop all engines, put the old list back, and start them again. In our test, the workflows that stood still then went on and completed. Workflows that started with the new list can be the ones that aren't found now, so do this soon.
 
 ---
 
