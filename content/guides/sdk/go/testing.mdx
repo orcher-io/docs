@@ -79,6 +79,26 @@ The environment has a clock of its own. When everything in the workflow waits fo
 
 ---
 
+## Replaying Real Runs
+
+When you change a workflow that has open runs, those runs go on with the new code. `orchertest.ReplayHistories` checks that they can. First save the open runs from your engine:
+
+```bash
+orcher workflow export --out histories
+```
+
+Then replay them against the code in your branch. This is the checkout from [Versioning](/guides/core/journaling/versioning#testing-a-change-against-real-runs), which got a fraud check while orders were open:
+
+<$CodeSample path="go/versioning/replay_test.go" region="replay" />
+
+The test's package must import the packages that define your workflows. No task runs, and no engine is needed.
+
+`AssertReplays` fails the test and names each run that can't go on, with the step where it goes wrong. It also fails when there are no runs to check. To handle the result yourself, use `report.Failures()`.
+
+The files hold the inputs and results of your runs, so keep customer data out of your repository.
+
+---
+
 ## What It Doesn't Cover
 
 Nothing goes through an engine or over the network, so a test doesn't show that a worker is connected, serves the right queue or has the options you meant. For that, run a worker and a client against a [local engine](/guides/local-development/getting-started), in one test or in a program of their own.

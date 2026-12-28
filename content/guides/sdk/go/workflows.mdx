@@ -170,7 +170,9 @@ A run that started on the old code must be able to replay on the new code. Guard
 
 <$CodeSample path="go/workflows/workflows.go" region="patched" />
 
-`Patched` is `false` for a run whose history already went past this point without the change, and `true` for every other. Once no run from before the change is left, remove the guard. The id must be unique within the workflow.
+`Patched` is `false` for a run whose history already went past this point without the change, and `true` for every other. Once no run from before the change is left, remove the guard. The id must be unique within the workflow. `Patched` needs engine 0.7.12 or later.
+
+To check a change before you deploy it, [replay your open runs in a test](/guides/sdk/go/testing#replaying-real-runs).
 
 Code that no longer matches a run's journal doesn't corrupt it: the activation is held, the run stays open, and the worker logs what differs. See [Guarantees](/guides/core/guarantees#when-the-code-no-longer-matches-the-journal), and [Versioning](/guides/core/journaling/versioning) for routing runs to releases.
 

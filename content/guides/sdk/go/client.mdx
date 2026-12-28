@@ -148,6 +148,20 @@ Listing several `Statuses` at once and choosing an `Order` need engine 0.7.16 or
 
 ---
 
+## Managing Namespaces
+
+A namespace keeps workflows, actors and workers apart from the rest. It must exist before a workflow starts in it. Here, a software company gives each new customer a namespace, so that one customer's orders never mix with another's:
+
+<$CodeSample path="go/client/client.go" region="namespaces" />
+
+`RetentionDays` is how many days a workflow is kept after it ends. Leave it out to use the engine's own period.
+
+- `UpdateNamespace` changes only the fields you set. To go back to the engine's own period, set `RetentionDays` to `orcher.EngineRetention`.
+- `DeprecateNamespace` stops new workflows from starting. Those already running go on.
+- `DeleteNamespace` marks the namespace as deleted.
+
+---
+
 ## Errors
 
 <$CodeSample path="go/client/client.go" region="errors" />
@@ -164,7 +178,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 
 <$CodeSample path="go/client/client.go" region="encryption" />
 
-`orcher.GenerateEncryptionKey` makes a key. Names, ids and error messages are not encrypted. [Payload Encryption](/guides/security/payload-encryption) covers what is, how to change the key, and compression.
+`orcher.GenerateEncryptionKey` makes a key. Names, ids and error messages are not encrypted. [Payload Encryption](/guides/security/payload-encryption) covers what is, how to change the key, how to refuse data that isn't encrypted, and compression.
 
 ---
 
@@ -176,6 +190,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 | `GetWorkflowHandle(workflow, id)` | A handle for an existing workflow |
 | `ListWorkflows(ctx, options)` / `SearchWorkflows(ctx, query, options)` | List runs, a page at a time |
 | `Actor(actor, key)` | An actor to call ([Actors](/guides/sdk/go/actors)) |
+| `CreateNamespace`, `GetNamespace`, `ListNamespaces`, `UpdateNamespace`, `DeprecateNamespace`, `DeleteNamespace` | [Manage namespaces](#managing-namespaces) |
 
 ### WorkflowHandle
 
