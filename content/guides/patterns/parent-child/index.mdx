@@ -162,11 +162,11 @@ This workflow is the parent of the passengers on one flight:
   </TabPanel>
 </Tabs>
 
-<Admonition type="caution" title="Rust SDK 0.21.0, TypeScript SDK 0.8.0 and Go SDK 0.2.0 lose events">
+<Admonition type="caution" title="TypeScript SDK 0.8.0 and Go SDK 0.2.0 lose events">
 
 This example needs another version, because the flight sends an event to each passenger. Only the first event arrives. The others are lost, and the workflows that wait for them don't go on. That goes for several events to one child, and for one event to each of several children.
 
-Until a fix is released, use Rust SDK 0.20, TypeScript SDK 0.7 or Go SDK 0.1.2 for such workflows. Python SDK 0.7 and Java SDK 0.1 aren't affected, and neither are events that a client sends.
+Until a fix is released, use TypeScript SDK 0.7 or Go SDK 0.1.2 for such workflows. Rust SDK 0.21.0 has the same problem, and 0.21.1 fixes it. Python SDK 0.7 and Java SDK 0.1 aren't affected, and neither are events that a client sends.
 
 </Admonition>
 
