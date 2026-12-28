@@ -5,9 +5,41 @@ description: 'Write a process that takes days or weeks as one function'
 sidebar_label: 'Long-Running Processes'
 ---
 
-A company hires someone. The contract has to be signed. The manager picks a laptop, or the department head when the manager is away. On the first day, the email address and the accounts must be ready. A month later, the manager should ask how it is going.
+A **long-running process** takes days, weeks or months, and most of that time it waits: for a person, for another system or for a date. In Orcher, you write the whole process as one function that waits.
 
-That takes months, and most of the time nothing happens. The hard part is to never lose track: to send the reminder on the right day, to notice that nobody answered, and to have everything ready on the first morning. In Orcher, you write the whole process as one function that waits.
+Use it when the hard part is to never lose track: to send a reminder on the right day, to notice that nobody answered, and to go on when the time has come.
+
+---
+
+## How it works
+
+You build a long process from three things:
+
+- **A wait with a deadline.** It ends when an [event](/guides/core/events/receiving-events) arrives or when the time has passed, whichever comes first.
+- **A loop around a wait.** It asks again, or asks someone else. That is all a reminder or an escalation is.
+- **A sleep.** It lasts until a date, however far away that is.
+
+### What happens while it waits
+
+The wait is stored in the database, so nothing has to stay up for months. Restart or replace the workers and the engine as you like. If they are down when a wait ends, the workflow goes on once they are back.
+
+A waiting workflow doesn't take up a worker either. In our test, 10,000 waiting workflows took about 160 MB in the database, and the engine had nothing to do for them.
+
+### Which wait do you need?
+
+| You wait for | Use |
+| --- | --- |
+| An amount of time | A sleep: [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows), [Java](/guides/sdk/java/workflows) |
+| A person | An event with a deadline, as in the [approval example](/guides/core/events/patterns#wait-for-a-person) |
+| Another system that can call you | An event with a deadline, as in the [webhook example](/guides/core/events/patterns#wait-for-a-webhook) |
+| Another system that can't call you | A loop: ask with a task, sleep, ask again |
+| Every Monday at 9 | A [schedule](/guides/api/schedules), which starts a new run each time |
+
+---
+
+## Use case: hiring someone
+
+A company hires someone. The contract has to be signed. The manager picks a laptop, or the department head when the manager is away. On the first day, the email address and the accounts must be ready. A month later, the manager should ask how it is going.
 
 <StepsDiagram
   label="Hiring: the contract is signed, the manager picks a laptop, the workflow sleeps until the first day, creates the accounts, and a month later reminds the manager; on the right, what happens when nobody answers"
@@ -34,9 +66,7 @@ That takes months, and most of the time nothing happens. The hard part is to nev
   ]}
 />
 
----
-
-## Hiring as one workflow
+This is the process as one workflow:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -66,17 +96,9 @@ That takes months, and most of the time nothing happens. The hard part is to nev
   </TabPanel>
 </Tabs>
 
-There are only three ideas in it:
+Your HR system [sends the events](/guides/core/events/receiving-events#send-the-event) `signed` and `laptop` when someone does something. `tell`, `order_laptop` and the others are ordinary [tasks](/guides/core/tasks). Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/hiring.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/hiring.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/hiring.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/hiring.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Hiring.java). To see it run, change the days to seconds first.
 
-- **A wait with a deadline.** It ends when the event arrives or when the days have passed, whichever comes first. Your HR system [sends the events](/guides/core/events/receiving-events#send-the-event) `signed` and `laptop` when someone does something.
-- **A loop around a wait.** It asks again, or asks someone else. That is all a reminder or an escalation is.
-- **A sleep.** It lasts until the first day, however far away that is.
-
-`tell`, `order_laptop` and the others are ordinary [tasks](/guides/core/tasks). Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/hiring.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/hiring.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/hiring.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/hiring.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Hiring.java). To see it run, change the days to seconds first.
-
----
-
-## What can go wrong
+### What can go wrong
 
 | What happens | What Orcher does |
 | --- | --- |
@@ -85,26 +107,6 @@ There are only three ideas in it:
 | The laptop shop is down for ten minutes | It tries again, each time after a longer pause. |
 | The worker crashes while it orders the laptop | It runs the task again. Give the shop your own order reference, so that it [sends only one laptop](/guides/core/tasks/idempotency). |
 | Someone asks how far a new hire is | You [look at the run](/guides/core/workflows/lifecycle#check-on-a-run). Every step and every answer is in its journal. |
-
----
-
-## What happens while it waits
-
-The wait is stored in the database, so nothing has to stay up for months. Restart or replace the workers and the engine as you like. If they are down when a wait ends, the workflow goes on once they are back.
-
-A waiting workflow doesn't take up a worker either. In our test, 10,000 waiting workflows took about 160 MB in the database, and the engine had nothing to do for them.
-
----
-
-## Which wait do you need?
-
-| You wait for | Use |
-| --- | --- |
-| An amount of time | A sleep: [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows), [Java](/guides/sdk/java/workflows) |
-| A person | An event with a deadline, as in the [approval example](/guides/core/events/patterns#wait-for-a-person) |
-| Another system that can call you | An event with a deadline, as in the [webhook example](/guides/core/events/patterns#wait-for-a-webhook) |
-| Another system that can't call you | A loop: ask with a task, sleep, ask again |
-| Every Monday at 9 | A [schedule](/guides/api/schedules), which starts a new run each time |
 
 ---
 

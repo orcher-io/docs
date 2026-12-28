@@ -5,9 +5,58 @@ description: 'Let one workflow start others, talk to them while they run, and co
 sidebar_label: 'Parent-Child Orchestration'
 ---
 
+A workflow can start other workflows. The one that starts them is the **parent**, and the ones that it starts are its **children**. Each child is a normal workflow, with a run and a [journal](/guides/core/journaling) of its own.
+
+Use children when one job consists of many smaller ones that have several steps each, or that wait for people. You could write it all as one very large workflow, but separate ones are easier to follow, retry and cancel.
+
+---
+
+## How it works
+
+- **Children don't wait for each other.** Starting a child gives the parent a handle right away, while the child goes on by itself.
+- **The parent can talk to its children.** It sends them events through the handle.
+- **The parent can wait for a child's result.** If the child failed or was cancelled, waiting for it gives an error. Catch it when the other children should go on.
+- **Each child can have an ID that you choose.** Your other programs use it to find the child, send it an event or cancel it.
+- **A child can have children too.** Then it is both a child and a parent.
+
+### A task or a child workflow?
+
+Most steps should be tasks. A child workflow costs more: it has its own run and journal.
+
+| Use a task when | Use a child workflow when |
+| --- | --- |
+| It is one call to another system. | It has several steps, and each should be retried on its own. |
+| It takes seconds or minutes. | It waits for people or events, perhaps for days. |
+| Nobody needs to look at it alone. | You want to find it, cancel it or send it an event. |
+| Your own team's workers run it. | [Another team](/guides/use-cases/distributed-systems) owns it and runs it on its own workers. |
+
+### When the parent ends first
+
+A child that still runs when its parent ends is asked to cancel. That goes for a parent that completes, fails or is cancelled. You can choose something else with the child's **orphan policy**:
+
+| Policy | What happens to the child |
+| --- | --- |
+| Cancel (the default) | It is asked to cancel, and can still clean up. |
+| Terminate | It ends at once. |
+| Abandon | It keeps running on its own. |
+
+Choose abandon for work that has to be finished whatever happens to the parent. See how in [Rust](/guides/sdk/rust/workflows#child-workflows), [TypeScript](/guides/sdk/typescript/workflows#child-workflows), [Python](/guides/sdk/python/workflows#child-workflows), [Go](/guides/sdk/go/workflows#child-workflows) and [Java](/guides/sdk/java/workflows#child-workflows).
+
+### Thousands of children
+
+Everything that a parent does with its children goes into the parent's journal. In our test of the [example below](#use-case-a-closed-airport), a flight with 300 passengers had about 1,200 entries, which is four for each child. The journal of the airport, which started the flight, had only four entries for that flight, because the passengers are not in it.
+
+So when a list is very long, put a layer in between, as the flights do in the example. Each parent then has a few hundred children and a small journal. Two or three layers are enough for almost everything, and more make it hard to see what is going on.
+
+All the children start at once, and that can be too much for the systems they call. Put a [rate limit](/guides/core/tasks/rate-limits) on the task that calls the system. It counts for all the children together.
+
+---
+
+## Use case: a closed airport
+
 A storm closes an airport. 60 flights are cancelled, and 9,000 passengers need help. Each of them has to hear about it, get an offer for another flight, and have time to answer. Some want their money back. Some can't be reached at all, and a person has to call them.
 
-You could write this as one very large workflow. It is easier to give each flight and each passenger a workflow of their own. A workflow that starts others is the **parent**, and the ones that it starts are its **children**.
+Each flight and each passenger gets a workflow of their own:
 
 <TreeDiagram
   label="The airport workflow starts a workflow for each of the 60 flights. Each flight starts a workflow for each of its 150 passengers, and later sends them the new flight. Every child sends its result back to the workflow that started it."
@@ -47,9 +96,7 @@ You could write this as one very large workflow. It is easier to give each fligh
 
 A flight is both: a child of the airport, and the parent of its own passengers.
 
----
-
-## The passenger
+### The passenger
 
 Start with the smallest part. This workflow helps one passenger, and knows nothing about the others:
 
@@ -83,9 +130,7 @@ Start with the smallest part. This workflow helps one passenger, and knows nothi
 
 It waits for two events. The new flight comes from its parent, and the answer comes from the passenger. Read more about [waiting for events](/guides/core/events/receiving-events).
 
----
-
-## The flight
+### The flight
 
 This workflow is the parent of the passengers on one flight:
 
@@ -122,11 +167,9 @@ This workflow is the parent of the passengers on one flight:
 - **One passenger can't stop the rest.** Waiting for a child that failed gives you an error. The workflow catches it and puts the booking on a list for the service desk. Without that, a single wrong phone number would stop the help for the whole flight.
 - **Each child has an ID that you know.** The passenger workflow uses the booking number, so the airline's app knows where to send the answer.
 
----
+### The airport
 
-## The airport
-
-A child can have children too. This workflow starts one for each flight, and adds up their reports:
+This workflow starts a child for each flight, and adds up their reports:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -158,9 +201,7 @@ A child can have children too. This workflow starts one for each flight, and add
 
 Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/flights.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/flights.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/flights.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/flights.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Flights.java). Each of its flights has one booking without a phone number, so you can see a failed child in the report.
 
----
-
-## Help one passenger by hand
+### Help one passenger by hand
 
 Every child is a normal workflow, so you can look at it, send it an event or cancel it on its own. Daniel calls the service desk and wants his money back:
 
@@ -175,9 +216,7 @@ And this shows all the passengers who are still waiting:
 orcher workflow list --type help_passenger --status running --limit 500
 ```
 
----
-
-## What can go wrong
+### What can go wrong
 
 | What happens | What Orcher does |
 | --- | --- |
@@ -187,43 +226,6 @@ orcher workflow list --type help_passenger --status running --limit 500
 | A passenger doesn't answer | After three hours the child books the seat. |
 | Someone cancels one passenger's workflow | The parent gets the same error as for a failed child, so the booking is in the report. |
 | No plane can be found, and the flight's workflow fails | Its passengers' workflows are cancelled, and the flight is in the airport's report. The other flights go on. |
-
----
-
-## When the parent ends first
-
-A child that still runs when its parent ends is asked to cancel. That goes for a parent that completes, fails or is cancelled. You can choose something else with the child's **orphan policy**:
-
-| Policy | What happens to the child |
-| --- | --- |
-| Cancel (the default) | It is asked to cancel, and can still clean up. |
-| Terminate | It ends at once. |
-| Abandon | It keeps running on its own. |
-
-Choose abandon for work that has to be finished whatever happens to the parent. See how in [Rust](/guides/sdk/rust/workflows#child-workflows), [TypeScript](/guides/sdk/typescript/workflows#child-workflows), [Python](/guides/sdk/python/workflows#child-workflows), [Go](/guides/sdk/go/workflows#child-workflows) and [Java](/guides/sdk/java/workflows#child-workflows).
-
----
-
-## A task or a child workflow?
-
-Most steps should be tasks. A child workflow costs more: it has a run and a [journal](/guides/core/journaling) of its own.
-
-| Use a task when | Use a child workflow when |
-| --- | --- |
-| It is one call to another system. | It has several steps, and each should be retried on its own. |
-| It takes seconds or minutes. | It waits for people or events, perhaps for days. |
-| Nobody needs to look at it alone. | You want to find it, cancel it or send it an event. |
-| Your own team's workers run it. | [Another team](/guides/use-cases/distributed-systems) owns it and runs it on its own workers. |
-
----
-
-## Thousands of children
-
-Everything that a parent does with its children goes into the parent's journal. In our test, a flight with 300 passengers had about 1,200 entries, which is four for each child. The airport's own journal had only four entries for that flight, because the passengers are not in it.
-
-So when a list is very long, put a layer in between, as the flights do here. Each parent then has a few hundred children and a small journal. Two or three layers are enough for almost everything, and more make it hard to see what is going on.
-
-All the children start at once, and that can be too much for the systems they call. Put a [rate limit](/guides/core/tasks/rate-limits) on the task that calls the system. It counts for all the children together.
 
 ---
 
