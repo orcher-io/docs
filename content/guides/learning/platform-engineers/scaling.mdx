@@ -5,9 +5,7 @@ description: "Get ready for ten times as much work: how many workers you need, w
 sidebar_label: 'Scaling'
 ---
 
-A shop handles 5 orders a second on a normal day. In four weeks it's Black Friday, and the sales team expects 50. Each order is a workflow with four tasks. Will it hold, and what do you have to change?
-
-Three parts can be too small, and each one shows it in its own way:
+This page shows how to get Orcher ready for much more work. Three parts can be too small, and each one shows it in its own way:
 
 | What is too small | How you notice | What helps |
 | --- | --- | --- |
@@ -20,6 +18,8 @@ So measure before you add anything. More workers can't help a slow database, and
 ---
 
 ## 1. Count the workers
+
+The example on this page is a shop that handles 5 orders a second on a normal day. In four weeks it's Black Friday, and the sales team expects 50. Each order is a workflow with four tasks.
 
 You need two numbers: how many tasks start in a second, and how long one takes. Multiply them, and you know how many tasks run at the same time:
 

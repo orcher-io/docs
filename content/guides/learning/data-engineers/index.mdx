@@ -5,14 +5,16 @@ description: 'Build data pipelines that go on after a crash, wait for people, an
 sidebar_label: 'Data Engineers'
 ---
 
-A job loads a million rows, and the server dies at row 850,000. Do you start again from the beginning? Do you know which rows are saved? And who finds out that it stopped?
+This path shows how to build data pipelines that go on after a crash, wait for people, and never load a batch twice.
 
-With Orcher, the job is a workflow, and each batch is a task. The engine writes down every task that is done. After a crash, another worker goes on with the batch that was running, and the finished ones are not repeated.
+With Orcher, a job is a workflow, and each batch is a task. The engine writes down every task that is done. Say a job loads a million rows, and the server dies at row 850,000. Another worker goes on with the batch that was running, and the finished ones are not repeated.
 
 <div className="not-prose my-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
   <div><span className="text-foreground-muted">You need</span> <span className="text-foreground">Basic SQL and one of the five languages</span></div>
   <div><span className="text-foreground-muted">Time</span> <span className="text-foreground">About an hour</span></div>
 </div>
+
+---
 
 ## What replaces what
 
@@ -28,6 +30,8 @@ With Orcher, the job is a workflow, and each batch is a task. The engine writes 
 Your databases, your files and your SQL stay where they are. Orcher doesn't move or join the data itself. It decides what runs, when, and what happens after a failure. For heavy work, let a task start the query in your data warehouse and wait for it.
 
 One thing stays your job. A task can run a second time if a worker crashes at the wrong moment, so [every write must be safe to repeat](/guides/core/tasks/idempotency). The examples show how.
+
+---
 
 ## The path
 
