@@ -5,9 +5,49 @@ description: 'Undo the finished steps when a later one fails'
 sidebar_label: 'Saga & Compensation'
 ---
 
-A customer buys a lamp and a table on a marketplace. They come from two sellers, so one order means holding the money, reserving stock at each seller, and booking a courier for each parcel. Then the table turns out to be sold out.
+A **saga** undoes the finished steps of a workflow when a later step fails. Each step comes with a task that undoes it, called its **compensation**. When a step fails for good, the compensations run, newest first.
 
-Now everything before it has to be undone: the lamp's courier, the lamp's stock, and the money on hold. These are all different companies, so no database transaction can do it for you. A **saga** can: each step comes with a task that undoes it, called its **compensation**. When a step fails for good, the compensations run, newest first.
+Use one when a workflow changes several systems that share no database, such as a payment provider, a warehouse and a courier. No database transaction covers them all, so your workflow has to undo the work itself. If a step will work once a service is back, you don't need a saga: give the step more attempts instead.
+
+---
+
+## How it works
+
+Each SDK has a `Saga` that keeps the list of compensations. For each step, your workflow does two things:
+
+1. It adds the compensation to the saga.
+2. It runs the step.
+
+If every step succeeds, the compensations never run. If one fails after all its attempts, the saga runs the compensations on its list, from the last one back to the first. Then the workflow fails with that step's error.
+
+Steps and compensations are ordinary [tasks](/guides/core/tasks), so they are retried and recorded like any other. If a worker crashes halfway through, another one carries on where it stopped.
+
+### Why add the compensation first?
+
+A request can time out **after** the other system has done the work. Your task has failed, but the change is there. If you add the compensation only after the step succeeds, nobody undoes that change.
+
+This works when two things are true:
+
+- **You choose the ID.** Send an ID of your own along with the request, such as your order ID, and undo by that ID. You don't need the other system's answer to undo it.
+- **Undoing nothing is fine.** If there is nothing to undo for that ID, the compensation succeeds.
+
+If a service only lets you cancel with an ID that it gives you, add the compensation after the step, with that ID. The saga section in each SDK's guide has an example: [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
+
+### What if a compensation fails?
+
+It is retried like any task, so give it many attempts, such as 20. When it still fails, the other compensations run anyway. The workflow then fails, and its error names the compensation that failed. Someone has to look at that one, so set up an [alert for failed workflows](/guides/observability/metrics/alerting).
+
+### What if someone cancels the workflow?
+
+The compensations run too, and the run ends as cancelled. Terminating a workflow is different: it stops at once, and nothing is undone. So cancel a saga, and don't terminate it.
+
+A task that is running when you cancel isn't stopped at once, so its compensation can run before the task has done its work. If you run the service it calls yourself, let it remember cancelled IDs and refuse late requests for them.
+
+---
+
+## Use case: an order from two sellers
+
+A customer buys a lamp and a table on a marketplace. They come from two sellers, so one order means holding the money, reserving stock at each seller, and booking a courier for each parcel. Then the table turns out to be sold out. The lamp's courier, the lamp's stock and the money on hold all have to be undone, and they belong to different companies.
 
 <SagaDiagram
   label="A marketplace order. The workflow holds the money, reserves the lamp and books its courier. The table is sold out, so the table's courier and taking the money never run. From there the way goes back up, one compensation for each step: release the table, cancel the lamp's courier, release the lamp, cancel the payment."
@@ -30,11 +70,7 @@ Now everything before it has to be undone: the lamp's courier, the lamp's stock,
   }}
 />
 
----
-
-## The order as one workflow
-
-Each SDK has a `Saga` that keeps the list of compensations. The list grows with the order, so two sellers or twenty makes no difference:
+This is the order as one workflow. The list of compensations grows with the order, so two sellers or twenty makes no difference:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -96,9 +132,12 @@ The steps and their compensations are ordinary [tasks](/guides/core/tasks). This
 
 Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/saga.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/saga.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/saga.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/saga.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/MarketplaceOrders.java). Add a seller named `sold-out` to see an order fail. Everything is undone, and the workflow fails with that step's error.
 
----
+Two details in this example are on purpose:
 
-## What can go wrong
+- **It releases the table's stock, although the table was sold out.** The seller may have reserved it before the request timed out.
+- **`cancel_payment` looks up the payment first.** Taking the money can time out after the bank has done it. So the task releases the money if it is on hold, and refunds it if it was taken.
+
+### What can go wrong
 
 | What happens | What Orcher does |
 | --- | --- |
@@ -110,42 +149,12 @@ Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samp
 
 ---
 
-## Why add the compensation first?
-
-The table was sold out, and the example releases its stock all the same. That is on purpose. A request can time out **after** the seller has reserved the items. Your task has failed, but the table is set aside. If you add the compensation only after the step succeeds, nobody puts that table back on sale.
-
-The payment works the same way. Taking the money can time out after the bank has done it. So `cancel_payment` looks up the payment first. It releases the money if it is on hold, and refunds it if it was taken.
-
-This works when two things are true:
-
-- **You choose the ID.** Send your order ID along with the reservation, and release by that ID. You don't need the seller's answer to undo it.
-- **Undoing nothing is fine.** If nothing is reserved for that ID, the task succeeds.
-
-If a service only lets you cancel with an ID that it gives you, add the compensation after the step, with that ID. The saga section in each SDK's guide has an example: [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
-
----
-
-## What if a compensation fails?
-
-It is retried like any task, so give it many attempts. The example uses 20. When it still fails, the other compensations run anyway. The workflow then fails, and its error names the compensation that failed. Someone has to look at that one, so set up an [alert for failed workflows](/guides/observability/metrics/alerting).
-
----
-
-## What if someone cancels the workflow?
-
-The compensations run too, and the run ends as cancelled. Terminating a workflow is different: it stops at once, and nothing is undone. So cancel a saga, and don't terminate it.
-
-A task that is running when you cancel isn't stopped at once. A courier can be cancelled first and booked a moment later. If you run the courier service yourself, let it remember cancelled order IDs and refuse a late booking for them.
-
----
-
 ## Good habits
 
 - **Put the steps that are hardest to undo last.** The example takes the money at the end, and an email to the customer would come after that.
 - **Make compensations [safe to repeat](/guides/core/tasks/idempotency).** A retry can run one twice.
 - **Expect others to see the state in between.** For a moment, the lamp is reserved and the table isn't. That is why the example holds and reserves first, and takes the money at the end.
 - **If you run steps at the same time**, wait for all of them to end before you undo any.
-- **Don't use a saga where trying again is enough.** If the step will work once the service is back, give it more attempts instead.
 
 ---
 
