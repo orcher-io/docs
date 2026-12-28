@@ -209,6 +209,24 @@ func printTokens(ctx context.Context, handle *orcher.WorkflowHandle[string]) err
 
 // [end:stream]
 
+// [start:namespaces]
+func addCustomer(ctx context.Context, client *orcher.Client, customer, email string) error {
+	// Orders of this customer stay readable for 90 days after they end.
+	_, err := client.CreateNamespace(ctx, customer, orcher.CreateNamespaceOptions{
+		Description:   "Orders of " + customer,
+		OwnerEmail:    email,
+		RetentionDays: 90,
+	})
+	return err
+}
+
+func closeAccount(ctx context.Context, client *orcher.Client, customer string) error {
+	// No new orders. Those that are open go on to their end.
+	return client.DeprecateNamespace(ctx, customer)
+}
+
+// [end:namespaces]
+
 // [start:errors]
 func explain(ctx context.Context, handle *orcher.WorkflowHandle[string]) string {
 	_, err := handle.Result(ctx)
@@ -256,6 +274,19 @@ func rotated(oldKey, newKey []byte) *orcher.Encryption {
 }
 
 // [end:rotation]
+
+// [start:reject]
+func onlyEncrypted(ctx context.Context, key []byte) (*orcher.Client, *orcher.Worker, error) {
+	encryption := &orcher.Encryption{Key: key, RejectUnencrypted: true}
+	client, err := orcher.NewClient(ctx, orcher.ClientConfig{Encryption: encryption})
+	if err != nil {
+		return nil, nil, err
+	}
+	worker, err := orcher.NewWorkerBuilder().Encryption(encryption).TaskQueue("orders").Build(ctx)
+	return client, worker, err
+}
+
+// [end:reject]
 
 // [start:compression]
 func compressed(ctx context.Context, encryption *orcher.Encryption) (*orcher.Client, *orcher.Worker, error) {

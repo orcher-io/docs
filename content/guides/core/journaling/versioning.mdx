@@ -373,11 +373,17 @@ It writes each open run's history under `histories/<workflow>/<run>/`; `--type c
 
 </TabPanel>
 
+<TabPanel id="go" label="Go">
+
+<$CodeSample path="go/versioning/replay_test.go" region="replay" />
+
+</TabPanel>
+
 </Tabs>
 
 The comparison is the worker's own, so a run that diverges here would diverge in production, and the failure names the run, the step and both sides of the disagreement. The test also fails when there is nothing to replay, so a missing export can't pass silently.
 
-The Go and Java SDKs have no such test helper yet. Use `orcher release check` for their workers.
+This needs Go SDK 0.2.0 or later. The Java SDK has no such test helper yet. Use `orcher release check` for its workers.
 
 ## When a run is blocked
 
