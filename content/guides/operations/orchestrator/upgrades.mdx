@@ -13,7 +13,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 3. Update the schema with the new version's image:
 
    ```bash
-   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.21 orcher-migrate run
+   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.22 orcher-migrate run
    ```
 
    The running engines keep working on the new schema.
@@ -21,10 +21,10 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
    One exception when you come from 0.7.17: until every engine is on the new version, starting a workflow with a cron expression can fail with an `INTERNAL` error. Schedules that exist keep running, and you can still [create one over HTTP](/guides/api/schedules#create-a-schedule).
 
    When you come from an engine before 0.7.21, count your connections first: each engine now opens [up to 9 more](/guides/operations/storage#connections). If you copied the Kubernetes files, change `ORCHER_PG_MAX_CONNECTIONS` from 14 to 6, or raise PostgreSQL's `max_connections`.
-4. Replace the engines one at a time. Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
+4. Replace the engines one at a time. ([Not if you use actors](#if-you-use-actors) and come from an engine before 0.7.22.) Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
-   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.21 -n orcher
+   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.22 -n orcher
    kubectl rollout status deployment/orchestrator -n orcher
    ```
 
@@ -34,21 +34,30 @@ The `orchestrator` binary itself never changes the schema. On a database that is
 
 Workers are upgraded separately. A new version of your workflow code needs its own care, because runs that are already open may have to replay it. See [Versioning](/guides/core/journaling/versioning).
 
+### If you use actors
+
+This is only for the step from an engine before 0.7.22 to 0.7.22 or later. Old and new engines must not run side by side, because the old ones don't have the check that keeps two operations on one key apart. In our test, replacing them one at a time lost 3 of 1,728 confirmed changes.
+
+So in step 4, stop all the old engines first, and then start the new ones:
+
+```bash
+kubectl scale deployment/orchestrator --replicas=0 -n orcher
+kubectl wait --for=delete pod -l app=orchestrator -n orcher --timeout=120s
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.22 -n orcher
+kubectl scale deployment/orchestrator --replicas=3 -n orcher
+```
+
+Until the new ones are ready, nobody can start a workflow or call an actor. Open workflows wait, and then go on. If you can't have that break, stop the applications that call actors instead, and replace the engines one at a time.
+
 ## Roll back
 
 Put the previous version of the engine back, and leave the schema as it is:
 
 ```bash
-kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.20 -n orcher
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.21 -n orcher
 ```
 
-Engine 0.7.20 works on the schema of 0.7.21. Before you stop the last 0.7.21 engine, check that no event between two workflows is still on its way. This must be 0:
-
-```sql
-SELECT count(*) FROM event_sends;
-```
-
-An older engine doesn't send what is left there. It waits until a newer engine runs again.
+Engine 0.7.21 works on the schema of 0.7.22. If you use actors, [stop all engines first](#if-you-use-actors) here too.
 
 If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
 
