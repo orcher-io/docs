@@ -5,30 +5,9 @@ description: 'Release new code, survive a crash and handle a busy evening withou
 sidebar_label: 'Overview'
 ---
 
-It's Friday, half past six. A food delivery company gets 20 orders a second, and three [workers](/guides/operations/workers/creating-a-worker) run them: charge the card, tell the restaurant, send a courier.
+[Workers](/guides/operations/workers/creating-a-worker) run your workflows and tasks. This page is about running them for real: how to stop and replace them, how to release new code, and how many you need.
 
-Then a developer releases a fix. One of the machines dies. And the engine restarts for an upgrade. No order may get lost, and nobody may pay twice.
-
-This works because **a worker keeps nothing that you need**. After each step, the engine saves the result in its database. If a worker is gone, another one asks for the work, and goes on after the last saved step.
-
-<PartsDiagram
-  label="Worker 1 reports to the engine that the meal is paid and the restaurant knows about it, and then its machine dies. The engine has saved both steps, and gives the next one, send_courier, to worker 2."
-  parts={[
-    { title: 'Worker 1', note: 'its machine dies', tone: 'failed' },
-    { title: 'Engine', note: 'saved both steps' },
-    { title: 'Worker 2', note: 'goes on from there' },
-  ]}
-  links={[
-    [
-      { text: 'pay_meal done', to: 'right' },
-      { text: 'tell_restaurant done', to: 'right' },
-    ],
-    [
-      { text: 'run send_courier', to: 'right' },
-      { text: 'send_courier done', to: 'left' },
-    ],
-  ]}
-/>
+One fact makes all of that easy: **a worker keeps nothing that you need**. After each step, the engine saves the result in its database. If a worker is gone, another one asks for the work, and goes on after the last saved step.
 
 ---
 
@@ -39,10 +18,10 @@ This works because **a worker keeps nothing that you need**. After each step, th
 | **You stop a worker**, to release or to have fewer. | It takes no new work, and has 30 seconds to finish what it has. The other workers do the rest. |
 | **A worker crashes** in the middle of a task. | The engine notices, and the task runs again on another worker. That takes about 5 seconds, and [up to 40 for some tasks](/guides/core/guarantees#tasks-run-at-least-once). |
 | **The engine restarts.** | The workers try again until it's back, and then report what they finished in the meantime. |
-| **All workers are down.** | The orders wait. When a worker is back, they go on. |
-| **More orders come in than the workers can do.** | They wait in the queue until a worker is free. |
+| **All workers are down.** | The runs wait. When a worker is back, they go on. |
+| **More work comes in than the workers can do.** | It waits in the queue until a worker is free. |
 
-A task that was cut off runs again from its start. The card may have been charged just before the crash, so the payment provider must be able to tell that it's the same payment. [Tasks that are safe to run twice](/guides/core/tasks/idempotency) shows how.
+A task that was cut off runs again from its start. If it charges a card, that may have happened just before the crash, so the payment provider must be able to tell that it's the same payment. [Tasks that are safe to run twice](/guides/core/tasks/idempotency) shows how.
 
 <Admonition type="note" title="A stopped worker can cause a repeat too">
 
@@ -87,30 +66,62 @@ spec:
 
 ## Release new code
 
-Some orders are open while you release. They began with the old code, and it matters whether the new code can continue them:
+Some runs are open while you release. They began with the old code, and it matters whether the new code can continue them:
 
-- **You only changed what happens inside a task.** Any worker can go on with any order. Replace the workers one after another.
-- **You changed the steps of a workflow**, for example with a new task between two others. An open order may no longer fit the new code. Start the new workers next to the old ones, and let Orcher check which orders can move. [Release new code](/guides/learning/backend-engineers/production#release-new-code) has the steps.
+- **You only changed what happens inside a task.** Any worker can go on with any run. Replace the workers one after another.
+- **You changed the steps of a workflow**, for example with a new task between two others. An open run may no longer fit the new code. Start the new workers next to the old ones, and let Orcher check which runs can move. [Release new code](/guides/learning/backend-engineers/production#release-new-code) has the steps.
 
-If your workers have a version ID, every release works the second way: an open order waits for a worker with its version until you promote the new one.
+If your workers have a version ID, every release works the second way: an open run waits for a worker with its version until you promote the new one.
 
 ---
 
 ## How many workers?
 
-At least two, so that one can fail. For more, count how many tasks run at the same time. The company has 20 orders a second with three tasks of half a second each:
+At least two, so that one can fail. For more, count how many tasks run at the same time. Say you have 20 orders a second with three tasks of half a second each:
 
 ```text
 20 orders × 3 tasks × 0.5 seconds = 30 tasks at the same time
 ```
 
-One worker runs 100 tasks at once by default, or 200 in Rust. So it could do this alone, and three workers leave plenty for a crash and a better Friday.
+One worker runs 100 tasks at once by default, or 200 in Rust. So it could do this alone, and three workers leave plenty for a crash and a busy day.
 
 **Add workers** when tasks wait longer and longer. The metric `orcher_tasks_oldest_ready_seconds` says how long the oldest one has waited, and [an alert](/guides/observability/metrics/alerting) can tell you. You need no other change: a new worker asks for work as soon as it starts.
 
 **Remove workers** when tasks never wait and the machines have little to do.
 
 Slow work can hold up fast work when both share the same workers. Give it a [queue of its own](/guides/operations/queue). For big days, [Scaling and Performance](/guides/learning/platform-engineers/scaling) shows how to plan and what to try before.
+
+---
+
+## Use case: a busy Friday evening
+
+It's Friday, half past six. A food delivery company gets 20 orders a second, and three workers run them: charge the card, tell the restaurant, send a courier.
+
+Then a developer releases a fix. One of the machines dies. And the engine restarts for an upgrade. No order may get lost, and nobody may pay twice.
+
+<PartsDiagram
+  label="Worker 1 reports to the engine that the meal is paid and the restaurant knows about it, and then its machine dies. The engine has saved both steps, and gives the next one, send_courier, to worker 2."
+  parts={[
+    { title: 'Worker 1', note: 'its machine dies', tone: 'failed' },
+    { title: 'Engine', note: 'saved both steps' },
+    { title: 'Worker 2', note: 'goes on from there' },
+  ]}
+  links={[
+    [
+      { text: 'pay_meal done', to: 'right' },
+      { text: 'tell_restaurant done', to: 'right' },
+    ],
+    [
+      { text: 'run send_courier', to: 'right' },
+      { text: 'send_courier done', to: 'left' },
+    ],
+  ]}
+/>
+
+- **The release** stops one worker after another. Each finishes what it has, and the others do the rest.
+- **The machine dies**, but the engine has saved the steps that it finished. Another worker sends the courier.
+- **The engine** is away for a moment. The workers try again until it's back.
+- **Nobody pays twice**, because the payment provider gets the order number with each charge, and recognizes a second one.
 
 ---
 
