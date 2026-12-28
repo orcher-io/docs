@@ -15,7 +15,8 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 
 - `ctx.CreateSession(options)` waits for a worker of the workflow's queue that has room, and returns a `SessionContext`. If none has room in time, it returns a `*orcher.TaskFailedError`.
 - `session.ExecuteTask(task, input)` is `ctx.ExecuteTask`, on the session's worker. The same options are chained on it.
-- `session.Complete()` makes room on the worker for another session. Defer it, so that every return completes the session. When the workflow itself fails, `Complete` isn't sent, and the session stays open until its `ExecutionTimeout`. Tasks called on the session after `Complete` fail.
+- `session.Complete()` makes room on the worker for another session. Defer it, so that every return completes the session. Tasks called on the session after `Complete` fail.
+- When the workflow fails or is terminated, `Complete` isn't sent. The worker then closes the session by itself, usually within 10 seconds. This needs engine 0.7.22 and Go SDK 0.2.0. With an older one, the session stays open until its `ExecutionTimeout`.
 
 ---
 
@@ -26,7 +27,7 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 | `CreationTimeout` | 30 seconds | How long to wait for a worker with room |
 | `ExecutionTimeout` | 10 minutes | How long the session may last. Then its worker closes it. A task that is already running may finish. |
 
-Set `ExecutionTimeout` above the time that all the session's tasks can take together, retries included. It is also how long the session of a workflow that fails keeps its place on the worker, so don't set it much higher.
+Set `ExecutionTimeout` above the time that all the session's tasks can take together, retries included. With an engine older than 0.7.22, it is also how long the session of a workflow that fails keeps its place on the worker, so don't set it much higher there.
 
 ---
 
