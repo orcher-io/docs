@@ -5,9 +5,47 @@ description: 'Run a task for each item in a list, all at the same time, and coll
 sidebar_label: 'Fan-Out/Fan-In'
 ---
 
-It is the end of the month, and thousands of customers have to be billed. Every one needs an invoice. The finance team looks at the invoices, and then every card is charged. Some cards will be declined, and nobody may be charged twice, even if a server dies in the middle.
+To **fan out** is to start a task for each item in a list, all at once. To **fan in** is to wait until all of them have ended and collect their results.
 
-One customer after another takes hours. Instead, start a task for each customer at once (**fan out**), and wait until all have ended (**fan in**). The tasks run on whichever workers are free, so more workers make it faster.
+Use it when the items don't depend on each other, such as invoices, files or customers. One item after another can take hours. With fan-out the tasks run on whichever workers are free, so more workers make it faster.
+
+---
+
+## How it works
+
+1. The workflow starts one task for each item, and doesn't wait in between.
+2. The workers run the tasks. Each task is retried on its own.
+3. The workflow waits for all of them, and goes on with their results.
+
+The engine records each result as it comes in. If a worker crashes, the finished tasks don't run again, and the others go on.
+
+### Decide what a failure means
+
+For each fan-out, choose what happens when one task fails after all its attempts:
+
+- **It stops everything.** Don't catch the error, and the workflow fails.
+- **It stops nobody else.** Catch the error, note the item and go on. Only do so when the error says that **the task failed**, and pass every other error on. One of them tells the workflow that someone cancelled it, and it should then stop.
+
+### Don't overload a service
+
+The tasks don't all run at the same moment. By default a Rust worker runs 200 at once and the other workers 100, and the rest wait in the queue. You can change that number for a worker in [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker). It counts for each worker, so two workers run twice as many.
+
+If your payment service allows only so many calls, use a [rate limit](/guides/core/tasks/rate-limits). It holds for all workers together, and can limit both the calls per minute and the calls at the same time.
+
+### Very long lists
+
+The workflow's [journal](/guides/core/journaling) has three entries for each task that works the first time. In our test, the [billing example](#use-case-month-end-billing) with 5,000 customers took 30,000 entries and about 5 MB. Large inputs and results count too, and a run that grows over 32 MiB can fail. For a longer list, choose one of these:
+
+- **A task for each batch.** Good for many small and quick items. But if one item fails, the whole batch is tried again, so the task must be [safe to repeat](/guides/core/tasks/idempotency).
+- **A child workflow for each part of the list.** Good when you want each item retried on its own. Every child has its own journal. See how in [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
+
+And don't pass the list itself around when it is large. Pass where it is, and let the tasks read their part.
+
+---
+
+## Use case: month-end billing
+
+It is the end of the month, and thousands of customers have to be billed. Every one needs an invoice. The finance team looks at the invoices, and then every card is charged. Some cards will be declined, and nobody may be charged twice, even if a server dies in the middle.
 
 <FanOutDiagram
   label="A workflow starts one task per customer at once, waits for all of them, and then goes on to the next step"
@@ -18,10 +56,6 @@ One customer after another takes hours. Instead, start a task for each customer 
   back="fan-in"
   after="then charge everyone the same way"
 />
-
----
-
-## Month-end billing as one workflow
 
 The workflow fans out twice, once for the invoices and once for the charges. In between, it waits for the finance team:
 
@@ -53,16 +87,14 @@ The workflow fans out twice, once for the invoices and once for the charges. In 
   </TabPanel>
 </Tabs>
 
-The two rounds treat a failure differently, and that is the choice you have to make for each fan-out:
+The two rounds treat a failure differently:
 
 - **An invoice that can't be made stops everything.** The error isn't caught, so the workflow fails before anyone is charged.
-- **A card that is declined stops nobody else.** The workflow notes the invoice and goes on. It only does so when the error says that **the task failed**. Every other error is passed on. One of them tells the workflow that someone cancelled it, and it should then stop.
+- **A card that is declined stops nobody else.** The workflow notes the invoice and goes on.
 
 Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samples/rust/core-workflows/src/fan_out.rs), [TypeScript](https://github.com/orcher-io/docs/blob/main/samples/typescript/src/core-workflows/fan-out.ts), [Python](https://github.com/orcher-io/docs/blob/main/samples/python/core_workflows/fan_out.py), [Go](https://github.com/orcher-io/docs/blob/main/samples/go/firstworkflow/fan_out.go) and [Java](https://github.com/orcher-io/docs/blob/main/samples/java/core-workflows/src/Billing.java). One of its customers is named `no-money`, so you can see a declined card in the result. Each task is tried several times first, so that takes about half a minute.
 
----
-
-## What can go wrong
+### What can go wrong
 
 | What happens | What Orcher does |
 | --- | --- |
@@ -71,25 +103,6 @@ Here is the full file in [Rust](https://github.com/orcher-io/docs/blob/main/samp
 | The payment service is down for a minute | Each task tries again on its own, after a longer pause each time. |
 | The finance team is on holiday | The workflow waits, for days if it has to. It doesn't take up a worker. |
 | Someone starts the same month twice | The second start is refused, if you use the month as the workflow ID and [never let an ID run twice](/guides/core/workflows/best-practices#take-the-workflow-id-from-your-own-data). |
-
----
-
-## Don't overload a service
-
-The tasks don't all run at the same moment. By default a Rust worker runs 200 at once and the other workers 100, and the rest wait in the queue. You can change that number for a worker in [Rust](/guides/sdk/rust/worker), [TypeScript](/guides/sdk/typescript/worker), [Python](/guides/sdk/python/worker), [Go](/guides/sdk/go/worker) and [Java](/guides/sdk/java/worker). It counts for each worker, so two workers run twice as many.
-
-If your payment service allows only so many calls, use a [rate limit](/guides/core/tasks/rate-limits). It holds for all workers together, and can limit both the calls per minute and the calls at the same time.
-
----
-
-## Very long lists
-
-The workflow's [journal](/guides/core/journaling) has three entries for each task that works the first time. In our test, billing 5,000 customers took 30,000 entries and about 5 MB. Large inputs and results count too, and a run that grows over 32 MiB can fail. For a longer list, choose one of these:
-
-- **A task for each batch.** Good for many small and quick items. But if one item fails, the whole batch is tried again, so the task must be [safe to repeat](/guides/core/tasks/idempotency).
-- **A child workflow for each part of the list.** Good when you want each item retried on its own. Every child has its own journal. See how in [Rust](/guides/sdk/rust/patterns), [TypeScript](/guides/sdk/typescript/patterns), [Python](/guides/sdk/python/patterns), [Go](/guides/sdk/go/patterns) and [Java](/guides/sdk/java/patterns).
-
-And don't pass the list itself around when it is large. Pass where it is, and let the tasks read their part.
 
 ---
 
