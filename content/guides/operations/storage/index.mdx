@@ -5,17 +5,15 @@ description: 'What Orcher keeps in PostgreSQL, how fast it grows, how to keep th
 sidebar_label: 'Storage Setup'
 ---
 
-A company sells tickets for concerts, 20,000 orders a day. Each order is a workflow that holds the seats, charges the card, makes the tickets and sends them. For two months nobody thinks about the database. Then an alert says that its disk is 80% full.
-
-What is in there? Can some of it go? And what happens to the orders if the disk does fill up?
-
 Orcher keeps **everything in one PostgreSQL database**: each run, each step, and each result. Workers and engines keep nothing that you can lose. So this database is the one part that needs a backup, enough space and some care.
+
+This page shows how fast it grows, how to keep it small, and how to connect the engines to it.
 
 ---
 
 ## How large will it get?
 
-We ran 5,000 orders with four small tasks each and measured the database. It grew by about 35 KB an order. For the ticket company, that means:
+We ran 5,000 orders with four small tasks each and measured the database. It grew by about 35 KB an order. For 20,000 orders a day, that means:
 
 ```text
 20,000 orders a day × 35 KB = 700 MB a day
@@ -77,7 +75,7 @@ The engine deletes old data by itself, when it starts and then once a day:
 
 An open run is never deleted, and neither is its history, however old it is.
 
-The ticket company needs its runs for 30 days. There are two ways to say so:
+You can choose another time, such as 30 days. There are two ways to say so:
 
 - **For one namespace**, while the engine runs:
 
@@ -158,7 +156,7 @@ Engine 0.7.16 and older start without a warning. Work can then begin late, and a
 
 ## When the database is slow
 
-Every step waits until it's saved. So a slow database makes every order slow, however many workers you have.
+Every step waits until it's saved. So a slow database makes every workflow slow, however many workers you have.
 
 **Is something holding it up?** This lists the oldest open transactions. One that is minutes old is a problem, and often it's a person who forgot to close a session:
 
@@ -193,6 +191,18 @@ With several engines, run it yourself before you replace them. [Upgrade, roll ba
 ```bash
 docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.7.22 orcher-migrate status
 ```
+
+---
+
+## Use case: the disk is 80% full
+
+A company sells tickets for concerts, 20,000 orders a day. Each order is a workflow that holds the seats, charges the card, makes the tickets and sends them. For two months nobody thinks about the database. Then an alert says that its disk is 80% full.
+
+1. **What is in there?** The [first query](#how-large-will-it-get) shows the largest tables. Most of it is the history of orders that ended weeks ago.
+2. **Can some of it go?** The company needs its runs for 30 days, not 90. It sets that, and copies what the auditors want first. The database then stays at about 700 MB × 30 days = 21 GB of runs.
+3. **Is there room again?** For new orders, yes: PostgreSQL uses the space of the deleted rows. The disk itself doesn't get emptier until someone runs [`VACUUM FULL`](#automatic-clean-up).
+
+If the disk had filled up, no order would have been lost. They would have stood still [until there was room again](#what-can-go-wrong).
 
 ---
 

@@ -4,15 +4,17 @@ title: Create a Worker
 description: 'Write the program that runs your workflows and tasks, choose its settings, and find out why it gets no work'
 ---
 
-A food delivery company takes orders from an app. Each order is a workflow with three tasks: charge the card, tell the restaurant, and send a courier.
+A **worker** is the program that runs your workflows and tasks. You write it yourself, with your workflows and tasks in it. It asks the engine for work, does it, and reports the result.
 
-The engine doesn't run that code. It remembers how far each order has come, and says what is next. A **worker** runs the code. It's a program of your own, with your workflows and tasks in it. It asks the engine for work, does it, and reports the result.
+The engine doesn't run your code. It remembers how far each run has come, and says what is next.
 
 ---
 
 ## Write it
 
 A worker needs two things: the address of the engine, and the name of the [task queue](/guides/operations/queue) it takes work from.
+
+This one is for a food delivery company. Each order is a workflow with three tasks: charge the card, tell the restaurant, and send a courier.
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -46,6 +48,8 @@ The three tasks are ordinary [tasks](/guides/core/tasks), so they are left out h
 
 `SIGTERM` is the signal that Docker and Kubernetes send before they stop a program. The worker then takes no new work, and gives the work it has 30 seconds to finish. Java does this without any code.
 
+---
+
 ## Try it
 
 Start an [engine](/guides/local-development/getting-started) and the worker, and order a meal:
@@ -67,7 +71,7 @@ The defaults are fine to start with. These are the ones you may want to change:
 | --- | --- | --- |
 | `namespace` | `default`. TypeScript has no default. | To keep test and production apart. The worker only gets work from its own [namespace](/guides/api/namespaces). |
 | `max_concurrent_tasks` | 200 in Rust, 100 in the others | Lower it when tasks calculate a lot or need much memory. Raise it when they mostly wait for other systems. |
-| `max_concurrent_workflows` | 100 | Rarely. An order that waits for something takes no place here. |
+| `max_concurrent_workflows` | 100 | Rarely. A workflow that waits for something takes no place here. |
 | `shutdown_grace_time` | 30 seconds | When your tasks take longer than that. |
 | `version_id` | The variable `ORCHER_VERSION_ID` | Set it to the commit of your code, so that you can [release new code safely](/guides/core/journaling/versioning). |
 | `identity` | A name that the SDK makes up | To find the worker in lists and logs. The name of the pod is a good choice. |
@@ -96,6 +100,8 @@ orcher namespace list --server http://localhost:50051
 | `mapped from HTTP status code 404` | That is the port of the REST API, 8080. Workers use 50051. |
 
 If the engine asks for a key, put it in the variable `ORCHER_API_KEY` first.
+
+---
 
 ## The worker gets no work
 

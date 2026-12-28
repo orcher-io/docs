@@ -5,140 +5,16 @@ description: 'Give each kind of work its own task queue, so that slow or special
 sidebar_label: 'Queue Configuration'
 ---
 
-An insurance company settles thousands of car claims a day. A customer reports an accident and sends photos. A model looks at the photos and estimates the damage, the bank pays the money, and the customer gets a letter.
-
-One claim, but it needs three kinds of machines:
-
-- The model needs a **graphics card**. Those machines are expensive, so the company has only a few of them.
-- The bank only talks to machines in the **payments network**.
-- Everything else runs on **ordinary machines**.
-
-A **task queue** is how you say that. It's a named line of work, such as `claims`, `gpu` or `payments`. Each run waits in one of them, and each worker takes work from one of them.
-
-<PartsDiagram
-  label="The workflow settle_claim runs on ordinary machines. Through the queue gpu it starts estimate_damage on a machine with a graphics card, and gets the damage back. Through the queue payments it starts pay_claim in the bank network, and hears that the claim is paid."
-  parts={[
-    { over: 'queue: gpu', title: 'estimate_damage', note: 'graphics card', code: true },
-    { over: 'queue: claims', title: 'settle_claim', note: 'ordinary machine', code: true },
-    { over: 'queue: payments', title: 'pay_claim', note: 'payments network', code: true },
-  ]}
-  links={[
-    [
-      { text: 'the claim number', to: 'left' },
-      { text: 'the damage', to: 'right' },
-    ],
-    [
-      { text: 'the amount', to: 'right' },
-      { text: 'paid', to: 'left' },
-    ],
-  ]}
-/>
+A **task queue** is a named line of work, such as `orders` or `gpu`. Each run waits in one of them, and each worker takes work from one of them. With queues, you decide which machines do which work.
 
 ---
 
-## Send a step to another queue
+## How it works
 
-**A task always runs on the queue of its own workflow.** To move a step to other machines, put it into a [child workflow](/guides/patterns/parent-child), and name the queue when you start the child:
-
-<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-  <TabPanel id="rust" label="Rust">
-
-<$CodeSample path="rust/core-workflows/src/claims.rs" region="claim" />
-
-  </TabPanel>
-  <TabPanel id="typescript" label="TypeScript">
-
-<$CodeSample path="typescript/src/core-workflows/claims.ts" region="claim" />
-
-  </TabPanel>
-  <TabPanel id="python" label="Python">
-
-<$CodeSample path="python/core_workflows/claims.py" region="claim" />
-
-  </TabPanel>
-  <TabPanel id="go" label="Go">
-
-<$CodeSample path="go/firstworkflow/claims.go" region="claim" />
-
-  </TabPanel>
-  <TabPanel id="java" label="Java">
-
-<$CodeSample path="java/core-workflows/src/Claims.java" region="claim" />
-
-  </TabPanel>
-</Tabs>
-
-Without a queue, a child runs on the queue of its parent.
-
-You choose the queue of the claim itself when you start it:
-
-```bash
-orcher workflow start settle_claim --task-queue claims --id claim-2041 --input '"claim-2041"'
-```
-
-There is nothing to create first. A queue is there as soon as someone uses its name. That also means that nobody warns you about a typing error: work for `payment` waits forever if the workers serve `payments`.
-
----
-
-## Give each queue its workers
-
-A worker serves one queue. You don't need three programs for that. Build one, and let its settings say which work it takes:
-
-<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
-  <TabPanel id="rust" label="Rust">
-
-<$CodeSample path="rust/core-workflows/src/claims.rs" region="worker" />
-
-  </TabPanel>
-  <TabPanel id="typescript" label="TypeScript">
-
-<$CodeSample path="typescript/src/core-workflows/claims.ts" region="worker" />
-
-  </TabPanel>
-  <TabPanel id="python" label="Python">
-
-<$CodeSample path="python/core_workflows/claims.py" region="worker" />
-
-  </TabPanel>
-  <TabPanel id="go" label="Go">
-
-<$CodeSample path="go/firstworkflow/claims.go" region="worker" />
-
-  </TabPanel>
-  <TabPanel id="java" label="Java">
-
-<$CodeSample path="java/core-workflows/src/Claims.java" region="worker" />
-
-  </TabPanel>
-</Tabs>
-
-Then run it three times, on the machines that fit. This is a shortened Compose file, and it works the same with three Deployments on Kubernetes:
-
-```yaml
-services:
-  claims:
-    image: insurance-worker
-    environment: { TASK_QUEUE: claims, MAX_TASKS: 100 }
-  gpu:
-    image: insurance-worker
-    environment: { TASK_QUEUE: gpu, MAX_TASKS: 2 }
-  payments:
-    image: insurance-worker
-    environment: { TASK_QUEUE: payments, MAX_TASKS: 20 }
-```
-
-`MAX_TASKS` is how many tasks one worker runs at the same time. A graphics card has room for two photos, so it's 2 there. Tasks that only wait for another system cost little, so 100 is fine. [How many tasks at a time?](/guides/learning/platform-engineers/scaling#how-many-tasks-at-a-time)
-
----
-
-## What can go wrong
-
-| What happens | What Orcher does |
-| --- | --- |
-| After a hail storm, ten thousand claims arrive at once. | The photos wait in `gpu`, and each worker there takes two at a time. The letters and payments of other claims go on, because they have their own workers. |
-| All workers for `payments` are down. | The claims wait at that step. When a worker is back, they go on, and no photo is looked at twice. |
-| A worker stops in the middle of a task. | The task runs again on another worker of the same queue. |
-| Nobody serves the queue, because its name is wrong. | The child waits. If you give it an execution timeout, it ends after that time, and the claim gets an error that it can handle. |
+- **A run goes to the queue that you name when you start it.** The workers of that queue run it.
+- **A task always runs on the queue of its own workflow.** To move a step to other machines, put it into a [child workflow](/guides/patterns/parent-child), and name the queue when you start the child. Without a queue, a child runs on the queue of its parent.
+- **A worker serves one queue.** You can build one program, and let its settings say which queue it serves.
+- **There is nothing to create first.** A queue is there as soon as someone uses its name. That also means that nobody warns you about a typing error: work for `payment` waits forever if the workers serve `payments`.
 
 ---
 
@@ -198,6 +74,133 @@ The CLI shows the runs of a queue, and how they ended:
 orcher queue list --queue gpu
 orcher queue stats gpu
 ```
+
+---
+
+## Use case: car claims
+
+An insurance company settles thousands of car claims a day. A customer reports an accident and sends photos. A model looks at the photos and estimates the damage, the bank pays the money, and the customer gets a letter.
+
+One claim, but it needs three kinds of machines, so it uses three queues:
+
+- **`gpu`:** the model needs a graphics card. Those machines are expensive, so the company has only a few of them.
+- **`payments`:** the bank only talks to machines in the payments network.
+- **`claims`:** everything else runs on ordinary machines.
+
+<PartsDiagram
+  label="The workflow settle_claim runs on ordinary machines. Through the queue gpu it starts estimate_damage on a machine with a graphics card, and gets the damage back. Through the queue payments it starts pay_claim in the bank network, and hears that the claim is paid."
+  parts={[
+    { over: 'queue: gpu', title: 'estimate_damage', note: 'graphics card', code: true },
+    { over: 'queue: claims', title: 'settle_claim', note: 'ordinary machine', code: true },
+    { over: 'queue: payments', title: 'pay_claim', note: 'payments network', code: true },
+  ]}
+  links={[
+    [
+      { text: 'the claim number', to: 'left' },
+      { text: 'the damage', to: 'right' },
+    ],
+    [
+      { text: 'the amount', to: 'right' },
+      { text: 'paid', to: 'left' },
+    ],
+  ]}
+/>
+
+### Send a step to another queue
+
+The workflow starts a child on `gpu` and one on `payments`:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/claims.rs" region="claim" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/claims.ts" region="claim" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/claims.py" region="claim" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/claims.go" region="claim" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Claims.java" region="claim" />
+
+  </TabPanel>
+</Tabs>
+
+You choose the queue of the claim itself when you start it:
+
+```bash
+orcher workflow start settle_claim --task-queue claims --id claim-2041 --input '"claim-2041"'
+```
+
+### Give each queue its workers
+
+The company builds one program, and its settings say which work it takes:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/claims.rs" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/claims.ts" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/claims.py" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/claims.go" region="worker" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/Claims.java" region="worker" />
+
+  </TabPanel>
+</Tabs>
+
+Then run it three times, on the machines that fit. This is a shortened Compose file, and it works the same with three Deployments on Kubernetes:
+
+```yaml
+services:
+  claims:
+    image: insurance-worker
+    environment: { TASK_QUEUE: claims, MAX_TASKS: 100 }
+  gpu:
+    image: insurance-worker
+    environment: { TASK_QUEUE: gpu, MAX_TASKS: 2 }
+  payments:
+    image: insurance-worker
+    environment: { TASK_QUEUE: payments, MAX_TASKS: 20 }
+```
+
+`MAX_TASKS` is how many tasks one worker runs at the same time. A graphics card has room for two photos, so it's 2 there. Tasks that only wait for another system cost little, so 100 is fine. [How many tasks at a time?](/guides/learning/platform-engineers/scaling#how-many-tasks-at-a-time)
+
+### What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| After a hail storm, ten thousand claims arrive at once. | The photos wait in `gpu`, and each worker there takes two at a time. The letters and payments of other claims go on, because they have their own workers. |
+| All workers for `payments` are down. | The claims wait at that step. When a worker is back, they go on, and no photo is looked at twice. |
+| A worker stops in the middle of a task. | The task runs again on another worker of the same queue. |
+| Nobody serves the queue, because its name is wrong. | The child waits. If you give it an execution timeout, it ends after that time, and the claim gets an error that it can handle. |
 
 ---
 
