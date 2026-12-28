@@ -164,7 +164,7 @@ payload_max_bytes = 8388608        # Largest single payload (8 MiB)
 
 An activation carries every task result and event payload its workflow has received, so `grpc_max_message_bytes` bounds a workflow's history as much as any one payload. `payload_max_bytes` applies to a workflow's input or result, a task's input or result, and an event's payload; it must be below `grpc_max_message_bytes`. A payload over the limit is refused where it enters, or fails the task or workflow that produced it, with an error that says so.
 
-`journal_max_bytes` needs engine 0.7.21 and must be at least `grpc_max_message_bytes`. It only matters for workers that can read a journal in parts, which no released SDK does yet.
+`journal_max_bytes` needs engine 0.7.21 and must be at least `grpc_max_message_bytes`. It only matters for workers that can [read a journal in parts](/guides/core/journaling#keep-it-small): Rust SDK 0.21, TypeScript SDK 0.8 and Go SDK 0.2.
 
 Environment overrides: `ORCHER_GRPC_MAX_MESSAGE_BYTES`, `ORCHER_PAYLOAD_MAX_BYTES`, `ORCHER_JOURNAL_MAX_BYTES`.
 

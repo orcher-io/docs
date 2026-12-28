@@ -138,11 +138,11 @@ These are the ones you will see most:
 
 ## Keep it small
 
-Now and then the engine sends a worker the whole journal of a run, with all the results and event values in it. It must fit in one message, which is 32 MiB by default. **A larger run fails** at that moment, with an error like this:
+Now and then the engine sends a worker the whole journal of a run, with all the results and event values in it. It can be 32 MiB at most by default. **A larger run fails** at that moment, with an error like this:
 
 ```text
-the activation of workflow 01a2ae76-c009-7060-8e40-cc1426389df6 is 49.0 MiB,
-more than the 32 MiB the worker can receive.
+the journal of workflow 01a2be22-b8b1-7891-b7fc-179fcc488fbc is 46.3 MiB;
+the limit is 32 MiB (journal_max_bytes). Store large data elsewhere and pass a reference.
 ```
 
 As long as the same worker keeps a run, the engine only sends what is new, so a run can be too large for a while without anyone noticing. The whole journal is sent when:
@@ -157,7 +157,10 @@ Any of these can happen to a run, so keep every run well below the limit:
 - **Pass addresses, not content.** Put a file or a large result in object storage and return where it is. One value can be 8 MiB at most by default.
 - **Restart a workflow that loops for a long time.** It goes on as a new run with an empty journal. See how in [Rust](/guides/sdk/rust/workflows), [TypeScript](/guides/sdk/typescript/workflows), [Python](/guides/sdk/python/workflows), [Go](/guides/sdk/go/workflows#restarting-with-a-fresh-history) and [Java](/guides/sdk/java/workflows#restarting-with-a-fresh-history).
 
-Both limits are [settings of the engine](/guides/deployment/configuration/toml-reference#limits). To allow larger messages, also set `ORCHER_MAX_MESSAGE_BYTES` in the environment of your workers.
+Both limits are [settings of the engine](/guides/deployment/configuration/toml-reference#limits). If a run really needs a larger journal, the way depends on the SDK of your workers:
+
+- **Rust 0.21, TypeScript 0.8 and Go 0.2** read a large journal in parts. Raise only `journal_max_bytes` on the engine, 0.7.21 or later. With 128 MiB, our run of 46 MiB completed.
+- **Python and Java** need it in one message. Raise `grpc_max_message_bytes` on the engine, and set `ORCHER_MAX_MESSAGE_BYTES` in the environment of your workers.
 
 ## Keep secrets out
 
