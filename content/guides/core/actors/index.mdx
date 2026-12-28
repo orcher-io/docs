@@ -5,17 +5,64 @@ description: 'Keep the state of one thing, and change it safely when many progra
 sidebar_label: 'Actors'
 ---
 
+An **actor** keeps the state of one thing, such as a shopping cart or a game room, and changes it safely when many programs ask at once. You could do the same with locks in a database. An actor needs none, because Orcher runs its changes one at a time.
+
+Use one when several programs read and change the same small piece of state, and two of them must never win at the same moment.
+
+---
+
+## How it works
+
+An actor has a name, a key and its own state:
+
+- **The name** says what kind of thing it is, such as `ShoppingCart`.
+- **The key** says which one, such as `customer-42`.
+- **The state** is what it remembers. Orcher keeps it in the database.
+
+You write **operations** for it, which are ordinary functions. There are two kinds:
+
+- **Exclusive.** It runs alone for its key, and can change the state. So it can check something and then change it, and nobody else can come in between. This is the default.
+- **Shared.** Many can run at once, but they can only read.
+
+Each key has its own line, so a busy one doesn't hold up the others. A worker runs the operations, as it runs [workflows and tasks](/guides/operations/workers).
+
+Programs call an actor by its name and key. You don't create it first: a new key starts with empty state.
+
+### Actor or workflow?
+
+| | Actor | Workflow |
+| --- | --- | --- |
+| **It is** | A thing that is always there | A job with a beginning and an end |
+| **For example** | A locker station, a shopping cart, a game room | Deliver one parcel, from the warehouse to the customer |
+| **After a crash** | Its state is safe, and the caller asks again | It goes on by itself where it stopped |
+| **It can wait for days** | No, keep operations short | Yes |
+
+Often you need both: a workflow that runs for days, with a task that calls an actor.
+
+### What can go wrong
+
+| What happens | What Orcher does |
+| --- | --- |
+| **The same call comes twice.** | Both run, one after the other. The operation must recognize the second, for example by an ID in its input. |
+| **An operation fails halfway.** | The caller gets the error. What the operation had already saved **stays saved**. So check first, and save once, at the end. |
+| **A worker dies during an operation.** | Orcher doesn't run it again. This one key answers nobody for about a minute, and its callers get an error. Then it goes on. All other keys work as usual. |
+| **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
+| **You stop one of several engines.** | It first finishes the operations it has begun. A call that still waits behind another one can fail with `UNAVAILABLE`, and hasn't run. Ask again. |
+| **An engine crashes.** | Operations that ran at that moment can fail. What they had saved stays saved, and the caller asks again. |
+
+**This needs engine 0.7.22.** With several engines on an older version, a restart can lose a change that was already confirmed, and keys can stand still for up to 5 minutes. When you upgrade from one, [stop all the old engines first](/guides/operations/orchestrator/upgrades#if-you-use-actors).
+
+Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
+
+---
+
+## Use case: parcel lockers
+
 A delivery company has 900 parcel lockers across the country. A station has 40 doors. Couriers put parcels in, customers take them out, and it all happens at once: two couriers ask the same station for a free door in the same second.
 
 They must never get the same door. And when a courier's phone loses its signal and asks again, the parcel must not get a second one.
 
-You could solve this with locks in a database. An **actor** solves it for you. It has a name, a key and its own state:
-
-- **The name** says what kind of thing it is: `LockerStation`.
-- **The key** says which one: `oslo-central-17`.
-- **The state** is what it remembers: which parcel is behind which door. Orcher keeps it in the database.
-
-You write **operations** for it, which are ordinary functions. Orcher runs them **one at a time for each key**. So an operation can look for a free door and then take it, and nobody else can take it in between.
+Each station is an actor. Its name is `LockerStation`, its key is the station, such as `oslo-central-17`, and its state is which parcel is behind which door.
 
 <RoutingDiagram
   label="The station oslo-central-17 is one actor. The operations assign and collect run one at a time, and free can run many at once but can't change anything."
@@ -29,9 +76,7 @@ You write **operations** for it, which are ordinary functions. Orcher runs them 
   ]}
 />
 
----
-
-## The locker station
+### The locker station
 
 <Tabs
   scrollable
@@ -73,18 +118,11 @@ You write **operations** for it, which are ordinary functions. Orcher runs them 
 
 </Tabs>
 
-There are two kinds of operations:
+`assign` and `collect` are exclusive. `free` counts the free doors, so it is shared. When `assign` gets a parcel that already has a door, it answers with the same door again.
 
-- **Exclusive**, such as `assign` and `collect`. It runs alone for its key, and can change the state. This is the default.
-- **Shared**, such as `free`, which counts the free doors. Many can run at once, but they can only read.
+### Ask it for a door
 
-A worker runs the operations, as it runs [workflows and tasks](/guides/operations/workers).
-
----
-
-## Ask it for a door
-
-The company's server calls the station by its key. You don't create the actor first: a new station starts with empty state.
+The company's server calls the station by its key:
 
 <Tabs
   scrollable
@@ -128,35 +166,7 @@ The company's server calls the station by its key. You don't create the actor fi
 
 We tried it with 150 parcels for one empty station, and asked twice for each, all 300 calls at once. 40 parcels got 40 different doors, the other 110 got the answer "full", and every repeated call got the same answer as the first. It took between one and two seconds.
 
----
-
-## What can go wrong
-
-| What happens | What Orcher does |
-| --- | --- |
-| **The same call comes twice.** | Both run, one after the other. The operation must recognize the second, as `assign` does with the parcel. |
-| **An operation fails halfway.** | The caller gets the error. What the operation had already saved **stays saved**. So check first, and save once, at the end. |
-| **A worker dies during an operation.** | Orcher doesn't run it again. This one station answers nobody for about a minute, and its callers get an error. Then it goes on. All other stations work as usual. |
-| **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
-| **You stop one of several engines.** | It first finishes the operations it has begun. A call that still waits behind another one can fail with `UNAVAILABLE`, and hasn't run. Ask again. |
-| **An engine crashes.** | Operations that ran at that moment can fail. What they had saved stays saved, and the caller asks again. |
-
-**This needs engine 0.7.22.** With several engines on an older version, a restart can lose a change that was already confirmed, and stations can stand still for up to 5 minutes. When you upgrade from one, [stop all the old engines first](/guides/operations/orchestrator/upgrades#if-you-use-actors).
-
-Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
-
----
-
-## Actor or workflow?
-
-| | Actor | Workflow |
-| --- | --- | --- |
-| **It is** | A thing that is always there | A job with a beginning and an end |
-| **For example** | A locker station, a shopping cart, a game room | Deliver one parcel, from the warehouse to the customer |
-| **After a crash** | Its state is safe, and the caller asks again | It goes on by itself where it stopped |
-| **It can wait for days** | No, keep operations short | Yes |
-
-Often you need both. The workflow of a parcel runs for days, and has a task that asks the station for a door.
+The workflow of a parcel runs for days, from the warehouse to the customer. One of its tasks asks the station for a door.
 
 ---
 
