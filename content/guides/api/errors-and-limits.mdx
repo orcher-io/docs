@@ -45,7 +45,7 @@ So check the status code before you parse the body as JSON.
 | 429 | `TOO_MANY_REQUESTS` | A limit was reached. Wait for the seconds in `Retry-After`, if it is there |
 | 500 | `INTERNAL_ERROR` | The engine failed. See its log |
 | 501 | `NOT_IMPLEMENTED` | The engine doesn't offer this |
-| 503 | `SERVICE_UNAVAILABLE` | The engine can't take the request now |
+| 503 | `SERVICE_UNAVAILABLE` | The engine can't take the request now, or can't check the credential |
 
 ## Retry safely
 

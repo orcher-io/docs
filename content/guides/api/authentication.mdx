@@ -49,6 +49,8 @@ Without a credential, the engine answers 401:
 }
 ```
 
+When the engine can't check a credential, because its database or your identity provider doesn't answer, it says 503 and not 401. The credential may be fine, so try again. Engines before 0.7.22 answer 401 here too.
+
 These endpoints never need one: `/health`, `/health/live`, `/health/ready`, and everything under `/api/v1/health`, `/api/v1/system` and `/api/v1/version`.
 
 ## Scopes
