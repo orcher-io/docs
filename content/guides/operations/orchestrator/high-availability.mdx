@@ -5,23 +5,9 @@ description: 'Keep working when an engine breaks: set up three engines behind a 
 sidebar_label: 'Several Engines'
 ---
 
-A payroll company pays the wages of 40,000 people. On payday, the bank takes payments until 6 in the evening. Each payment is a workflow: calculate the wage, send the payment, wait for the bank, send the payslip.
+Orcher can run on several engines that share the work. When one breaks, the others go on with its workflows. You need this when your workflows can't wait until somebody starts a new engine.
 
-At 5 o'clock, the machine with the engine breaks. No payment is lost, because they are all in the [database](/guides/operations/storage). But they stand still until somebody starts a new engine, and the bank doesn't wait.
-
-With three engines, the other two go on.
-
-<PartsDiagram
-  label="Three engines share the payments. When engine 2 dies, engine 1 and engine 3 each take over half of its payments, and go on with their own."
-  parts={[
-    { title: 'Engine 1', note: 'goes on' },
-    { title: 'Engine 2', note: 'dies', tone: 'failed' },
-    { title: 'Engine 3', note: 'goes on' },
-  ]}
-  links={[[{ text: 'half its payments', to: 'left' }], [{ text: 'half its payments', to: 'right' }]]}
-/>
-
-On Kubernetes, all this is done for you: [Orcher's own files](/guides/deployment/kubernetes) start three engines. This page is for when you set it up yourself, or want to know how it works.
+With one engine, nothing is lost either, because everything is in the [database](/guides/operations/storage). But the open workflows stand still until an engine runs again. Three engines are a good start, so that one can fail.
 
 ---
 
@@ -117,26 +103,6 @@ Another load balancer works too, if it speaks HTTP/2 to the engines on port `500
 
 ---
 
-## What can go wrong
-
-We ran three engines behind nginx, started 50 workflows a second with four tasks each, and broke things:
-
-| What happens | What we saw |
-| --- | --- |
-| **An engine dies.** | All 1,500 workflows completed, and no task ran twice. The ones that belonged to the dead engine stood still first, many for about 15 seconds and the slowest for 43. |
-| **You replace all engines, one after the other.** | All 2,000 completed, and no task ran twice. The slowest took 12 seconds instead of about one. |
-| **An engine hangs.** It's still there, but doesn't answer. | This is the worst one, because the load balancer keeps sending it calls. We froze an engine for 40 seconds. All 1,000 completed, but half of them took over 16 seconds, and 14 of the 4,000 tasks ran twice. |
-
-Three things to take from this:
-
-- Make every task [safe to run twice](/guides/core/tasks/idempotency). Nobody should get their wage twice.
-- Let something check [`/health/live`](/guides/operations/orchestrator/monitoring#is-it-working) and restart an engine that hangs. Kubernetes does that.
-- While an engine is being replaced, an application can get the error `UNAVAILABLE` when it starts a workflow. Try again with the same workflow ID. If the first try did work, you get "already exists" and not [a second workflow](/guides/core/guarantees).
-
-**The database is still only one.** When it's down, all engines wait. Use [a managed database](/guides/deployment/cloud/managed-databases) that switches to a copy by itself.
-
----
-
 ## Several databases
 
 One PostgreSQL is enough for most companies. Try [a larger one](/guides/learning/platform-engineers/scaling#3-prepare-the-database) first. When the largest isn't enough, the engines can divide the workflows over several.
@@ -175,6 +141,32 @@ The engine starts as usual and even accepts events for these workflows, so you m
 **Do you need more databases?** Set up new engines with new, empty databases and the full list. Start new workflows there, and keep the old engines and their workers until their last workflow has finished. The two don't know each other's workflow IDs, so don't start the same workflow on both.
 
 **Did you change the list already?** Stop all engines, put the old list back, and start them again. In our test, the workflows that stood still then went on and completed. Workflows that started with the new list can be the ones that aren't found now, so do this soon.
+
+---
+
+## Use case: payday
+
+A payroll company pays the wages of 40,000 people. On payday, the bank takes payments until 6 in the evening. Each payment is a workflow: calculate the wage, send the payment, wait for the bank, send the payslip.
+
+At 5 o'clock, the machine with an engine breaks. With one engine, the payments stand still until somebody starts a new one, and the bank doesn't wait. With three engines, the other two go on.
+
+### What can go wrong
+
+We ran three engines behind nginx, started 50 workflows a second with four tasks each, and broke things:
+
+| What happens | What we saw |
+| --- | --- |
+| **An engine dies.** | All 1,500 workflows completed, and no task ran twice. The ones that belonged to the dead engine stood still first, many for about 15 seconds and the slowest for 43. |
+| **You replace all engines, one after the other.** | All 2,000 completed, and no task ran twice. The slowest took 12 seconds instead of about one. |
+| **An engine hangs.** It's still there, but doesn't answer. | This is the worst one, because the load balancer keeps sending it calls. We froze an engine for 40 seconds. All 1,000 completed, but half of them took over 16 seconds, and 14 of the 4,000 tasks ran twice. |
+
+Three things to take from this:
+
+- Make every task [safe to run twice](/guides/core/tasks/idempotency). Nobody should get their wage twice.
+- Let something check [`/health/live`](/guides/operations/orchestrator/monitoring#is-it-working) and restart an engine that hangs. Kubernetes does that.
+- While an engine is being replaced, an application can get the error `UNAVAILABLE` when it starts a workflow. Try again with the same workflow ID. If the first try did work, you get "already exists" and not [a second workflow](/guides/core/guarantees).
+
+**The database is still only one.** When it's down, all engines wait. Use [a managed database](/guides/deployment/cloud/managed-databases) that switches to a copy by itself.
 
 ---
 

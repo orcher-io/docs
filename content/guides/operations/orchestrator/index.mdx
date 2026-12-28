@@ -5,33 +5,7 @@ description: 'Follow one order through the engine: what it decides, what it save
 sidebar_label: 'What the Engine Does'
 ---
 
-A company puts solar panels on roofs. One order takes two months:
-
-1. Check the roof, from the photos the customer sent.
-2. Wait for the power company to give a permit. That takes weeks.
-3. Order the panels, and wait until they are delivered.
-4. Book the installers.
-
-Somebody has to remember where each order is, start the next step at the right time, and notice when a step got stuck. **That is the engine.** You also meet it as the orchestrator, because its program is called `orchestrator`.
-
-<PartsDiagram
-  label="The engine is in the middle. It gives your worker the step to check the roof, and the worker answers that the roof is fine. The engine saves each step in the database, and reads there what comes next."
-  parts={[
-    { title: 'Your worker', note: 'runs your code' },
-    { title: 'Engine', note: "decides what's next" },
-    { title: 'Database', note: 'remembers every step' },
-  ]}
-  links={[
-    [
-      { text: 'check the roof', to: 'left' },
-      { text: 'the roof is fine', to: 'right' },
-    ],
-    [
-      { text: 'saves each step', to: 'right' },
-      { text: 'what is done so far', to: 'left' },
-    ],
-  ]}
-/>
+The **engine** is the program that remembers where each workflow is, decides which step comes next, and notices when a step got stuck. It saves every step in a PostgreSQL database, and hands the work to your workers. You also meet it as the orchestrator, because its program is called `orchestrator`.
 
 ---
 
@@ -39,58 +13,16 @@ Somebody has to remember where each order is, start the next step at the right t
 
 | | |
 | --- | --- |
-| **The engine** | Decides which step comes next, and saves it. Hands steps to workers. Wakes orders that waited long enough, and starts [scheduled](/guides/api/schedules) work. Tries failed steps again. |
-| **[Your workers](/guides/operations/workers)** | Run your code. Only they talk to the power company and the panel supplier. |
+| **The engine** | Decides which step comes next, and saves it. Hands steps to workers. Wakes workflows that waited long enough, and starts [scheduled](/guides/api/schedules) work. Tries failed steps again. |
+| **[Your workers](/guides/operations/workers)** | Run your code. Only they talk to your other systems, such as a payment provider. |
 | **[The database](/guides/operations/storage)** | Remembers everything. It's a PostgreSQL that you run. |
 
 The engine never runs your code, and it never calls your workers. They call the engine and ask for work, so a worker needs no open port.
 
----
-
-## One order, step by step
-
-This is what the engine saved about one order, from `orcher workflow history`:
-
-```
-[1] WORKFLOW_EXECUTION_STARTED
-[2] TASK_SCHEDULED                 check the roof
-[3] TASK_COMPLETED
-[4] STEP_COMPLETED
-                                   the order waits for the permit
-[5] EVENT_RECEIVED                 the permit is here
-[6] TASK_SCHEDULED                 order the panels
-[7] TASK_FAILED                    the worker died halfway
-[8] TASK_COMPLETED                 another worker did it
-[9] STEP_COMPLETED
-[10] TIMER_STARTED                 wait for the delivery
-[11] TIMER_FIRED
-[12] TASK_SCHEDULED                book the installers
-[13] TASK_COMPLETED
-[14] STEP_COMPLETED
-[15] WORKFLOW_EXECUTION_COMPLETED
-```
-
-The notes on the right are ours. This list is called the [journal](/guides/core/journaling).
-
-Two things in it matter:
+Two things matter most:
 
 - **The engine saves first, and goes on after that.** The result of a step is in the database before the next step starts.
-- **Waiting costs almost nothing.** Between lines 4 and 5, no worker is busy with the order. It's only some rows in the database, for a second or for six weeks.
-
----
-
-## What can go wrong
-
-We tried the first two on the order above:
-
-| What happens | What the engine does |
-| --- | --- |
-| **The engine crashes while the order waits for the permit.** | Nothing is lost, because the order is in the database. We started the engine again, the permit came in, and the order went on. The roof wasn't checked twice. |
-| **A worker dies while it orders the panels.** | The engine notices that the worker is silent, here after 39 seconds, and gives the step to another worker. The supplier may get the order twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency). |
-| **The supplier's website is down.** | The step fails, and the engine tries it again, each time after a longer wait. After three attempts the workflow gets the error. You can [change that](/guides/core/tasks/configuration). |
-| **The database is down.** | Nothing new starts, and the engine [says that it isn't ready](/guides/operations/orchestrator/monitoring). It goes on when the database is back. |
-
-[Guarantees](/guides/core/guarantees) has the exact promises.
+- **Waiting costs almost nothing.** No worker is busy with a workflow that waits. It's only some rows in the database, for a second or for six weeks.
 
 ---
 
@@ -127,6 +59,78 @@ For real work, choose how to run it:
 You can also [build it from source](https://github.com/orcher-io/orcher#readme).
 
 One engine is enough to start with. When a short pause during a restart is too much, [run several](/guides/operations/orchestrator/high-availability).
+
+---
+
+## Use case: solar panels on a roof
+
+A company puts solar panels on roofs. One order takes two months:
+
+1. Check the roof, from the photos the customer sent.
+2. Wait for the power company to give a permit. That takes weeks.
+3. Order the panels, and wait until they are delivered.
+4. Book the installers.
+
+Each order is a workflow. The engine gives its steps to a worker, one after the other, and saves what comes back:
+
+<PartsDiagram
+  label="The engine is in the middle. It gives your worker the step to check the roof, and the worker answers that the roof is fine. The engine saves each step in the database, and reads there what comes next."
+  parts={[
+    { title: 'Your worker', note: 'runs your code' },
+    { title: 'Engine', note: "decides what's next" },
+    { title: 'Database', note: 'remembers every step' },
+  ]}
+  links={[
+    [
+      { text: 'check the roof', to: 'left' },
+      { text: 'the roof is fine', to: 'right' },
+    ],
+    [
+      { text: 'saves each step', to: 'right' },
+      { text: 'what is done so far', to: 'left' },
+    ],
+  ]}
+/>
+
+### One order, step by step
+
+This is what the engine saved about one order, from `orcher workflow history`:
+
+```
+[1] WORKFLOW_EXECUTION_STARTED
+[2] TASK_SCHEDULED                 check the roof
+[3] TASK_COMPLETED
+[4] STEP_COMPLETED
+                                   the order waits for the permit
+[5] EVENT_RECEIVED                 the permit is here
+[6] TASK_SCHEDULED                 order the panels
+[7] TASK_FAILED                    the worker died halfway
+[8] TASK_COMPLETED                 another worker did it
+[9] STEP_COMPLETED
+[10] TIMER_STARTED                 wait for the delivery
+[11] TIMER_FIRED
+[12] TASK_SCHEDULED                book the installers
+[13] TASK_COMPLETED
+[14] STEP_COMPLETED
+[15] WORKFLOW_EXECUTION_COMPLETED
+```
+
+The notes on the right are ours. This list is called the [journal](/guides/core/journaling).
+
+Between lines 4 and 5, the order waited for the permit and took no worker's time.
+
+### What can go wrong
+
+We tried the first two on the order above:
+
+| What happens | What the engine does |
+| --- | --- |
+| **The engine crashes while the order waits for the permit.** | Nothing is lost, because the order is in the database. We started the engine again, the permit came in, and the order went on. The roof wasn't checked twice. |
+| **A worker dies while it orders the panels.** | The engine notices that the worker is silent, here after 39 seconds, and gives the step to another worker. The supplier may get the order twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency). |
+| **The supplier's website is down.** | The step fails, and the engine tries it again, each time after a longer wait. After three attempts the workflow gets the error. You can [change that](/guides/core/tasks/configuration). |
+| **The database is down.** | Nothing new starts, and the engine [says that it isn't ready](/guides/operations/orchestrator/monitoring). It goes on when the database is back. |
+
+[Guarantees](/guides/core/guarantees) has the exact promises.
 
 ---
 

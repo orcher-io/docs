@@ -5,13 +5,9 @@ description: 'Install the engine on a Linux server with systemd, turn on API key
 sidebar_label: 'Without Docker'
 ---
 
-A factory makes medicine. Each batch goes through mixing, a quality test that takes two days, packing, and a signature from a pharmacist. A workflow guides every batch through that.
+This page installs the engine on a Linux server without Docker. It uses **systemd**, which nearly every Linux server has already. systemd starts programs, watches them, and starts them again after a crash or a power cut.
 
-The rules of the factory are strict: everything runs on their own servers, and nobody may install Docker there. The night shift has no IT staff, so the engine must come back by itself after a crash or a power cut.
-
-Linux has a tool for that. It's called **systemd**, and nearly every Linux server has it already. It starts programs, watches them, and starts them again.
-
-If you can use Docker, take [the Docker page](/guides/deployment/docker) instead. It's less work.
+Choose this way when you may not install Docker on the server, or don't want to. Otherwise, [Docker in production](/guides/deployment/docker/production) is less work.
 
 ---
 
@@ -28,7 +24,7 @@ If you can use Docker, take [the Docker page](/guides/deployment/docker) instead
 The engine is published as a Docker image. The programs in it also run without Docker. On the other computer, copy them out:
 
 ```bash
-docker create --platform linux/amd64 --name orcher-files ghcr.io/orcher-io/orcher:0.7.19
+docker create --platform linux/amd64 --name orcher-files ghcr.io/orcher-io/orcher:0.7.22
 docker cp orcher-files:/usr/local/bin/orchestrator .     # the engine
 docker cp orcher-files:/usr/local/bin/orcher-migrate .   # prepares the database
 docker cp orcher-files:/usr/share/orcher/ui ./ui         # the dashboard
@@ -136,7 +132,7 @@ It shows the key once, so store it somewhere safe. Use it to [make smaller keys]
 
 ## 5. Let other machines in
 
-For now, the engine answers only programs on its own server. The machines in the factory can't reach it yet.
+For now, the engine answers only programs on its own server. Other machines can't reach it yet.
 
 Put a web server such as nginx in front of it, on the same server, and let it do the encryption. API keys must not travel unencrypted. [This nginx example](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front) passes on both ports, `50051` for workers and `8080` for the dashboard. Put your certificate in it.
 
@@ -148,11 +144,17 @@ Put a web server such as nginx in front of it, on the same server, and let it do
 2. Get the new files, as in step 1, and install them, as at the start of step 2.
 3. Run `sudo systemctl restart orcher`.
 
-Open workflows go on where they were. You can do this in the middle of a batch.
+Open workflows go on where they were. You can do this while they run.
 
 ---
 
-## What can go wrong
+## Use case: a factory at night
+
+A factory makes medicine. Each batch goes through mixing, a quality test that takes two days, packing, and a signature from a pharmacist. A workflow guides every batch through that.
+
+The rules of the factory are strict: everything runs on their own servers, and nobody may install Docker there. The night shift has no IT staff, so the engine must come back by itself. With the setup on this page, it does.
+
+### What can go wrong
 
 We tried the first three with systemd on Ubuntu 24.04:
 
