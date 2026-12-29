@@ -64,7 +64,7 @@ Without `auth_mode`, the engine refuses to start on an address that other machin
 
 ## Check that it works
 
-From version 0.7.24, the engine doesn't start with a setting that it can't use, and says which one it is:
+From version 0.8.0, the engine doesn't start with a setting that it can't use, and says which one it is:
 
 | What is wrong | What it says |
 | --- | --- |
@@ -82,7 +82,7 @@ From version 0.7.24, the engine doesn't start with a setting that it can't use, 
 | `LOG_FORMAT=json` | Each line of the log starts with `{` |
 | Several engines | The log has messages that begin with `cluster:` |
 
-### Before you upgrade to 0.7.24
+### Before you upgrade to 0.8.0
 
 A mistake that an older engine ignored now stops the new one. Look at your file and your variables first:
 
@@ -122,7 +122,7 @@ The Docker image already opens the first two to other machines.
 
 ### Logs
 
-From engine 0.7.24, `level` and `format` under `[logging]` in the file do the same. Older engines ignore them there.
+From engine 0.8.0, `level` and `format` under `[logging]` in the file do the same. Older engines ignore them there.
 
 | Variable | Without it | What it does |
 | --- | --- | --- |
