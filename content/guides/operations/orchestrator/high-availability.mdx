@@ -157,7 +157,10 @@ refusing to start: the list of databases leaves out 1 of the 3 engines last ran 
 
 Put the old list back, and it starts. If a database only moves to another server, move all its data and change its address, but keep its place in the list.
 
-**Did you change the list with an engine before 0.7.23?** Those didn't check it, and workflows could stand still. Stop all engines, put the old list back, and start them again. Do this soon, because workflows that started with the new list can be the ones that aren't found then. Upgrade to 0.7.23 with the old list, and then add the database.
+**Did you change the list with an engine before 0.7.23?** Those engines didn't check it, and some workflows can stand still.
+
+- **No workflow has started since the change:** stop all engines, put the old list back, and start them again. Then upgrade.
+- **Workflows have started since:** don't upgrade to 0.7.23, and don't change the list again. The databases now hold workflows from both lists, so 0.7.23 refuses to start with either one. Stay on your version and ask us on [Discord](https://discord.gg/38gKYBUqjZ).
 
 ### When one of them is down
 

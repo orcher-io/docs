@@ -51,7 +51,7 @@ Until the new ones are ready, nobody can start a workflow or call an actor. Open
 
 ### If you use several databases
 
-Upgrade to 0.7.23 with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. An engine that starts with another list than its workflows were written with refuses to start. Once all engines are on 0.7.23, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
+Upgrade to 0.7.23 with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. An engine that starts with another list than its workflows were written with refuses to start. If you have ever added, removed or moved a database in the list, [read this first](/guides/operations/orchestrator/high-availability#the-list-only-grows). Once all engines are on 0.7.23, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
 
 ## Roll back
 
