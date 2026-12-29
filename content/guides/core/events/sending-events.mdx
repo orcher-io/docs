@@ -45,11 +45,11 @@ Starting a child gives you a handle, and the handle sends events. Here the paren
   </TabPanel>
 </Tabs>
 
-<Admonition type="caution" title="TypeScript SDK 0.8.0 and Go SDK 0.2.0 lose events">
+<Admonition type="caution" title="TypeScript SDK 0.8.0 loses events">
 
-With these versions, a workflow can send only one event to its children. Only the first event arrives. The others are lost, and the workflows that wait for them don't go on. That goes for several events to one child, and for one event to each of several children.
+With this version, a workflow can send only one event to its children. Only the first event arrives. The others are lost, and the workflows that wait for them don't go on. That goes for several events to one child, and for one event to each of several children.
 
-Until a fix is released, use TypeScript SDK 0.7 or Go SDK 0.1.2 for such workflows. Rust SDK 0.21.0 has the same problem, and 0.21.1 fixes it. Python SDK 0.7 and Java SDK 0.1 aren't affected, and neither are events that a client sends.
+Until a fix is released, use TypeScript SDK 0.7 for such workflows. Rust SDK 0.21.0 and Go SDK 0.2.0 have the same problem, and 0.21.1 and 0.2.1 fix it. An event that is already lost stays lost after the upgrade, so send it again with `orcher workflow event`. Python SDK 0.7 and Java SDK 0.1 aren't affected, and neither are events that a client sends.
 
 </Admonition>
 
