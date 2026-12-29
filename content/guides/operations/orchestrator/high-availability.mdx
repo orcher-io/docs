@@ -141,7 +141,9 @@ Open workflows stay in the database they are in. New ones use the new database t
 
 We went from one database to two while three engines worked on 30 new workflows a second. All 1,700 completed, no start failed, and no task ran twice. The slowest took 22 seconds instead of about one, as with [any restart of all engines](#what-can-go-wrong). With all engines stopped during the change, 300 open workflows went on and completed too, from one database to two and from two to three.
 
-On engine 0.7.23 itself, do this at a quiet time: there, many starts at the same moment can block each other until the last engine has the new list. From 0.7.24 on, any time is fine.
+**Don't stop halfway.** Until the last engine has the new list, some workflows wait for it. We started 400 at once while one of three engines still had the old list: 349 completed, and 51 waited. When the last engine had the new list, they went on, and no task ran twice.
+
+On engine 0.7.23 itself, also choose a quiet time. There, many starts at the same moment can block each other during the change.
 
 ### The list only grows
 
