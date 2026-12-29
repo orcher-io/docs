@@ -168,7 +168,7 @@ ORDER BY xact_start
 LIMIT 5;
 ```
 
-**Are the connections used up?** From engine 0.7.24 on, the engine's log says so: `the database server is at its connection limit (97 in use, 97 allowed)`. PostgreSQL then refuses new connections, also those of a restarting engine. [Count what your engines need](#connections), and lower that or raise `max_connections`. To see who has them, compare this count with `SHOW max_connections`:
+**Are the connections used up?** From engine 0.8.0 on, the engine's log says so: `the database server is at its connection limit (97 in use, 97 allowed)`. PostgreSQL then refuses new connections, also those of a restarting engine. [Count what your engines need](#connections), and lower that or raise `max_connections`. To see who has them, compare this count with `SHOW max_connections`:
 
 ```sql
 SELECT client_addr, state, COUNT(*)
