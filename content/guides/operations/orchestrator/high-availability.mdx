@@ -109,7 +109,7 @@ Another load balancer works too, if it speaks HTTP/2 to the engines on port `500
 
 One PostgreSQL is enough for most companies. Try [a larger one](/guides/learning/platform-engineers/scaling#3-prepare-the-database) first. When the largest isn't enough, the engines can divide the workflows over several.
 
-**Decide this for a new installation, before the first workflow starts.** An engine that already has workflows can't get more databases, [not even its second](#the-list-stays-as-it-is).
+You can start with several databases, or [add one later](#add-a-database) while the engines run.
 
 Create empty databases, and list the extra ones on every engine, on one line:
 
@@ -122,27 +122,55 @@ Then run `orcher-migrate run` once with both settings. It prepares all the datab
 
 Know this before you start:
 
+- **The database in `DATABASE_URL` is the primary.** It also keeps what belongs to no single workflow, such as the list of databases. The others are called shard databases.
+- **Each workflow stays in one database**, with everything that belongs to it.
 - **An engine opens its connections to each database.** With 20 connections and three databases, one engine uses 60.
-- **All of them must be up.** Back them all up, too.
+- **Back them all up.** Each holds workflows that the others don't have.
 
-Each workflow stays in one database with everything that belongs to it. We killed an engine in this setup as well: all 1,000 workflows completed, and no task ran twice.
+We killed an engine in this setup as well: all 1,000 workflows completed, and no task ran twice.
 
-### The list stays as it is
+### Add a database
 
-Don't add a database to the list, don't take one away, and don't change the order. The engine works out from the list which database a workflow is in. With another list, it looks for many of them in the wrong place.
+This needs engine 0.7.23. First [upgrade](/guides/operations/orchestrator/upgrades) all engines with the list they have now. Then:
 
-We tried it with 300 open workflows each time. We stopped the engine, changed the list, ran `orcher-migrate run` and started it again:
+1. Create a new, empty database. Don't use a copy of one you already have.
+2. Add it to the **end** of `ORCHER_SHARD_DATABASE_URLS`, and run `orcher-migrate run` once with the new list.
+3. Restart the engines with the new list, one after the other. Wait until each one answers on `/health/ready` before you stop the next.
 
-| Change | What happened |
+Open workflows stay in the database they are in. New ones use the new database too, as soon as no engine with the old list runs. So the old databases get less work little by little, as their workflows finish.
+
+We went from one database to two while three engines worked on 30 new workflows a second. All 1,700 completed, no start failed, and no task ran twice. The slowest took 22 seconds instead of about one, as with [any restart of all engines](#what-can-go-wrong). With all engines stopped during the change, 300 open workflows went on and completed too, from one database to two and from two to three.
+
+<Admonition type="warning" title="Add a database at a quiet time">
+
+Until the last engine has the new list, many workflows that start at the same moment can block each other in engine 0.7.23. We started 400 at once in the middle of the change, with 20 connections for each engine. They hadn't finished after 100 seconds. After the change, the same 400 took 9 seconds. Nothing is lost, but starts can time out, so don't do this on payday.
+
+</Admonition>
+
+### The list only grows
+
+Don't take a database away, don't replace one, and don't change the order. The engine finds a workflow by its place in the list. It compares the list with the last one when it starts, and stops with a message when something is missing or moved:
+
+```
+refusing to start: the list of databases leaves out 1 of the 3 engines last ran with: shard database 2
+```
+
+Put the old list back, and it starts. If a database only moves to another server, move all its data and change its address, but keep its place in the list.
+
+**Did you change the list with an engine before 0.7.23?** Those didn't check it, and workflows could stand still. Stop all engines, put the old list back, and start them again. Do this soon, because workflows that started with the new list can be the ones that aren't found then. Upgrade to 0.7.23 with the old list, and then add the database.
+
+### When one of them is down
+
+| What is down | What happens |
 | --- | --- |
-| From one database to two | 165 of the 300 workflows stood still. |
-| From two databases to three | 139 of the 300 stood still. |
+| **The primary** | All engines wait, and aren't ready. |
+| **A shard database** | Its workflows wait. The others go on, and the engines stay ready. This needs engine 0.7.23. Before, one missing database stopped nearly everything. |
 
-The engine starts as usual and even accepts events for these workflows, so you may not notice it at first. Changing the engines one after the other is worse: they then use different lists at the same time, and the same workflow can start twice.
+We stopped one of three databases for 20 seconds, while 25 workflows a second started. The other two went on at their usual speed. When the third was back, its workflows went on too. All 1,500 completed, and no task ran twice.
 
-**Do you need more databases?** Set up new engines with new, empty databases and the full list. Start new workflows there, and keep the old engines and their workers until their last workflow has finished. The two don't know each other's workflow IDs, so don't start the same workflow on both.
-
-**Did you change the list already?** Stop all engines, put the old list back, and start them again. In our test, the workflows that stood still then went on and completed. Workflows that started with the new list can be the ones that aren't found now, so do this soon.
+- **Some starts fail.** The workflow ID decides which database a workflow goes to. When that one is down, the start fails with `UNAVAILABLE`. Try again with the same ID until it's back.
+- **Repair it soon.** A workflow in a healthy database can need the missing one, for example to start a child workflow there. In engine 0.7.23, it is then tried again and again. After a few minutes, that can keep the workers so busy that the healthy databases slow down too.
+- **Get a message.** The engine stays ready, so `/health/ready` doesn't tell you. Use [the alert for several databases](/guides/observability/metrics/alerting#several-databases).
 
 ---
 

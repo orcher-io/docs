@@ -89,7 +89,8 @@ When a worker is already waiting, the engine hands it new work without a trip th
 | `orcher_db_connections_total` | Gauge | none | Connections open now |
 | `orcher_db_connections_max` | Gauge | none | Most connections allowed |
 | `orcher_db_pool_utilization_ratio` | Gauge | none | Connections in use, as a share of the most allowed |
-| `orcher_db_health_status` | Gauge | none | 1 if the database answers, 0 if not |
+| `orcher_db_health_status` | Gauge | none | 1 if the database in `DATABASE_URL` answers, 0 if not |
+| `orcher_database_up` | Gauge | `database` | The same for each of [several databases](/guides/operations/orchestrator/high-availability#several-databases). `database` is `primary`, or `shard 1`, `shard 2` and so on, in the order of `ORCHER_SHARD_DATABASE_URLS`. From engine 0.7.23 |
 | `orcher_db_last_health_check_seconds` | Gauge | none | Seconds since the last check that succeeded |
 
 ## Clustering

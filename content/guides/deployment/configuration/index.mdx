@@ -124,7 +124,7 @@ The Docker image already opens the first two to other machines.
 | `ORCHER_NODE_ID` | The gRPC address | The engine's name. It must be different on each one. |
 | `ORCHER_ADVERTISE_ADDR` | | Where the other engines reach this one |
 | `ORCHER_CLUSTER_HEARTBEAT_SECS` | 5 | How often an engine says that it's there. After three times this long without a sign, the others take over. |
-| `ORCHER_SHARD_DATABASE_URLS` | | More databases. Read [the warning](/guides/operations/orchestrator/high-availability#several-databases) first. |
+| `ORCHER_SHARD_DATABASE_URLS` | | More databases, separated by commas. [Only add to the end](/guides/operations/orchestrator/high-availability#the-list-only-grows). |
 
 [Run several engines](/guides/operations/orchestrator/high-availability) shows them together.
 
