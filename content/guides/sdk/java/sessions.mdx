@@ -15,7 +15,8 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 
 - `ctx.createSession(options)` waits for a worker of the workflow's queue that has room, and returns a `SessionContext`. If none has room in time, it throws a `TaskFailedException`.
 - `session.executeTask(task, input)` is `ctx.executeTask`, on the session's worker. The same options are chained on it.
-- The end of the `try` completes the session, which makes room on the worker for another. When the workflow itself fails, that isn't sent, and the session stays open until its `executionTimeout`. `session.complete()` does it earlier. Tasks called on the session after that fail.
+- The end of the `try` completes the session, which makes room on the worker for another. `session.complete()` does it earlier. Tasks called on the session after that fail.
+- When the workflow fails or is terminated, the end of the `try` doesn't complete the session. The worker then closes it by itself, usually within 10 seconds. This needs engine 0.7.22 and Java SDK 0.2.0. With an older one, the session stays open until its `executionTimeout`.
 
 ---
 
@@ -25,10 +26,8 @@ A session runs a series of tasks on the **same worker**. Use one when later task
 |-------|---------|-------------|
 | `creationTimeout` | 30 seconds | How long to wait for a worker with room |
 | `executionTimeout` | 10 minutes | How long the session may last. Then its worker closes it. A task that is already running may finish. |
-| `maxConcurrentTasks` | 1 | Sent to the worker, but not enforced |
-| `heartbeatInterval` | 5 seconds | Sent to the worker, but not used |
 
-Set `executionTimeout` above the time that all the session's tasks can take together, retries included. It is also how long the session of a workflow that fails keeps its place on the worker, so don't set it much higher.
+Set `executionTimeout` above the time that all the session's tasks can take together, retries included. With an engine older than 0.7.22, it is also how long the session of a workflow that fails keeps its place on the worker, so don't set it much higher there.
 
 ---
 

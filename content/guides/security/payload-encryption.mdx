@@ -177,9 +177,15 @@ Once everything is encrypted, tell your clients and workers to refuse the rest:
 
 </TabPanel>
 
+<TabPanel id="java" label="Java">
+
+<$CodeSample path="java/client/src/Clients.java" region="reject" />
+
+</TabPanel>
+
 </Tabs>
 
-This needs engine 0.7.20, and Rust SDK 0.19, TypeScript SDK 0.6, Python SDK 0.6 or Go SDK 0.2. The Java SDK doesn't have it yet.
+This needs engine 0.7.20, and Rust SDK 0.19, TypeScript SDK 0.6, Python SDK 0.6, Go SDK 0.2 or Java SDK 0.2.
 
 **Turn it on last.** First give the key to every client and worker, and wait until all runs that started without encryption have ended. Such a run doesn't fail. It stays open and doesn't move, and the worker logs `carries a payload this worker cannot open`. The same happens when a client without the key starts a run or sends it an event.
 
@@ -191,7 +197,7 @@ Payloads can be gzip-compressed, alone or before encryption. Compressing first i
 
 You can add compression later. A client or worker that compresses and encrypts also reads payloads that were only encrypted.
 
-Python SDK 0.7 and Java SDK 0.1 can't do that yet: a worker leaves such a run open and tries it again every few seconds. With those, decide on compression when you turn encryption on. To add it later, wait until no run is open, then change every client and worker together.
+Python SDK 0.7 can't do that yet: a worker leaves such a run open and tries it again every few seconds. With it, decide on compression when you turn encryption on. To add it later, wait until no run is open, then change every client and worker together.
 
 <Tabs
   scrollable

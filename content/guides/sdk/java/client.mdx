@@ -151,6 +151,22 @@ Listing several statuses at once and choosing an `order` need engine 0.7.16 or l
 
 ---
 
+## Managing Namespaces
+
+A namespace keeps workflows, actors and workers apart from the rest. It must exist before a workflow starts in it. Here, a software company gives each new customer a namespace, so that one customer's orders never mix with another's:
+
+<$CodeSample path="java/client/src/Clients.java" region="namespaces" />
+
+The number is how many days a workflow is kept after it ends. With 0, the engine's own period applies.
+
+- `updateNamespace` changes only what you set in its options. To go back to the engine's own period, set `retentionDays(0)`.
+- `deprecateNamespace` stops new workflows from starting. Those already running go on.
+- `deleteNamespace` marks the namespace as deleted.
+
+This needs Java SDK 0.2.0 or later.
+
+---
+
 ## Errors
 
 <$CodeSample path="java/client/src/Clients.java" region="errors" />
@@ -167,7 +183,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 
 <$CodeSample path="java/client/src/Clients.java" region="encryption" />
 
-`Encryption.generateKey()` makes a key of 32 bytes. Names, ids and error messages are not encrypted. To change the key, give the new one another `keyId` and add the old one with `decryptionKey(id, key)`. [Payload Encryption](/guides/security/payload-encryption) covers what is encrypted, and compression.
+`Encryption.generateKey()` makes a key of 32 bytes. Names, ids and error messages are not encrypted. To change the key, give the new one another `keyId` and add the old one with `decryptionKey(id, key)`. [Payload Encryption](/guides/security/payload-encryption) covers what is encrypted, how to refuse data that isn't, and compression.
 
 ---
 
@@ -179,6 +195,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 | `getWorkflowHandle(type, id)` | A handle for an existing workflow |
 | `listWorkflows(options)` / `searchWorkflows(query, options)` | List runs, a page at a time |
 | `actor(type, key)` | An actor to call ([Actors](/guides/sdk/java/actors)) |
+| `createNamespace`, `getNamespace`, `listNamespaces`, `updateNamespace`, `deprecateNamespace`, `deleteNamespace` | [Manage namespaces](#managing-namespaces) |
 | `close()` | End the connection, once the running calls have ended |
 
 ### WorkflowHandle
