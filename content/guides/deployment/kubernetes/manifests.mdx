@@ -27,7 +27,7 @@ kustomize edit set image orcher/orchestrator=ghcr.io/orcher-io/orcher:0.7.23
 
 ## Settings to keep
 
-If you write your own deployment, or a Helm chart, copy these from `deployment.yaml`. Without them, the pods start but don't read their TOML file or don't work as one cluster:
+[The Helm chart](/guides/deployment/kubernetes/helm) sets these for you. If you write your own deployment, copy these from `deployment.yaml`. Without them, the pods start but don't read their TOML file or don't work as one cluster:
 
 ```yaml
 env:

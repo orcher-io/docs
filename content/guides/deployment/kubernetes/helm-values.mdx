@@ -1,0 +1,114 @@
+---
+id: 'kubernetes-helm-values'
+title: 'Helm Values'
+description: 'Every value of the Orcher Helm chart, with its default and what it changes'
+sidebar_label: 'Helm Values'
+---
+
+These are the values of the chart that comes with engine 0.7.24. Put the ones you change in `orcher-values.yaml`, and pass the file to [every install and upgrade](/guides/deployment/kubernetes/helm#3-install). `helm show values ./charts/orcher` prints them with their comments.
+
+Only `database.existingSecret` is required. In nearly every installation, you also set `networkPolicy.callers`.
+
+The chart is still at version 0, so a value can get a new name before Orcher 1.0. The [upgrade notes](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md) say so when it happens, and the chart refuses a name it doesn't know.
+
+## Database
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `database.existingSecret` | required | The Secret with the database's address |
+| `database.urlKey` | `database-url` | The key in that Secret |
+| `database.shardUrlsKey` | `shard-database-urls` | The key with the list of [several databases](/guides/deployment/kubernetes/postgres#several-databases), if you have them |
+| `database.shardCount` | 0 | How many that list holds |
+| `postgres.maxConnections` | 100 | What PostgreSQL allows, or your share of it. The chart [counts with it](/guides/deployment/kubernetes/postgres#connections), and doesn't change PostgreSQL |
+| `postgres.reservedConnections` | 10 | How many of them stay free for the migration job and for you |
+
+## Engines
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `image.repository`, `image.tag` | `ghcr.io/orcher-io/orcher`, the chart's version | The image. Change the first for [your own registry](/guides/deployment/kubernetes/production#use-your-own-registry) |
+| `image.pullPolicy` | `IfNotPresent` | When Kubernetes downloads the image |
+| `imagePullSecrets` | none | Secrets for a registry that needs a login |
+| `replicaCount` | 3 | How many engines run when autoscaling is off |
+| `autoscaling.enabled` | `true` | Add engines when they are busy |
+| `autoscaling.minReplicas`, `.maxReplicas` | 3, 6 | The fewest and the most engines |
+| `autoscaling.targetCPUUtilizationPercentage`, `.targetMemoryUtilizationPercentage` | 70, 80 | Add one above this share of what the engines [asked for](/guides/deployment/kubernetes/autoscaling) |
+| `podDisruptionBudget.minAvailable` | 2 | How many keep running while nodes are drained. It must be less than the fewest engines |
+| `engine.pool.maxConnections`, `.minConnections` | 6, 4 | [Connections](/guides/deployment/kubernetes/postgres#connections) each engine opens for its work |
+| `engine.drainSecs` | 25 | How long a stopping engine lets open calls finish |
+| `engine.terminationGracePeriodSeconds` | 30 | When Kubernetes ends it by force. It must be more than `drainSecs` |
+| `engine.log.level`, `.format` | `info`, `json` | [Logs](/guides/observability/logging). The format is `compact`, `json`, `pretty` or `bunyan` |
+| `resources` | 0.5 CPU and 512 MiB, at most 2 CPUs and 2 GiB | What each engine asks for, and what it may use |
+
+## Settings the chart has no value for
+
+The engine has [many more settings](/guides/deployment/configuration/toml-reference). Add them as a piece of its file, or as variables:
+
+```yaml
+engine:
+  extraConfig: |
+    [background_jobs.retention_days]
+    workflow_executions = 14
+  extraEnv:
+    - name: ORCHER_PAYLOAD_MAX_BYTES
+      value: '16777216'
+```
+
+`extraConfig` can't contain `[server]`, `[security]` or `[security.tls]`, because the chart writes these itself.
+
+The chart can't check these lines, but the engine does. With a misspelt setting, the first new engine doesn't start, and its log names the setting. The old engines keep working, so correct it and upgrade again.
+
+## Who may sign in
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `auth.mode` | `api-key` | `api-key`, `oidc`, `mtls` or `api-key-and-mtls`. See [Authentication](/guides/api/authentication) |
+| `auth.insecure` | `false` | Only with `auth.mode: none`, which lets everybody in. Both are needed, so that nobody does it by accident |
+| `ui.enabled` | `true` | Serve [the dashboard](/guides/deployment/kubernetes/helm#the-dashboard) |
+
+## TLS
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `tls.enabled` | `false` | Encrypt port 50051, for workers and between the engines |
+| `tls.existingSecret` | none | A Secret with `tls.crt`, `tls.key` and `ca.crt`, as [cert-manager](https://cert-manager.io) writes it |
+| `tls.requireClientCert` | `false` | Let in only callers with a certificate. The `mtls` modes need it |
+| `tls.forwardDomain` | the name of the headless service | The name the engines expect in each other's certificate |
+
+The certificate needs the names under which the engines are called. For an installation called `orcher` in the namespace `orcher`, these are `orcher.orcher.svc`, for the workers, and `orcher-headless.orcher.svc`, for the engines.
+
+## Network
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `networkPolicy.enabled` | `true` | Let in only the callers below. It needs a cluster whose network enforces such rules |
+| `networkPolicy.callers` | none | Who may call the engines: workers, clients, the Ingress controller |
+| `networkPolicy.metricsScrapers` | none | Who may read the metrics |
+| `networkPolicy.database` | everywhere | Where the engines may reach the database |
+| `networkPolicy.databasePort` | 5432 | The port they may use there |
+| `networkPolicy.extraEgress` | none | More places the engines may call, such as your OIDC provider |
+| `service.type`, `.annotations` | `ClusterIP`, none | The service in front of the engines |
+| `service.grpcPort`, `.httpPort` | 50051, 8080 | Its ports |
+
+The first three are lists of [NetworkPolicy peers](https://kubernetes.io/docs/concepts/services-networking/network-policies/), like the one in [the install step](/guides/deployment/kubernetes/helm#3-install).
+
+## Metrics
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `metrics.port` | 9464 | The port of [the metrics](/guides/observability/metrics). They have a service of their own, `orcher-metrics`, so that you don't publish them with the API |
+| `metrics.serviceMonitor.enabled` | `false` | Create a ServiceMonitor for the Prometheus Operator. Also name Prometheus in `networkPolicy.metricsScrapers` |
+| `metrics.serviceMonitor.interval`, `.labels` | `30s`, none | How often it reads them, and the labels your Prometheus looks for |
+
+## Migrations and upgrades
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `migrations.enabled` | `true` | Create and update the tables with a job |
+| `migrations.useHelmHooks` | `true` | Run the job before the engines. `false` for [Argo CD, Flux and Terraform](/guides/deployment/kubernetes/helm#argo-cd-flux-and-terraform) |
+| `migrations.backoffLimit`, `.resources` | 6, up to 0.5 CPU and 512 MiB | How often the job tries again, and what it may use |
+| `upgrade.recreate` | `false` | Stop all engines before the new ones start. Only when the [upgrade notes](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md) ask for it |
+
+## Pods
+
+`serviceAccount.create`, `.name` and `.annotations`, `podAnnotations`, `podLabels`, `nodeSelector`, `tolerations`, `affinity` and `topologySpreadConstraints` do what they do in other charts. The engines need no access to the Kubernetes API.

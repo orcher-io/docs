@@ -1,0 +1,109 @@
+---
+id: 'kubernetes-postgres'
+title: 'PostgreSQL for the Chart'
+description: 'A managed database or CloudNativePG, and how many connections the engines need'
+sidebar_label: 'PostgreSQL'
+---
+
+Everything Orcher knows is in PostgreSQL. The [Helm chart](/guides/deployment/kubernetes/helm) doesn't install one, because a database needs backups and a second server, and a chart for engines can't promise you those. Choose one of two:
+
+| | Good when |
+| --- | --- |
+| [A managed database](#a-managed-database) | You are in a cloud that offers one. Backups and the switch to a second server are done for you |
+| [CloudNativePG](#cloudnativepg) | You run your own cluster, or want everything inside Kubernetes |
+
+## A managed database
+
+[Managed PostgreSQL](/guides/deployment/cloud/managed-databases#what-to-order) says what to order from Amazon, Google and Azure. Then:
+
+1. Sign in as the administrator, and run `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;` in the engines' database.
+2. Put the address in [the Secret](/guides/deployment/kubernetes/helm#2-give-the-engines-their-database).
+3. If you know the addresses of the database, let the engines reach only those:
+
+   ```yaml
+   networkPolicy:
+     database:
+       - ipBlock:
+           cidr: 10.20.0.0/24
+   ```
+
+Connect to PostgreSQL itself, not to a pooler in transaction mode. [Why](/guides/operations/storage#connection-poolers).
+
+## CloudNativePG
+
+[CloudNativePG](https://cloudnative-pg.io) runs PostgreSQL in Kubernetes: one primary, copies on other nodes, and a switch when the primary fails. [Install its operator](https://cloudnative-pg.io/docs/current/installation_upgrade/) first. Then create a database for the engines:
+
+```yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orcher-db
+  namespace: orcher
+spec:
+  instances: 3
+  storage:
+    size: 50Gi
+  postgresql:
+    parameters:
+      max_connections: '100'
+      # A setting of this extension makes the operator create it
+      pg_stat_statements.track: top
+  bootstrap:
+    initdb:
+      database: orcher
+      owner: orcher
+```
+
+The operator writes the address into a Secret with the name `orcher-db-app`, under the key `uri`. Name both in `orcher-values.yaml`, and you don't need a Secret of your own:
+
+```yaml
+database:
+  existingSecret: orcher-db-app
+  urlKey: uri
+```
+
+[Set up backups](https://cloudnative-pg.io/docs/current/backup/) before the first real workflow. Copies protect you from a broken server, not from a deleted table.
+
+---
+
+## Connections
+
+PostgreSQL allows a fixed number of connections, and refuses the rest. Each engine opens:
+
+- 6 for its work (`engine.pool.maxConnections`)
+- up to 9 to hear about changes
+- 1 for each [shard database](/guides/operations/orchestrator/high-availability#several-databases)
+
+The chart can grow to 6 engines, so they need up to 6 × 15 = 90. With the 10 it keeps for the migration job and for you, that is exactly PostgreSQL's default of 100. The chart refuses an installation that doesn't fit.
+
+To run more engines, or give each more connections, raise `max_connections` in PostgreSQL first. Then tell the chart the new number:
+
+```yaml
+postgres:
+  maxConnections: 200
+engine:
+  pool:
+    maxConnections: 20
+```
+
+That is 6 × 29 = 174, and with the 10 it fits into 200.
+
+**Is something else in the same PostgreSQL?** The limit is for all of its databases together. Give the chart only its share, for example 100 of 200.
+
+## Several databases
+
+When one PostgreSQL is no longer enough, [spread the workflows over several](/guides/operations/orchestrator/high-availability#several-databases). Put the list into the same Secret under `shard-database-urls`, separated by commas, and say how many there are:
+
+```yaml
+database:
+  existingSecret: orcher-db
+  shardCount: 1
+```
+
+The chart counts the connections of the larger list, and refuses to take a database away again.
+
+## Next steps
+
+- [Install with Helm](/guides/deployment/kubernetes/helm)
+- [The Database](/guides/operations/storage): its size, its clean-up, and what to do when it's slow
+- [Backups](/guides/operations/orchestrator/upgrades#back-up): get everything back after a mistake

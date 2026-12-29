@@ -5,6 +5,15 @@ description: 'Run three Orcher engines as one cluster on Kubernetes, with API ke
 sidebar_label: 'Kubernetes'
 ---
 
+There are two ways to run Orcher on Kubernetes. Both run three engines as one cluster, and both need a PostgreSQL database that you bring.
+
+| | Choose it when |
+| --- | --- |
+| **[The Helm chart](/guides/deployment/kubernetes/helm)** | You are starting now. One command installs and upgrades it, and it checks your settings first |
+| **Kustomize files** | You already run them, or you want to edit the manifests yourself. The rest of this page is about them |
+
+## The Kustomize files
+
 The engine's repository has Kustomize files, in [`infra/k8s/deploy/`](https://github.com/orcher-io/orcher/tree/v0.7.23/infra/k8s/deploy), that run three engines as one cluster. When an engine stops, the others take over its workflows. You bring the PostgreSQL database.
 
 This page describes the files of engine 0.7.23.
@@ -83,6 +92,7 @@ The older files ran the engines **without keys**. Once you apply the new ones, t
 
 ## Next steps
 
+- [Install with Helm](/guides/deployment/kubernetes/helm): the same cluster with one command
 - [Manifests](/guides/deployment/kubernetes/manifests): what each file sets up, and what to change
 - [Autoscaling](/guides/deployment/kubernetes/autoscaling): more engines, and the connections they need
 - [Production](/guides/deployment/kubernetes/production): node updates, a new password, network rules and troubleshooting
