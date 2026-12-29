@@ -88,7 +88,7 @@ A mistake that an older engine ignored now stops the new one. Look at your file 
 
 - **Compare your file with [the reference](/guides/deployment/configuration/toml-reference).** Correct or remove each name that isn't there.
 - **Remove `[orchestrator]` and `[health]` from the file.** They never did anything. For now, the engine only warns about them.
-- **Look at `[logging]`.** It does something now. If it says `level = "warn"`, you see fewer messages than before.
+- **Look at `[logging]`.** It does something now. If it says `level = "warn"`, you see fewer messages than before. A `format` other than `compact`, `json`, `pretty` or `bunyan`, such as `text`, stops the engine.
 - **Look for `yes` and `on`.** Some variables took only `true` and `1`. An engine with `ORCHER_CLUSTER_ENABLED=yes` ran alone, and now it joins the others.
 - **Remove the option `--coordination-mode`.** The engine doesn't know it any more, and doesn't start with it.
 
