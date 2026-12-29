@@ -43,6 +43,16 @@ For more detail, call `/health`:
 }
 ```
 
+With [several databases](/guides/operations/orchestrator/high-availability#when-one-of-them-is-down), `degraded` lists the shard databases that don't answer. The engine is still ready, because the workflows in the other databases go on. The field is missing when all of them answer. This needs engine 0.7.23.
+
+```json
+{
+  "status": "healthy",
+  "ready": true,
+  "degraded": ["shard database 2 does not answer"]
+}
+```
+
 ## Version and status
 
 ```bash

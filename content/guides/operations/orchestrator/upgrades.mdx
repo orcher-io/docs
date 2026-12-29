@@ -49,6 +49,10 @@ kubectl scale deployment/orchestrator --replicas=3 -n orcher
 
 Until the new ones are ready, nobody can start a workflow or call an actor. Open workflows wait, and then go on. If you can't have that break, stop the applications that call actors instead, and replace the engines one at a time.
 
+### If you use several databases
+
+Upgrade to 0.7.23 with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. An engine that starts with another list than its workflows were written with refuses to start. If you have ever added, removed or moved a database in the list, [read this first](/guides/operations/orchestrator/high-availability#the-list-only-grows). Once all engines are on 0.7.23, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
+
 ## Roll back
 
 Put the previous version of the engine back, and leave the schema as it is:
@@ -58,6 +62,8 @@ kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:
 ```
 
 Engine 0.7.21 works on the schema of 0.7.22. If you use actors, [stop all engines first](#if-you-use-actors) here too.
+
+**Did you add a database with 0.7.23?** Then don't go back to an older version. It would look for many workflows in the wrong database.
 
 If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
 
