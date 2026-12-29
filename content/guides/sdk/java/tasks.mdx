@@ -33,7 +33,7 @@ Options are set on the annotation. Most can also be chained on a call, where the
 | `retry = 5` | | 3 | How many times the task may run **in all**, the first included. `retry = 1` means no retries. |
 | `retryPolicy = @Retry(...)` | `retryPolicy(policy)` | [Below](#retry-policies-and-exceptions) | The whole policy |
 | `timeout = "30s"` | `timeout(duration)` | 5 minutes | How long one attempt may run |
-| `heartbeatTimeout = "10s"` | `heartbeatTimeout(duration)` | None | How long an attempt may go without a heartbeat from its own code ([Heartbeats](#heartbeats)) |
+| `heartbeatTimeout = "10s"` | `heartbeatTimeout(duration)` | 30 seconds, kept by the worker | How long an attempt may go without a heartbeat. The worker sends them by itself, until you set this: then only heartbeats from the task's own code count ([Heartbeats](#heartbeats)) |
 | `priority = 5` | `priority(n)` | 0 | Runs before waiting tasks of a lower priority |
 | | `queueTimeout(duration)` | None | How long the task may wait for a worker to start it |
 | | `header(name, value)` | | Sends a value with the task, beside its input |

@@ -31,9 +31,9 @@ first and the task's input second.
 | `name` | (required) The task's name, unique in the process |
 | `execute` | (required) `async (ctx, input) => result` |
 | `timeout` | How long one attempt may run, in milliseconds. 5 minutes when no timeout is set here or on the call. |
-| `heartbeatTimeout` | How long an attempt may go without a heartbeat, in milliseconds |
+| `heartbeatTimeout` | How long an attempt may go without a heartbeat, in milliseconds. 30 seconds when you leave it out. The worker sends them by itself |
 | `priority` | Tasks with a higher number start first when several wait. 0 when you leave it out |
-| `retryPolicy` | How failed attempts are retried; see below |
+| `retryPolicy` | How failed attempts are retried. 3 attempts when you leave it out; see [below](#retry-policy) |
 
 ---
 
@@ -53,8 +53,9 @@ first and the task's input second.
   unique across the process.
 
 `@Task()` takes `timeout`, `heartbeatTimeout`, `priority` and `retryPolicy`, with the same meaning
-as for `task()`. A workflow can change all but the retry policy for a single call; see
-[per-call options](/guides/sdk/typescript/workflows#per-call-options).
+as for `task()`. A workflow can change the first three for a single call; see
+[per-call options](/guides/sdk/typescript/workflows#per-call-options). The retry policy belongs to
+the task: unlike in the other SDKs, a call can't change it.
 
 ### Dependency Injection
 
@@ -97,7 +98,8 @@ of attempts. Then the task fails, and `ctx.executeTask()` throws in the workflow
 | `nonRetryableErrorTypes` | `[]` | Error types that fail the task at once |
 
 The engine works in whole seconds, so intervals below a second are rounded down. A task with no
-`retryPolicy` uses the engine's default policy. `ctx.attempt()` in the task counts attempts from 1.
+`retryPolicy` gets the values of this table, and [four error types](/guides/core/tasks/configuration#errors-that-arent-retried)
+that it never retries, such as `ValidationError`. `ctx.attempt()` in the task counts attempts from 1.
 
 ### Errors That Should Not Be Retried
 
