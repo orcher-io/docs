@@ -162,14 +162,6 @@ This workflow is the parent of the passengers on one flight:
   </TabPanel>
 </Tabs>
 
-<Admonition type="caution" title="TypeScript SDK 0.8.0 loses events">
-
-This example needs another TypeScript version, because the flight sends an event to each passenger. Only the first event arrives. The others are lost, and the workflows that wait for them don't go on. That goes for several events to one child, and for one event to each of several children.
-
-Until a fix is released, use TypeScript SDK 0.7 for such workflows. Rust SDK 0.21.0 and Go SDK 0.2.0 have the same problem, and 0.21.1 and 0.2.1 fix it. An event that is already lost stays lost after the upgrade, so send it again with `orcher workflow event`. Python SDK 0.7 and Java SDK 0.1 aren't affected, and neither are events that a client sends.
-
-</Admonition>
-
 - **The passengers don't wait for each other.** Starting a child gives you a handle right away, while the child goes on by itself.
 - **The parent talks to its children.** Everyone gets the first text at once. The new flight follows as soon as there is one, as an event through the handle.
 - **One passenger can't stop the rest.** Waiting for a child that failed gives you an error. The workflow catches it and puts the booking on a list for the service desk. Without that, a single wrong phone number would stop the help for the whole flight.
