@@ -58,7 +58,9 @@ The SDK logs with `System.Logger`. Without a logging library that takes it over,
 | Logger | What it logs |
 |--------|--------------|
 | `io.orcher.Worker` | The worker's start and stop, and work it couldn't take or hand back |
-| `io.orcher.Workflow`, `io.orcher.Task`, `io.orcher.Actor` | What failed in your own code, with its ids |
+| `io.orcher.Workflow` | Workflows that failed, with their ids |
+| `io.orcher.Task` | Attempts of tasks that failed, with their ids |
+| `io.orcher.Actor` | Actor operations that failed, with their ids |
 | `io.orcher.Core` | Warnings and errors of the native core, which talks to the engine. A lost connection shows up here. |
 
 To see more of the core's work, set `io.orcher.Core` to `DEBUG` or `TRACE`. To see less, set it to `ERROR` or `OFF`. Do so before the program makes its first client or worker, because the core reads the level only once. This logger needs Java SDK 0.2.0 or later.
