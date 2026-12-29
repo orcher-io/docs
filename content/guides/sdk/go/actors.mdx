@@ -57,6 +57,8 @@ Each change is kept as it is made, also when the operation then fails. Check wha
 
 `Invoke` checks the input and gives the result its type. `Send` is the same for an operation whose result isn't needed: it also waits for the operation, and returns its failure.
 
+A call waits until the deadline of its context, or for up to 3 minutes without one. When the time is up, how far the operation had come decides [whether the operation still runs](/guides/core/actors#how-long-a-call-waits).
+
 An actor that another program runs is defined with operations that have no function:
 
 <$CodeSample path="go/actors/actors.go" region="elsewhere" />
