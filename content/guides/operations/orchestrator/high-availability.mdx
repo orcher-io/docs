@@ -141,11 +141,7 @@ Open workflows stay in the database they are in. New ones use the new database t
 
 We went from one database to two while three engines worked on 30 new workflows a second. All 1,700 completed, no start failed, and no task ran twice. The slowest took 22 seconds instead of about one, as with [any restart of all engines](#what-can-go-wrong). With all engines stopped during the change, 300 open workflows went on and completed too, from one database to two and from two to three.
 
-<Admonition type="warning" title="Add a database at a quiet time">
-
-Until the last engine has the new list, many workflows that start at the same moment can block each other in engine 0.7.23. We started 400 at once in the middle of the change, with 20 connections for each engine. They hadn't finished after 100 seconds. After the change, the same 400 took 9 seconds. Nothing is lost, but starts can time out, so don't do this on payday.
-
-</Admonition>
+On engine 0.7.23 itself, do this at a quiet time: there, many starts at the same moment can block each other until the last engine has the new list. From 0.7.24 on, any time is fine.
 
 ### The list only grows
 
@@ -172,7 +168,7 @@ Put the old list back, and it starts. If a database only moves to another server
 We stopped one of three databases for 20 seconds, while 25 workflows a second started. The other two went on at their usual speed. When the third was back, its workflows went on too. All 1,500 completed, and no task ran twice.
 
 - **Some starts fail.** The workflow ID decides which database a workflow goes to. When that one is down, the start fails with `UNAVAILABLE`. Try again with the same ID until it's back.
-- **Repair it soon.** A workflow in a healthy database can need the missing one, for example to start a child workflow there. In engine 0.7.23, it is then tried again and again. After a few minutes, that can keep the workers so busy that the healthy databases slow down too.
+- **Repair it soon.** A workflow in a healthy database can need the missing one, for example to start a child workflow there. It is tried again every 10 seconds until the database is back. (Engine 0.7.23 tries without a pause, and after a few minutes the healthy databases slow down too.)
 - **Get a message.** The engine stays ready, so `/health/ready` doesn't tell you. Use [the alert for several databases](/guides/observability/metrics/alerting#several-databases).
 
 ---
