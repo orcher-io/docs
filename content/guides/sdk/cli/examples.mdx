@@ -109,11 +109,7 @@ The command shows what it will do and asks before it starts. It prints an ID, an
 
 `--operation cancel` stops all matching orders instead.
 
-<Admonition type="caution">
-
-Always write `--namespace` with `orcher batch`. CLI 0.2.1 doesn't take the namespace from your context here. It uses `default`, or the one in `ORCHER_NAMESPACE`.
-
-</Admonition>
+Without `--namespace`, the command uses the namespace of your [context](/guides/sdk/cli/configuration), like every other command. CLI 0.2.1 uses `default` instead, so [update](/guides/local-development/getting-started#1-install-the-cli) before you rely on it.
 
 ---
 
