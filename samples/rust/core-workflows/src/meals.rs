@@ -34,7 +34,7 @@ async fn deliver_meal(ctx: WorkflowContext, order_id: String) -> Result<()> {
 }
 
 pub async fn run_meal_worker() -> Result<()> {
-    let url = std::env::var("ORCHER_URL").unwrap_or("http://localhost:50051".to_string());
+    let url = std::env::var("ORCHER_SERVER_URL").unwrap_or("http://localhost:50051".to_string());
     let worker = Worker::builder()
         .server_url(url)
         .task_queue("meals")

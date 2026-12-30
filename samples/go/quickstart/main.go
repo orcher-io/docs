@@ -52,7 +52,7 @@ var Order = orcher.Workflow("order",
 // [end:workflow]
 
 func main() {
-	serverURL := os.Getenv("ORCHER_URL")
+	serverURL := os.Getenv("ORCHER_SERVER_URL")
 	if serverURL == "" {
 		serverURL = "http://localhost:50051"
 	}
