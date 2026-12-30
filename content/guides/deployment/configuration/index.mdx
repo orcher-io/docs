@@ -133,9 +133,9 @@ The Docker image already opens the first two to other machines.
 | Variable | Without it | What it does |
 | --- | --- | --- |
 | `ORCHER_SHUTDOWN_DRAIN_SECS` | 25 | How long a [stopping engine](/guides/operations/orchestrator/monitoring#graceful-shutdown) lets open calls finish |
+| `ORCHER_MAX_WAITING_QUESTIONS` | 256 | How many [queries](/guides/core/state-management#good-to-know-about-queries) and updates one organization can have waiting on one engine |
 | `ORCHER_PAYLOAD_MAX_BYTES` | 8 MiB | The largest single input, result or event |
 | `ORCHER_GRPC_MAX_MESSAGE_BYTES` | 32 MiB | The largest message between a worker and the engine |
-| `ORCHER_MAX_WAITING_QUESTIONS` | 256 | How many [queries](/guides/core/state-management#good-to-know-about-queries) and updates one organization can have waiting on one engine |
 
 The [file reference](/guides/deployment/configuration/toml-reference) has everything else, such as [how long finished runs are kept](/guides/deployment/configuration/toml-reference#backgroundjobs).
 
