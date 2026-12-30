@@ -5,7 +5,7 @@ import type { OrderInput, OrderOutput } from './workflows';
 
 async function main(): Promise<void> {
   const client = new Client({
-    serverUrl: process.env.ORCHER_URL ?? 'http://localhost:50051',
+    serverUrl: process.env.ORCHER_SERVER_URL ?? 'http://localhost:50051',
     namespace: 'default',
   });
   await client.connect();

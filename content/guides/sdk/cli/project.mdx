@@ -6,37 +6,42 @@ sidebar_label: Project & Dev
 
 ## `orcher new` (alias: `n`)
 
-Create new projects, workflows, or tasks from templates.
+Create a project, or add a workflow to one. There are templates for Python, TypeScript and Rust. For Go and Java, start with the [quickstart](/guides/getting-started/quickstart).
 
-### `new project`
+### `new python`, `new typescript`, `new rust`
 
 ```bash
-orcher new project <name> [OPTIONS]
+orcher new python <name> [OPTIONS]
 
 # Examples
-orcher new project my-app
-orcher new project my-app --template microservices --dir ./projects
+orcher new python my-app
+orcher new typescript my-app --dir ./projects
 ```
+
+The project has a `hello` workflow with one task, a worker, a starter and a test. The name takes lowercase letters, digits and hyphens. [Getting started](/guides/local-development/getting-started#3-create-a-project) runs one.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-t, --template` | `basic-workflow` | Template: basic-workflow, microservices, data-pipeline, batch-processing |
-| `-d, --dir` | current directory | Output directory |
+| `-d, --dir` | current directory | Directory to create the project in |
+
+`orcher new project <name> --template python` does the same. Without `--template`, it makes a Rust project.
 
 ### `new workflow`
 
 ```bash
 orcher new workflow <name> [OPTIONS]
 
-# Examples
+# Example, in the project's directory
 orcher new workflow process-order
-orcher new workflow process-order --type dag --output src/workflows/
 ```
+
+It writes a workflow with one task into the project.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-t, --type` | `sequential` | Workflow type: sequential, parallel, dag, conditional |
-| `-o, --output` | — | Output file path |
+| `-f, --file` | named after the workflow | File to write |
+| `-l, --language` | the project's | Project language: python, typescript or rust |
+| `-t, --type` | `sequential` | Only `sequential` is generated |
 
 ---
 
@@ -76,28 +81,28 @@ orcher run my-workflow \
 
 ## `orcher test`
 
-Test workflows locally.
+Check that a project builds, and run its workflows from start to end.
 
 ```bash
-orcher test <workflow_file> [OPTIONS]
+orcher test [project_directory] [OPTIONS]
 
 # Examples
-orcher test src/workflows/order.rs
-orcher test src/workflows/order.rs --dry-run
-orcher test src/workflows/ --watch --env staging
+orcher test
+orcher test ./my-app --dry-run
+orcher test --watch
 ```
 
 | Option | Description |
 |--------|-------------|
-| `--dry-run` | Validate without executing |
-| `-e, --env` | Environment to test against |
-| `-w, --watch` | Watch for file changes and re-test |
+| `--dry-run` | Only check that the project builds, and run nothing |
+| `-e, --env` | Namespace to test in |
+| `-w, --watch` | Test again when a file changes |
 
 ---
 
 ## `orcher dev`
 
-Development mode commands.
+Run an engine and its database on your machine, in Docker.
 
 ### `dev start`
 
@@ -105,23 +110,49 @@ Development mode commands.
 orcher dev start [OPTIONS]
 
 # Examples
-orcher dev start
-orcher dev start --port 9090 --host 0.0.0.0
+orcher dev start --engine-version 0.7.23
+orcher dev start --port 50061 --http-port 8081
 ```
+
+The command waits until the engine is ready, and prints its addresses.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--port` | `8080` | Dev server port |
-| `--host` | `localhost` | Dev server host |
+| `--engine-version` | `0.7.22` in CLI 0.2.2 | The engine release to run |
+| `-p, --port` | `50051` | Port for gRPC: workers and the CLI connect here |
+| `--http-port` | `8080` | Port for the REST API, the dashboard and the health checks |
+| `--host` | `127.0.0.1` | Address of your machine to publish the ports on |
+| `--open` | `false` | Open the dashboard in a browser when the engine is ready |
+| `--no-ui` | `false` | Start the engine without its dashboard |
+| `--image` | — | The engine image to run, for example from your own registry |
+| `--timeout` | `120` | How many seconds to wait until the engine is ready |
 
-### `dev stop`
+### `dev status`
 
 ```bash
-orcher dev stop
+orcher dev status
 ```
+
+Shows whether the engine runs, and where.
 
 ### `dev logs`
 
 ```bash
-orcher dev logs [--follow]
+orcher dev logs [OPTIONS]
 ```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-f, --follow` | `false` | Keep printing new lines |
+| `--tail` | `200` | How many lines to show from the end |
+| `--postgres` | `false` | Show the database's log instead |
+
+### `dev stop`
+
+```bash
+orcher dev stop [OPTIONS]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--delete-data` | Also delete the database, with every workflow in it |

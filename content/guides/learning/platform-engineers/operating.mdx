@@ -76,6 +76,8 @@ A failed run doesn't start again by itself. When the cause is repaired, give you
 
 The engines stay up and answer 503 on `/health/ready`. Don't restart them. Repair the database, or let your provider switch to the standby. The engines and the workers go on by themselves when it answers again.
 
+With several databases, look which one it is: `orcher_database_up` is 0 for it. [The others may go on without it](/guides/operations/orchestrator/high-availability#when-one-of-them-is-down).
+
 If the data is lost, [restore a backup](/guides/operations/orchestrator/upgrades#restore). Read what happens to open runs first, because steps that finished after the backup run again.
 
 ### Everything is slow

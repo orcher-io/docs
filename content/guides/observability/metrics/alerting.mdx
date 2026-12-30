@@ -65,6 +65,21 @@ groups:
 
 `OrcherWorkWaiting` is the most useful one. It fires when workers are down, too few, or on the wrong queue. A run that waits for a [release](/guides/core/journaling/versioning) with no workers counts too.
 
+## Several databases
+
+With [several databases](/guides/operations/orchestrator/high-availability#several-databases), add this rule. When a shard database is down, the engine stays ready and `OrcherDatabaseDown` stays quiet, because the other databases go on. It needs engine 0.7.23.
+
+```yaml
+      # One of several databases doesn't answer
+      - alert: OrcherShardDatabaseDown
+        expr: orcher_database_up{database!="primary"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Engine {{ $labels.instance }} can't reach the database {{ $labels.database }}"
+```
+
 ## Next steps
 
 - [Prometheus setup](/guides/observability/metrics/prometheus): scrape configuration and useful queries

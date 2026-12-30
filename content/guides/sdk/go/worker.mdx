@@ -88,12 +88,15 @@ To keep some work apart, such as GPU tasks, put it in workflows with a task queu
 
 ## Interceptors
 
-An interceptor wraps what the worker runs, for logging, tracing or access checks. Set the functions you need; one that is `nil` wraps nothing:
+An interceptor wraps what the worker runs, for logging, tracing or access checks. For logs, metrics and traces there are [ready-made ones](/guides/sdk/go/observability).
+
+To write your own, set the functions you need; one that is `nil` wraps nothing:
 
 <$CodeSample path="go/worker/options.go" region="interceptor" />
 
 - `Task` wraps each attempt of a task, `Workflow` a workflow's function, and `Operation` an operation on an actor.
 - The first interceptor added is outermost.
+- When the function it wraps panics, `next` returns an error. Before Go SDK 0.2.2, the panic passed through the interceptor instead, so its code after `next` didn't run.
 - `Workflow` runs again on every replay, so it must be as deterministic as a workflow. Use `ctx.IsReplaying()` to log or count something once.
 
 ---
@@ -110,6 +113,7 @@ The options chained in `Setup` become the task's defaults for workflows on this 
 
 ## Next Steps
 
+- [Logs, Metrics and Traces](/guides/sdk/go/observability): see what your workers do
 - [Workflows](/guides/sdk/go/workflows): the workflow context
 - [Tasks](/guides/sdk/go/tasks): retries, heartbeats and cancellation
 - [Workers](/guides/operations/workers): running workers in operation

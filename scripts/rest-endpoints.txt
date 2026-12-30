@@ -1,5 +1,5 @@
-# REST endpoints of engine v0.7.22, relative to /api/v1.
-# Written by: node scripts/check-endpoints.mjs --update v0.7.22
+# REST endpoints of engine v0.7.23, relative to /api/v1.
+# Written by: node scripts/check-endpoints.mjs --update v0.7.23
 GET /api-keys
 POST /api-keys
 DELETE /api-keys/:id

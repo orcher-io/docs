@@ -18,6 +18,7 @@
     <module>orders</module>
     <module>patterns</module>
     <module>quickstart</module>
+    <module>quickstart-retry</module>
     <module>sessions</module>
     <module>task-tests</module>
     <module>tasks</module>

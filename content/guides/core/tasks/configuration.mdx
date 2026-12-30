@@ -52,7 +52,11 @@ Plain numbers are seconds in Rust and Python, and milliseconds in TypeScript. In
 
 With the settings above, the waits are 2, 4, 8 and 16 seconds. The engine looks for due retries every few seconds, so an attempt can start a little later than that.
 
+### Errors that aren't retried
+
 Some errors can't be fixed by trying again. Mark those as not retryable: see [Rust](/guides/sdk/rust/tasks#non-retryable-errors), [TypeScript](/guides/sdk/typescript/tasks#errors-that-should-not-be-retried), [Python](/guides/sdk/python/tasks#errors-that-shouldnt-be-retried), [Go](/guides/sdk/go/tasks#retry-policies-and-errors) or [Java](/guides/sdk/java/tasks#retry-policies-and-exceptions).
+
+In Python and TypeScript, a task that sets no retry policy never retries four error types: `ValidationError`, `AuthenticationError`, `AuthorizationError` and `BadRequestError`. The engine goes by the name of the type, so your own classes with these names count too, and so do those of a library. To have them retried, give the task a retry policy, even if it only says 3 attempts.
 
 ## Time limits
 
