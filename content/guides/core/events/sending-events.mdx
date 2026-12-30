@@ -51,7 +51,11 @@ Use at least Rust SDK 0.21.1, TypeScript SDK 0.8.1 or Go SDK 0.2.1. In Rust 0.21
 
 </Admonition>
 
-The send is recorded in the parent's journal, so a replay doesn't send the event again. The child gets it once, even if an engine stops in the middle. Engine 0.7.21 tries a failed delivery again every 5 seconds, and an event that had to be repeated can arrive after one you sent later. Older engines could lose such an event, or deliver it twice.
+The send is recorded in the parent's journal, so a replay doesn't send the event again. The child gets it once, even if an engine stops in the middle. When a delivery fails, the engine tries it again every 5 seconds.
+
+**Events arrive in the order you send them.** While one of them can't be delivered, the later ones from the same workflow to the same child wait for it.
+
+This needs engine 0.8.0. On 0.7.21 to 0.7.23, an event that had to be repeated can arrive after a later one, and an event can be lost when an engine stops at just the wrong moment. Older engines could also deliver it twice.
 
 The parent isn't told whether the event arrived. If the child has already finished, the event does nothing and the parent goes on. When the parent has to know, let it wait for the child's result.
 
