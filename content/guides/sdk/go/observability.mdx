@@ -45,8 +45,9 @@ The interceptor writes a line when a workflow, an attempt of a task or an actor 
 ```
 
 - **Durations** are in nanoseconds in JSON, because that is how `slog` writes them. Its text format prints `1.037164ms`.
-- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included.
+- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included. A run that is [ended from outside](#runs-that-are-ended-from-outside) has no line for its end.
 - **Inputs and results are left out**, because they can hold personal data. `LogInput` and `LogOutput` in `LoggingOptions` add them, cut to 500 bytes. They are written as plain text, also when the worker [encrypts its payloads](/guides/sdk/go/client#payload-encryption).
+- **Error texts are written as they are**, in logs and in traces, also with encrypted payloads. Keep personal data out of the errors that your tasks return.
 
 For lines of your own, use `ctx.Logger()` in a task. It adds the same IDs, so one search finds both. See [Follow One Run Through Your Logs](/guides/observability/logging).
 
@@ -58,6 +59,8 @@ Metrics and traces go to the OpenTelemetry providers of your program. If it has 
 
 <$CodeSample path="go/telemetry/main.go" region="providers" />
 
+The setup also uses the OpenTelemetry SDK and its exporters. Run `go mod tidy` once the code is in your project, and Go gets them.
+
 - **The address** of the collector comes from `OTEL_EXPORTER_OTLP_ENDPOINT`, such as `http://localhost:4318`, and the name of your service from `OTEL_SERVICE_NAME`.
 - **`NewIDGenerator`** lets the span of a workflow be the parent of the spans of its tasks. Without it they are still in one trace, but the viewer says that the parent is missing.
 - **The propagator** sends the trace along with the HTTP calls of your tasks, so the services they call can add their own spans.
@@ -66,7 +69,9 @@ Metrics and traces go to the OpenTelemetry providers of your program. If it has 
 
 <$CodeSample path="go/telemetry/main.go" region="worker" />
 
-The providers send in batches, so stop them after the worker has stopped. Otherwise the last seconds of traces and metrics are lost.
+The providers send in batches, so stop them after the worker has stopped. Otherwise the last traces and metrics are lost.
+
+Traces arrive after a few seconds. Metrics are sent once a minute, so wait that long before you look for them, or set `OTEL_METRIC_EXPORT_INTERVAL=5000`, in milliseconds, while you try it.
 
 ---
 
@@ -84,6 +89,10 @@ A run is one trace, also when several workers did the work. It has a span for th
 - **The span of the workflow is sent when the run ends.** Until then you see its tasks without it.
 - **The error of a failure** is on its span. Inputs and results are not.
 - **An operation on an actor** has a trace of its own.
+
+### Runs that are ended from outside
+
+The worker reports the end of a run when the code of the workflow ends. A run that is terminated or reaches its time limit ends in the engine, and its code never does. So it has no workflow span and no line for its end in the logs, and it counts as started but not as completed or failed. The spans of its tasks are there. A run that is cancelled is reported, because its code runs to an end.
 
 ### Spans of your own
 
@@ -127,10 +136,10 @@ Prometheus writes the names with underscores, and adds the unit and `_total`. Th
 sum by (orcher_task_name) (rate(orcher_worker_task_failed_total[5m]))
 ```
 
-And this is the time that 95 of 100 attempts stay under:
+And this is the time that 95 of 100 successful attempts stay under. Without the outcome, attempts that fail quickly would pull it down:
 
 ```text
-histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_duration_seconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_duration_seconds_bucket{orcher_outcome="completed"}[5m])))
 ```
 
 ---
@@ -166,7 +175,8 @@ The carrier refused two bookings and was slow to answer the third. Of the 11.2 s
 | What you see | Why | What to do |
 |--------------|-----|------------|
 | No traces and no metrics | The exporter can't reach the collector | Check `OTEL_EXPORTER_OTLP_ENDPOINT`. The program prints the error of the exporter. |
-| The tasks of a run have a missing parent | The run is still open, or the provider has no `NewIDGenerator` | Wait for the run to end, or add the generator |
+| Traces, but no metrics | The first minute isn't over | Wait, or set `OTEL_METRIC_EXPORT_INTERVAL` |
+| The tasks of a run have a missing parent | The run is still open, was terminated or timed out, or the provider has no `NewIDGenerator` | Look at the state of the run. If it completed, add the generator. |
 | The last spans before a deploy are missing | The program ended before the providers sent them | Call their `Shutdown` after the worker has stopped |
 | The calls of a task are in traces of their own | The task didn't pass its `ctx` on | Use `http.NewRequestWithContext(ctx, ...)` |
 
