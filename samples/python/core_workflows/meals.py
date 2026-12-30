@@ -36,7 +36,7 @@ async def deliver_meal(ctx: WorkflowContext, order_id: str) -> None:
 async def run_meal_worker() -> None:
     worker = (
         Worker.builder()
-        .server_url(os.environ.get("ORCHER_URL", "http://localhost:50051"))
+        .server_url(os.environ.get("ORCHER_SERVER_URL", "http://localhost:50051"))
         .task_queue("meals")
         .build()
     )
