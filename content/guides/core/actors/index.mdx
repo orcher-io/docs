@@ -80,11 +80,10 @@ An operation should take milliseconds. The engine gives up on one that runs long
 
 A worker that is **stopped** finishes the operations it is running first. A worker that is **killed**, for example because its machine ran out of memory, can't. Its keys stay closed until the engine is sure that it is gone:
 
-| Your engines | The key is free again after |
+| How the worker connects | The key is free again after |
 | --- | --- |
-| Several engines in a [cluster](/guides/operations/orchestrator/high-availability) | About 25 seconds |
-| The same, with a proxy or load balancer between workers and engines that shares its connections | About a minute |
-| One engine on its own | Up to 5 minutes |
+| The worker connects to an engine directly | About 25 seconds |
+| A proxy or load balancer between workers and engines shares its connections | About a minute |
 
 The caller of the lost operation gets an error that says to call again. The operation may have saved something before the worker died.
 
