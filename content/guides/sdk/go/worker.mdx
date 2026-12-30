@@ -94,6 +94,7 @@ An interceptor wraps what the worker runs, for logging, tracing or access checks
 
 - `Task` wraps each attempt of a task, `Workflow` a workflow's function, and `Operation` an operation on an actor.
 - The first interceptor added is outermost.
+- When the function it wraps panics, `next` returns an error. Before Go SDK 0.2.2, the panic passed through the interceptor instead, so its code after `next` didn't run.
 - `Workflow` runs again on every replay, so it must be as deterministic as a workflow. Use `ctx.IsReplaying()` to log or count something once.
 
 ---
