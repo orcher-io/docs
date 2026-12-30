@@ -22,6 +22,7 @@
     <module>sessions</module>
     <module>task-tests</module>
     <module>tasks</module>
+    <module>telemetry</module>
     <module>testing</module>
     <module>versioning</module>
     <module>worker</module>
@@ -29,7 +30,7 @@
   </modules>
 
   <properties>
-    <orcher.version>0.2.0</orcher.version>
+    <orcher.version>0.2.1</orcher.version>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>

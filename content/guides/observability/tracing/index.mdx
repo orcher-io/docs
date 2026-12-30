@@ -1,7 +1,7 @@
 ---
 id: 'tracing'
 title: 'Distributed Tracing'
-description: 'What tracing Orcher offers today: OpenTelemetry spans from the Go and Python SDKs, and your own spans in task code'
+description: 'What tracing Orcher offers today: OpenTelemetry spans from the Go, Java and Python SDKs, and your own spans in task code'
 sidebar_label: 'Tracing'
 ---
 
@@ -26,6 +26,12 @@ See [Interceptors](/guides/sdk/python/worker#interceptors) for the other built-i
 The module `orcherotel` opens an OpenTelemetry span for each workflow run, each attempt of a task and each actor operation. All spans of a run are in one trace, also when several workers did the work. The calls that a task makes with its context go under the span of the task.
 
 [Logs, Metrics and Traces](/guides/sdk/go/observability#traces) shows how to set it up, and how to find out why one run was slow.
+
+## Java
+
+The package `io.orcher:orcher-opentelemetry` does the same as Go's module, with the same names. The calls that a task makes on its own thread go under the span of the task. It also works with the OpenTelemetry Java agent.
+
+[Logs, Metrics and Traces](/guides/sdk/java/observability#traces) shows how to set it up.
 
 ## TypeScript and Rust
 

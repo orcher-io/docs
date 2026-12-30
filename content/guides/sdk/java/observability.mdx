@@ -1,0 +1,198 @@
+---
+id: java-observability
+title: Logs, Metrics and Traces
+description: Log what a Java worker runs, count and time it, and follow one workflow run through all its tasks with OpenTelemetry
+sidebar_label: 'Logs, Metrics and Traces'
+---
+
+A Java worker can report what it runs in three ways. Each is an [interceptor](/guides/sdk/java/worker#interceptors) that you add to the worker, and your workflows and tasks stay as they are.
+
+| | What it answers | What to add |
+|-|-----------------|-------------|
+| **Logs** | What happened to this one run? | `LoggingInterceptor` |
+| **Metrics** | How many tasks fail, and how long do they take? | `MetricsInterceptor` |
+| **Traces** | Where did this run spend its time? | `TracingInterceptor` |
+
+All three need Java SDK 0.2.1 or later. Logging is part of the SDK. Metrics and traces use [OpenTelemetry](https://opentelemetry.io) and are in a package of their own, `io.orcher:orcher-opentelemetry`, so a program that doesn't want them doesn't get their dependencies.
+
+This page is about your workers. The engine has [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) of its own.
+
+---
+
+## Logs
+
+<$CodeSample path="java/telemetry/src/Telemetry.java" region="logging" />
+
+The interceptor writes a line when a workflow, an attempt of a task or an actor operation starts, and one when it ends. It writes with `System.Logger`, to the loggers `io.orcher.Workflow`, `io.orcher.Task` and `io.orcher.Actor`. This is an attempt that failed, wrapped to make it easier to read:
+
+```text
+SEVERE: task "book_carrier" failed after 0.075 s, attempt 1, task id task-1,
+  workflow id order-1042, run id 01a2c932-15a8-75a3-b9c1-da959d309815:
+  java.io.IOException: the carrier answered 503
+```
+
+- **A failure** is logged as an error, and everything else as info. The SDK [logs failures too](/guides/sdk/java/worker#logs), as a warning with the stack trace, also without this interceptor.
+- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included.
+- **A run that is terminated or times out** has no line for its end. The engine ends it without the worker.
+- **Inputs and results are left out**, because they can hold personal data. `.logInput()` and `.logOutput()` add them, cut to 500 bytes. They are written as plain text, also when the worker [encrypts its payloads](/guides/sdk/java/client#payload-encryption).
+- **The text of an error is always written**, as plain text too. Keep card numbers and the like out of your exception messages.
+
+For lines of your own in a task, add `ctx.workflowId()` and `ctx.runId()`, so that one search finds both. See [Follow One Run Through Your Logs](/guides/observability/logging).
+
+Without a logging library, the lines go to `java.util.logging`. It stops writing as soon as the program is told to stop, so the lines of the work that the worker still finishes are lost.
+
+---
+
+## Set up OpenTelemetry
+
+Metrics and traces go to the program's own `GlobalOpenTelemetry`. If your program sets it already, go on to [the worker](#add-them-to-the-worker), but give the tracer provider the ID generator shown here. If not, add these packages. With Gradle:
+
+```kotlin
+dependencies {
+    implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom-alpha:2.34.0-alpha"))
+    implementation("io.orcher:orcher-opentelemetry:0.2.1")
+    implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp")
+    implementation("io.opentelemetry.instrumentation:opentelemetry-java-http-client")
+}
+```
+
+The first line picks versions of OpenTelemetry's libraries that work together. With versions of your own choice, a program can compile and then fail with an `AbstractMethodError`. The last line is for the [HTTP calls of your tasks](#spans-of-your-own).
+
+This method then sends everything to an OpenTelemetry collector:
+
+<$CodeSample path="java/telemetry/src/Telemetry.java" region="sdk" />
+
+- **The address** of the collector comes from `OTEL_EXPORTER_OTLP_ENDPOINT`, and is `http://localhost:4317` without it. That is gRPC. For HTTP, on port 4318, also set `OTEL_EXPORTER_OTLP_PROTOCOL` to `http/protobuf`.
+- **The name of your service** comes from `OTEL_SERVICE_NAME`.
+- **`RunIdGenerator`** lets the span of a workflow be the parent of the spans of its tasks. Without it they are still in one trace, but the viewer says that the parent is missing.
+- **Metrics are sent once a minute.** To see them sooner while you try this, set `OTEL_METRIC_EXPORT_INTERVAL` to `5000`, in milliseconds.
+
+### Add them to the worker
+
+<$CodeSample path="java/telemetry/src/Telemetry.java" region="worker" />
+
+OpenTelemetry sends in batches, so close it after the worker has stopped. Otherwise the last seconds of traces and metrics are lost. Do it in a shutdown hook, as here: when a program is told to stop, Java doesn't wait for the code after `run()`.
+
+### With the OpenTelemetry Java agent
+
+If you start your program with the [Java agent](https://opentelemetry.io/docs/zero-code/java/agent/), it sets up OpenTelemetry for you. Add `orcher-opentelemetry` and the interceptors, and leave out `startTelemetry` and the shutdown hook. Two things are different:
+
+- The agent can't use `RunIdGenerator`. The span of a workflow is in the same trace as those of its tasks, but beside them and not above.
+- When the program is told to stop, the agent doesn't wait for the worker. The traces and metrics of the work that the worker still finishes are lost.
+
+---
+
+## Traces
+
+A run is one trace, also when several workers did the work. It has a span for the run and one for each attempt of a task:
+
+| Span | Attributes, each beginning with `orcher.` |
+|------|------------|
+| `workflow.<type>` | `workflow.id`, `workflow.run_id`, `workflow.type`, `outcome` |
+| `task.<name>` | `task.name`, `task.id`, `task.attempt`, `workflow.id`, `workflow.run_id`, `outcome` |
+| `actor.<name>.<operation>` | `actor.name`, `actor.key`, `actor.operation`, `outcome` |
+
+- **Find a run** by searching for its `orcher.workflow.id`.
+- **The span of the workflow is sent when the run ends.** Until then you see its tasks without it. A run that is terminated or times out never gets one.
+- **The error of a failure** is on its span, with the stack trace, and as plain text also when the worker encrypts its payloads. Inputs and results are not.
+- **An operation on an actor** has a trace of its own.
+
+### Spans of your own
+
+A task runs with its span as the current one. What an instrumented client opens on the thread of the task goes under it:
+
+<$CodeSample path="java/telemetry/src/Fulfillment.java" region="tasks" />
+
+If a task hands work to threads of its own, wrap that work with `Context.current().wrap(...)`, or its spans go into traces of their own.
+
+Open spans in tasks only. The code of a workflow is replayed, and would open them again each time.
+
+### Trace only some runs
+
+With many runs, trace a part of them. This traces one run in ten:
+
+<$CodeSample path="java/telemetry/src/Telemetry.java" region="sampling" />
+
+Every worker decides the same for a run, so it is traced completely or not at all. Use this and not `OTEL_TRACES_SAMPLER` with a ratio: that one decides only about the span of the workflow, and the spans of the tasks are sent all the same.
+
+---
+
+## Metrics
+
+The names all begin with `orcher.worker.`, so the first one is `orcher.worker.workflow.started`. The attributes begin with `orcher.`.
+
+| Metric | Type | Attributes |
+|--------|------|------------|
+| `workflow.started`, `workflow.completed`, `workflow.failed` | Counter | `workflow.type` |
+| `workflow.duration` | Histogram, seconds | `workflow.type`, `outcome` |
+| `task.started`, `task.completed`, `task.failed`, `task.retry` | Counter | `task.name` |
+| `task.duration` | Histogram, seconds | `task.name`, `outcome` |
+| `actor.operation.started`, `actor.operation.completed`, `actor.operation.failed` | Counter | `actor.name`, `actor.operation` |
+| `actor.operation.duration` | Histogram, seconds | `actor.name`, `actor.operation`, `outcome` |
+
+- **A workflow counts once per run**, and its duration includes its waits.
+- **A task counts once per attempt.** `task.retry` counts the attempts after the first.
+- **The outcome** is `completed`, `failed`, `cancelled` or `restarted_fresh`. The last two count as neither completed nor failed.
+- **A run that is terminated or times out** counts as started, and nothing else.
+- **IDs are never attributes**, because each would make a new time series. Use logs or traces to look at one run.
+
+The names are those of the [Go SDK](/guides/sdk/go/observability#metrics), so one dashboard shows workers in both languages.
+
+Prometheus writes the names with underscores, and adds the unit and `_total`. These are the attempts of each task that failed, per second:
+
+```text
+sum by (orcher_task_name) (rate(orcher_worker_task_failed_total[5m]))
+```
+
+And this is the time that 95 of 100 successful attempts stay under. Without the outcome, many quick failures would pull it down:
+
+```text
+histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_duration_seconds_bucket{orcher_outcome="completed"}[5m])))
+```
+
+---
+
+## Use case: an order that is late
+
+A shop charges a card, books a carrier and sends a confirmation. One morning some customers get their confirmation much later than others. No run has failed, so no alarm went off.
+
+<$CodeSample path="java/telemetry/src/Fulfillment.java" region="workflow" />
+
+**The metrics say which task it is.** `orcher.worker.task.retry` goes up for `book_carrier` and for no other task.
+
+**The trace says why.** Search for the workflow ID of one late order, `order-1042`:
+
+```text
+workflow.fulfill_order                   12.1 s
+├─ task.charge_card          attempt 1    0.0 s
+├─ task.book_carrier         attempt 1    0.1 s   failed
+│  └─ POST                                0.1 s   503
+├─ task.book_carrier         attempt 2    0.0 s   failed
+│  └─ POST                                0.0 s   503
+├─ task.book_carrier         attempt 3    3.0 s
+│  └─ POST                                3.0 s   201
+└─ task.send_confirmation    attempt 1    0.0 s
+```
+
+The carrier refused two bookings and was slow to answer the third. Of the 12.1 seconds, 3 were the carrier's answer, and nearly all the others were the waits between the attempts. The shop's own code took almost none.
+
+**The carrier can look further.** The request had the ID of the trace in its `traceparent` header. If the carrier logs it, the shop can ask about exactly these three calls.
+
+### What can go wrong
+
+| What you see | Why | What to do |
+|--------------|-----|------------|
+| No traces and no metrics | The exporter can't reach the collector | Check `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The log says `Failed to export`. |
+| `AbstractMethodError` or `NoSuchMethodError` from OpenTelemetry | Its libraries have versions that don't fit together | Take all versions from the [platform above](#set-up-opentelemetry) |
+| The tasks of a run have a missing parent | The run is still open, it was terminated or timed out, or the provider has no `RunIdGenerator` | For an open run, wait for its end. Otherwise add the generator. |
+| The last spans before a deploy are missing | The program ended before they were sent | Close OpenTelemetry in a shutdown hook, after the worker |
+| The calls of a task are in traces of their own | They were made on another thread | Wrap the work with `Context.current().wrap(...)` |
+
+---
+
+## Next Steps
+
+- [Worker](/guides/sdk/java/worker#interceptors): write an interceptor of your own
+- [Metrics of the engine](/guides/observability/metrics): how many runs are waiting, and for what
+- [Debugging Workflows](/guides/observability/debugging): what a run is waiting for, or why it failed

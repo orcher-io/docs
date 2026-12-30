@@ -95,7 +95,9 @@ To keep some work apart, such as GPU tasks, put it in workflows with a task queu
 
 ## Interceptors
 
-An interceptor wraps what the worker runs, for logging, tracing or access checks. Override the methods you need:
+An interceptor wraps what the worker runs, for logging, tracing or access checks. For logs, metrics and traces there are [ready-made ones](/guides/sdk/java/observability).
+
+To write your own, override the methods you need:
 
 <$CodeSample path="java/worker/src/Workers.java" region="interceptor" />
 
@@ -118,6 +120,7 @@ The options chained in `setup` become the task's defaults for workflows on this 
 
 ## Next Steps
 
+- [Logs, Metrics and Traces](/guides/sdk/java/observability): see what your workers do
 - [Workflows](/guides/sdk/java/workflows): the workflow context
 - [Tasks](/guides/sdk/java/tasks): retries, heartbeats and cancellation
 - [Client](/guides/sdk/java/client): starting workflows

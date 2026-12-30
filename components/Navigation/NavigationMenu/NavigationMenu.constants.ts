@@ -568,6 +568,7 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Tasks', url: '/guides/sdk/java/tasks' },
             { name: 'Client API', url: '/guides/sdk/java/client' },
             { name: 'Worker', url: '/guides/sdk/java/worker' },
+            { name: 'Logs, Metrics and Traces', url: '/guides/sdk/java/observability' },
             { name: 'Sessions', url: '/guides/sdk/java/sessions' },
             { name: 'Actors', url: '/guides/sdk/java/actors' },
             { name: 'Testing', url: '/guides/sdk/java/testing' },
