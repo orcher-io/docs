@@ -14,7 +14,7 @@ Run the engine on your machine in Docker, with more control than [`orcher dev`](
 orcher server start [OPTIONS]
 
 # Examples
-orcher server start --engine-version 0.7.23
+orcher server start --engine-version 0.8.0
 orcher server start --foreground
 orcher server start --grpc-port 50051 --http-port 8080
 orcher server start --database-url postgresql://localhost/orcher
@@ -22,7 +22,7 @@ orcher server start --database-url postgresql://localhost/orcher
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--engine-version` | `0.7.22` in CLI 0.2.2 | The engine release to run |
+| `--engine-version` | `0.7.23` in CLI 0.2.3 | The engine release to run |
 | `-c, --engine-config` | — | The engine's [settings file](/guides/deployment/configuration/toml-reference). (`--config` is the CLI's own) |
 | `--grpc-port` | `50051` | Port for gRPC: workers and the CLI connect here |
 | `--http-port` | `8080` | Port for the REST API, the dashboard and the health checks |

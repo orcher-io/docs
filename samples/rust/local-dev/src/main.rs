@@ -15,7 +15,7 @@ const TASK_QUEUE: &str = "welcome";
 // The CLI reads the same three variables, so one `export` moves the worker,
 // the starter and `orcher` to another engine together.
 fn server_url() -> String {
-    std::env::var("ORCHER_SERVER").unwrap_or_else(|_| "http://localhost:50051".to_string())
+    std::env::var("ORCHER_SERVER_URL").unwrap_or_else(|_| "http://localhost:50051".to_string())
 }
 
 fn namespace() -> String {
