@@ -30,7 +30,7 @@ Options are chained on the definition. Most can also be chained on a call, where
 | `Retry(attempts)` | Definition | 3 | How many times the task may run **in all**, the first included. `Retry(1)` means no retries. |
 | `RetryPolicy(policy)` | Both | [Below](#retry-policies-and-errors) | The whole policy |
 | `Timeout(d)` | Both | 5 minutes | How long one attempt may run |
-| `HeartbeatTimeout(d)` | Both | None | How long an attempt may go without a heartbeat from its own code ([Heartbeats](#heartbeats)) |
+| `HeartbeatTimeout(d)` | Both | 30 seconds, kept by the worker | How long an attempt may go without a heartbeat. The worker sends them by itself, until you set this: then only heartbeats from the task's own code count ([Heartbeats](#heartbeats)) |
 | `Priority(n)` | Both | 0 | Runs before waiting tasks of a lower priority |
 | `QueueTimeout(d)` | Call | None | How long the task may wait for a worker to start it |
 | `Header(name, value)` | Call | | Sends a value with the task, beside its input |

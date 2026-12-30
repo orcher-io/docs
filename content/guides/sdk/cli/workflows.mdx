@@ -26,7 +26,8 @@ orcher workflow list --type process-order --status failed
 | `-s, --status` | all | Filter: running, completed, failed, cancelled |
 | `-l, --limit` | `50` | Max results |
 | `-A, --all-namespaces` | `false` | Show across all namespaces |
-| `--query` | — | A search, such as `status=failed`. The CLI then ignores `--type` and `--status`, and a search that the engine can't read returns all workflows |
+| `--query` | — | A search, such as `status=failed`. It can't be combined with `--type` or `--status`, so put these in the search. A search that the engine can't read returns all workflows |
+| `--wide` | `false` | Show full IDs and times |
 
 ### `workflow get`
 
@@ -117,15 +118,14 @@ orcher workflow history wf-abc123 --compact --limit 20
 Send an event (signal) to a running workflow.
 
 ```bash
-orcher workflow event <workflow_id> --name <event_name> [OPTIONS]
+orcher workflow event <workflow_id> <event_name> [OPTIONS]
 
 # Examples
-orcher workflow event wf-abc123 --name approval --payload '{"approved": true}'
+orcher workflow event wf-abc123 approval --payload '{"approved": true}'
 ```
 
 | Option | Description |
 |--------|-------------|
-| `-n, --name` | Event name (required) |
 | `-p, --payload` | Event payload as JSON string |
 
 ---
