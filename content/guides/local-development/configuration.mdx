@@ -64,7 +64,7 @@ The worker and a client built from them:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORCHER_SERVER` | `http://localhost:50051` | The engine's gRPC address |
+| `ORCHER_SERVER_URL` | `http://localhost:50051` | The engine's gRPC address |
 | `ORCHER_NAMESPACE` | `default` | The namespace the worker polls and workflows start in |
 | `ORCHER_API_KEY` | unset | A key for an engine that requires one. A local engine does not. |
 | `ORCHER_TASK_QUEUE` | `welcome` | The task queue. The generated project fixes this to the project's name; the line above is an addition. |
@@ -96,7 +96,7 @@ Every command takes these, as a flag or from the environment:
 
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|
-| `--server` | `ORCHER_SERVER` | the current context's, else `http://localhost:50051` | The engine's gRPC address |
+| `--server` | `ORCHER_SERVER_URL` | the current context's, else `http://localhost:50051` | The engine's gRPC address |
 | `--api-url` | `ORCHER_API_URL` | the `--server` host on port 8080 | The engine's HTTP address, for the commands that use the REST API |
 | `-n`, `--namespace` | `ORCHER_NAMESPACE` | `default` | The namespace to act in |
 | | `ORCHER_API_KEY` | none | A key for an engine that requires one |
@@ -122,7 +122,7 @@ orcher config test-connection       # checks that the engine answers
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--engine-version` | `0.7.22` in CLI 0.2.2 | The engine release to run. Use `0.7.23`. |
+| `--engine-version` | `0.7.23` in CLI 0.2.3 | The engine release to run |
 | `--port` | `50051` | Host port for gRPC |
 | `--http-port` | `8080` | Host port for HTTP |
 | `--no-ui` | off | Start the engine without its dashboard |
@@ -159,7 +159,7 @@ The Compose file in the [quickstart repository](https://github.com/orcher-io/qui
 
 ```bash
 ORCHER_GRPC_PORT=50061 ORCHER_HTTP_PORT=8081 docker compose up -d --wait
-export ORCHER_SERVER=http://localhost:50061
+export ORCHER_SERVER_URL=http://localhost:50061
 export ORCHER_API_URL=http://localhost:8081
 ```
 
