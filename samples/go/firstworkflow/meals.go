@@ -50,7 +50,7 @@ func RunMealWorker() error {
 	defer cancel()
 
 	worker, err := orcher.NewWorkerBuilder().
-		ServerURL(cmp.Or(os.Getenv("ORCHER_URL"), "http://localhost:50051")).
+		ServerURL(cmp.Or(os.Getenv("ORCHER_SERVER_URL"), "http://localhost:50051")).
 		TaskQueue("meals").
 		Build(ctx)
 	if err != nil {
