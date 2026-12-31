@@ -147,7 +147,7 @@ The handle addresses the workflow's latest run. For an older run, add `.forRun(r
 
 ### How a Workflow Ended
 
-`handle.result()` resolves with the workflow's return value. A workflow that ended without a
+`handle.result()` waits for as long as the workflow takes, and resolves with its return value. A workflow that ended without a
 result rejects with a subclass of `WorkflowOutcomeError` that says how it ended:
 
 | Error | Code | The workflow |

@@ -124,7 +124,7 @@ An event is a named message sent to a running workflow. `wait_for_event` waits u
 
 <$CodeSample path="python/workflows/events.py" region="wait" />
 
-`wait_for_event_with_timeout` takes a `timedelta` and raises `TimeoutError` if the deadline comes first. The deadline is a durable timer, so it holds while no worker is running the workflow:
+`wait_for_event_with_timeout` takes a `timedelta` and raises Python's built-in `TimeoutError` if the deadline comes first. The deadline is a durable timer, so it holds while no worker is running the workflow:
 
 <$CodeSample path="python/workflows/events.py" region="timeout" />
 

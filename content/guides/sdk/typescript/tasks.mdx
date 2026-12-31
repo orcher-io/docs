@@ -93,7 +93,7 @@ of attempts. Then the task fails, and `ctx.executeTask()` throws in the workflow
 |-------|----------------------------------|-------------|
 | `maxAttempts` | `3` | Attempts in total, the first included |
 | `initialInterval` | `1000` | Milliseconds before the first retry |
-| `backoffCoefficient` | `2` | Each wait is the previous one times this |
+| `backoffCoefficient` | `2` | Each wait is the previous one times this. `1` keeps the wait the same |
 | `maxInterval` | `60000` | The longest wait between attempts, in milliseconds |
 | `nonRetryableErrorTypes` | `[]` | Error types that fail the task at once |
 

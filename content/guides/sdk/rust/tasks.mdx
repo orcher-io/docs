@@ -20,7 +20,7 @@ There are two ways to define tasks:
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="standalone" />
 
-A task function is `async`, takes `TaskContext` first and exactly one input after it, and returns `orcher_sdk::Result<T>`. Use a struct for several values and `()` for none. The macro keeps the function body as `<name>_impl` and generates a constant with the function's name, which workflows pass to `execute_task`:
+A task function is `async`, takes `TaskContext` first and exactly one input after it, and returns `orcher_sdk::Result<T>`. Use a struct for several values and `()` for none. A struct needs `#[derive(Serialize, Deserialize)]`: both names come with the prelude, and the derive needs `serde` in `Cargo.toml` too ([Installation](/guides/sdk/rust#installation)). The macro keeps the function body as `<name>_impl` and generates a constant with the function's name, which workflows pass to `execute_task`:
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="call" />
 
@@ -30,7 +30,7 @@ A task function is `async`, takes `TaskContext` first and exactly one input afte
 |-----------|---------|--------|
 | `name` | Function name | The name the task is registered and scheduled under. |
 | `retry` | | Maximum attempts **in all**, including the first, with exponential backoff: 1 s, doubling, at most 60 s between attempts. `retry = 1` means no retries. |
-| `retry_policy(max_attempts, initial_interval, max_interval, backoff_coefficient)` | 3, 1, 60, 2.0 | The full policy, intervals in seconds. Takes precedence over `retry`. |
+| `retry_policy(max_attempts, initial_interval, max_interval, backoff_coefficient)` | 3, 1, 60, 2.0 | The full policy, intervals in seconds. A coefficient of 1.0 keeps the wait the same. Takes precedence over `retry`. |
 | `non_retryable_errors = ["Type", ...]` | | Error types that fail the task at once ([Non-retryable errors](#non-retryable-errors)). |
 | `timeout` / `timeout_mins` | 300 s | Limit on one attempt, in seconds or minutes. |
 | `heartbeat_timeout` | 30 s | Seconds without a heartbeat before the attempt is considered lost. The worker sends them by itself. Must be less than `timeout`. |
@@ -106,7 +106,7 @@ Or race the work against it:
 
 ## Attempts
 
-`ctx.attempt()` is the attempt number, starting at 1. `ctx.is_retry()` is true from the second attempt on.
+`ctx.attempt()` is the attempt number, an `i32` starting at 1. `ctx.is_retry()` is true from the second attempt on.
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="attempts" />
 

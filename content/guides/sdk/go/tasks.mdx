@@ -17,6 +17,8 @@ Tasks run **at least once**. A task's result is journaled once, and replaying th
 
 `orcher.Task` takes the name that the engine knows the task by, and its function. The function takes a `TaskContext` and one input, and returns a result and an error. The input and result are encoded with `encoding/json`. Use a struct for several values and `struct{}` for none.
 
+Its type is `*orcher.TaskDef[I, O]`, with the types of the input and the result. You need the name only where Go can't work it out, for example as the return type of your own function that makes tasks.
+
 `TaskContext` is an ordinary `context.Context`. Give it to whatever the task calls, and those calls stop when the task should: at its timeout, when it is cancelled, or when the worker is stopping and its grace time is over.
 
 ### Task options
@@ -49,8 +51,10 @@ The options are read by the worker that runs the **workflow**, when it calls the
 | `MaxAttempts` | 3 | Attempts in all. `orcher.Unlimited` retries for as long as it takes. |
 | `InitialInterval` | 1 second | The wait before the first retry |
 | `MaxInterval` | 1 minute | The longest wait between retries |
-| `BackoffCoefficient` | 2 | Multiplies the wait after each retry |
+| `BackoffCoefficient` | 2 | Multiplies the wait after each retry. 1 keeps the wait the same. |
 | `NonRetryableErrorTypes` | None | Types of `ApplicationError` that are never retried |
+
+A field left at zero takes its default, so set only the ones you want to change.
 
 A task fails by returning an error, and a panic counts as one:
 
