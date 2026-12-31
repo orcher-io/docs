@@ -60,7 +60,7 @@ Call an actor's operations from outside it through a connected `Client`: `client
 
 <$CodeSample path="python/actors/invoke.py" region="invoke" />
 
-A call waits for its result for up to 3 minutes. The `timeout` option of `invoke` has no effect yet. To wait for a shorter time, use `asyncio.wait_for` as above. That only ends the wait: the operation itself goes on.
+A call waits for its result for 30 seconds. For another limit, pass `timeout` to `invoke`, as above. When the time is up, the call raises an error, and how far the operation had come decides [whether the operation still runs](/guides/core/actors#how-long-a-call-waits).
 
 When an operation fails, `invoke` raises a `RuntimeError` with its message. The engine doesn't run the operation again, and what it had already saved stays saved. So check first, and save once, at the end. If you need repeats, call the actor from a [task](/guides/core/tasks), and write the operation so that a repeated call does no harm. [Actors](/guides/core/actors#what-can-go-wrong) lists what else can go wrong.
 

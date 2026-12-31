@@ -151,6 +151,8 @@ From engine 0.8.0, `level` and `format` under `[logging]` in the file do the sam
 | `ORCHER_SHUTDOWN_DRAIN_SECS` | 25 | How long a [stopping engine](/guides/operations/orchestrator/monitoring#graceful-shutdown) lets open calls finish |
 | `ORCHER_PAYLOAD_MAX_BYTES` | 8 MiB | The largest single input, result or event |
 | `ORCHER_GRPC_MAX_MESSAGE_BYTES` | 32 MiB | The largest message between a worker and the engine |
+| `ORCHER_ACTOR_MAX_OPERATIONS` | 10,000 | How many [actor calls](/guides/core/actors#how-many-calls-can-wait) one organization can have waiting or running on one engine |
+| `ORCHER_ACTOR_MAX_OPERATION_BYTES` | 268435456 (256 MiB) | How large the inputs of those calls can be, in all |
 
 The [file reference](/guides/deployment/configuration/toml-reference) has everything else, such as [how long finished runs are kept](/guides/deployment/configuration/toml-reference#backgroundjobs).
 
