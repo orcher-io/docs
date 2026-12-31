@@ -8,6 +8,49 @@ sidebar_label: Workflows
 
 Manage workflow executions.
 
+### `workflow start`
+
+Start a workflow. Its worker can run already, or start later.
+
+```bash
+orcher workflow start <workflow_type> [OPTIONS]
+
+# Examples
+orcher workflow start ticket-order --task-queue orders --id order-4711 --input '{"seats": 2}'
+orcher workflow start ticket-order --task-queue orders --input-file order.json --wait
+cat order.json | orcher workflow start ticket-order --task-queue orders --input-file -
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--task-queue` | `default` | The task queue that its worker polls |
+| `--id` | made by the engine | The workflow ID. While a workflow with this ID is open, a second start fails |
+| `-i, --input` | — | The input, as JSON. A text needs its own quotes: `'"world"'` |
+| `--input-file` | — | Read the input from a file, or from stdin with `-` |
+| `-w, --wait` | `false` | Wait until the workflow ends, and print its result |
+| `--timeout` | `5m` | With `--wait`, how long to wait: seconds, or a duration such as `5m` |
+
+In a script, `--quiet` prints only the workflow ID.
+
+### `workflow result`
+
+Wait until a workflow ends, and print its result.
+
+```bash
+orcher workflow result <workflow_id> [OPTIONS]
+
+# Examples
+orcher workflow result order-4711
+orcher workflow result order-4711 --timeout 10m --output json
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-e, --execution-id` | latest | Specific execution ID |
+| `--timeout` | `60s` | How long to wait: seconds, or a duration such as `5m` |
+
+The command ends with exit code 1 when the workflow failed, or when it is still open after the timeout. The workflow itself goes on. With `--output json`, you get the result together with the status, the error and the execution ID.
+
 ### `workflow list`
 
 ```bash
@@ -91,6 +134,29 @@ orcher workflow tasks wf-abc123
 | `-e, --execution-id` | latest | Specific execution ID |
 | `-l, --limit` | `100` | Max tasks |
 
+### `workflow export`
+
+Save the histories of workflows as files, to [test changed code against them](/guides/core/journaling/versioning#testing-a-change-against-real-runs).
+
+```bash
+orcher workflow export [workflow_ids...] [OPTIONS]
+
+# Examples
+orcher workflow export --type ticket-order --out histories
+orcher workflow export order-4711 order-4712
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-d, --out` | `histories` | The directory to write to. It is created if it isn't there |
+| `--type` | all | Only open runs of this workflow type |
+| `--task-queue` | all | Only open runs on this task queue |
+| `--limit` | `1000` | How many open runs to export at most |
+
+With workflow IDs, it exports the latest run of each, open or not. Without them, it exports the open runs. Each run becomes one file, `<out>/<workflow>/<run>/0-activation.pb`.
+
+The files hold the inputs and results of the workflows. Keep them only where that data may be.
+
 ### Resetting a workflow
 
 The CLI has no reset command. Reset a workflow to an entry of its history from a client: [Rust](/guides/sdk/rust/client#resetting-a-workflow), or `handle.reset(...)` in [TypeScript](/guides/sdk/typescript/client). `workflow history` shows the entry numbers.
@@ -127,6 +193,65 @@ orcher workflow event wf-abc123 approval --payload '{"approved": true}'
 | Option | Description |
 |--------|-------------|
 | `-p, --payload` | Event payload as JSON string |
+
+---
+
+## `orcher batch`
+
+Cancel, terminate or send an event to many workflows at once. The engine does the work, so you can close the terminal. [Examples](/guides/sdk/cli/examples#tell-all-waiting-orders-the-same-thing) shows it in use, and [Batch Operations](/guides/api/batch-operations) is the same over HTTP.
+
+### `batch start`
+
+```bash
+orcher batch start --operation <operation> [OPTIONS]
+
+# Examples
+orcher batch start --operation cancel --workflow-type ticket-order --status running --reason "Concert cancelled"
+orcher batch start --operation send_event --workflow-type ticket-order --status running \
+  --event-name weather-decision --event-payload '"hall 2"'
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--operation` | required | `cancel`, `terminate` or `send_event` |
+| `--workflow-type` | all | Only workflows of this type |
+| `--status` | all | Only workflows with this status, such as `running` |
+| `--event-name` | — | The event's name. `send_event` needs it |
+| `--event-payload` | — | The event's payload, as JSON |
+| `--rate` | `50` | How many workflows a second, from 1 to 1000 |
+| `-r, --reason` | — | Why you do it. It is saved with the batch |
+| `-f, --force` | `false` | Skip the confirmation prompt. A script needs it |
+
+**Without `--workflow-type` and `--status`, it takes every workflow in the namespace.** Those that have ended stay as they are, but all open ones are cancelled, terminated or get the event. The prompt shows the filter before anything happens, so read it.
+
+### `batch list`
+
+```bash
+orcher batch list [OPTIONS]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--status` | all | Filter: pending, processing, completed, failed, terminated |
+| `--limit` | `20` | Max results |
+
+The table shortens the IDs, and the other commands need them whole. `--output json` prints them.
+
+### `batch describe`
+
+Show how far a batch is, and for how many workflows it failed.
+
+```bash
+orcher batch describe <job_id>
+```
+
+### `batch terminate`
+
+Stop a batch. What it has already done stays done.
+
+```bash
+orcher batch terminate <job_id> [--reason <reason>]
+```
 
 ---
 

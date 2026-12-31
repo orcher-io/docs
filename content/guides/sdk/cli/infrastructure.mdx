@@ -195,3 +195,90 @@ orcher queue stats payment-tasks --type payment-workflow
 | `-t, --type` | Filter by workflow type |
 
 To see who polls a queue and how much work waits on it, use the [REST API](/guides/operations/queue#who-polls-a-queue-and-what-waits-on-it); the CLI has no command for it.
+
+---
+
+## `orcher release`
+
+Bring new workflow code to a task queue without breaking the workflows that are open. [Versioning](/guides/core/journaling/versioning#rolling-out-a-new-release) explains releases, and these are its steps:
+
+```bash
+orcher release check v2 --queue orders      # can v2 go on with the open runs?
+orcher release promote v2 --queue orders    # new runs use v2
+```
+
+The version is the one that the workers [declare](/guides/core/journaling/versioning#declaring-a-release). Every command below needs `-Q, --queue`, the task queue.
+
+### `release check`
+
+Replay the open runs with the code of a release. Nothing is run or changed.
+
+```bash
+orcher release check <version> --queue <queue> [OPTIONS]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--sample` | all runs | Check only this many, picked at random |
+| `--no-wait` | `false` | Start the check, and don't wait for the verdicts |
+| `--timeout` | `600` | How many seconds to wait for the verdicts |
+
+Workers of that release must be running. They can take up to a minute to begin, because a worker that already waits for work asks again only when that wait ends. So don't set a timeout below two minutes.
+
+It ends with exit code 1 when a run can't move to the release, or when the time is up. So it can stop a deploy script.
+
+### `release report`
+
+Show the latest check of a release: how many runs replay, and where the others differ.
+
+```bash
+orcher release report <version> --queue <queue>
+```
+
+### `release promote`
+
+Make a release the current one: new runs use it. What happens to open runs is up to the [policy](#release-policy).
+
+```bash
+orcher release promote <version> --queue <queue> [--force]
+```
+
+Without a finished check that found every run safe, it refuses and says why. `-f, --force` promotes anyway.
+
+### `release current`
+
+Show the current release of a queue.
+
+```bash
+orcher release current --queue <queue> [--clear]
+```
+
+`--clear` removes it. Then workers of any release can take new runs.
+
+### `release policy`
+
+Show or set [which open runs move](/guides/core/journaling/versioning#choose-which-runs-move) to the current release.
+
+```bash
+orcher release policy [checked|pinned|manual] --queue <queue> [OPTIONS]
+
+# Examples
+orcher release policy --queue orders                             # show it
+orcher release policy manual --queue orders                      # set it
+orcher release policy pinned --queue orders --type ticket-order  # for one workflow type
+```
+
+| Option | Description |
+|--------|-------------|
+| `-t, --type` | Set the policy of one workflow type. It wins over the queue's |
+| `--clear` | With `--type`, remove the type's policy, so that the queue's applies again |
+
+### `release move`
+
+Move the open runs that the latest check found safe, now. This is for the policy `manual`.
+
+```bash
+orcher release move <version> --queue <queue>
+```
+
+A run that went on since the check stays where it is. Check again to include it.
