@@ -1234,9 +1234,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk"
-version = "0.21.1"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea54148cf9b1b7e724c12e6a76f53105fc82aab802a1adbc2563d27a2c0de342"
+checksum = "b539a866fa06872d924fcae9754486d73f6b320ee4bc046e57b2ac874f207bc1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1254,6 +1254,7 @@ dependencies = [
  "rand",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
@@ -1265,9 +1266,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-core"
-version = "0.29.2"
+version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8aaf9282f2fe1f18033f999c6cfdc94bc446ca3a37156e6d10b0bad166523500"
+checksum = "213527b2341d79273b624193a9359b2dd9cc9a8fa490810acfb27aa4b9b719c8"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1297,9 +1298,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-macros"
-version = "0.21.1"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2dc35c78a4c008b00a240db0f53679c13547b10189a4a225ec536ed1f76fb4df"
+checksum = "f5d6dac4fe4bfd4db634ea3652a9cf223131ebe16bfec1919f52e96fc524a9ab"
 dependencies = [
  "ctor",
  "darling",
