@@ -54,7 +54,7 @@ Retry policies and timeouts are looked up by task name on the worker that runs t
 - `TaskError::non_retryable(error_type, message)` is never retried, whatever the policy says.
 - Any other error fails the attempt and is retried while attempts remain.
 
-`TaskError` is in `orcher_sdk::error`, not the prelude. When the last attempt fails, the workflow receives `WorkflowError::TaskFailed` with the number of attempts made ([Handling Failures](/guides/sdk/rust/workflows#handling-failures)).
+`TaskError` comes with the prelude, from SDK 0.22.0. When the last attempt fails, the workflow receives `WorkflowError::TaskFailed` with the number of attempts made ([Handling Failures](/guides/sdk/rust/workflows#handling-failures)).
 
 ### Errors from other libraries
 

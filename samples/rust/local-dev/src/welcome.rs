@@ -4,7 +4,6 @@
 // [start:workflow]
 use std::time::Duration;
 
-use orcher_sdk::error::TaskError;
 use orcher_sdk::prelude::*;
 
 #[task]
