@@ -23,7 +23,7 @@ A few settings change that. This page has the ones that most companies need.
 
 If you set the same thing twice, the option wins over the variable, and the variable wins over the file.
 
-Not every setting exists in all three. **API keys** can only be turned on in the file. **Logs**, **connections** and most settings for **several engines** are only variables.
+Not every setting exists in all three. **API keys** can only be turned on in the file. **Connections** and most settings for **several engines** are only variables.
 
 ---
 
@@ -64,7 +64,16 @@ Without `auth_mode`, the engine refuses to start on an address that other machin
 
 ## Check that it works
 
-**The engine ignores a name that it doesn't know, and a value that it can't read, mostly without a message.** With `grpc_adr` in the file, or `ORCHER_CLUSTER_ENABLED=yes` instead of `true`, it starts as if you had written nothing. So look at the result:
+From version 0.8.0, the engine doesn't start with a setting that it can't use, and says which one it is:
+
+| What is wrong | What it says |
+| --- | --- |
+| A name in the file that it doesn't know, such as `grpc_adr` | ``unknown setting `server.grpc_adr`: the engine has no such setting`` |
+| A number that it can't read | `ORCHER_PG_MAX_CONNECTIONS="many" takes a whole number from 1 to 4294967295` |
+| A value that is neither on nor off | `ORCHER_CLUSTER_ENABLED="enabled" takes 1, true, on or yes, or 0, false, off or no` |
+| A log format that it doesn't have | It names the four that it has |
+
+**It doesn't notice a mistake in the name of a variable.** It can't tell `ORCHER_CLUSTER_ENABLE` from a variable of another program. Older engines also ignore the first three mistakes in the table, mostly without a message. So look at the result too:
 
 | You set | Check |
 | --- | --- |
@@ -73,12 +82,17 @@ Without `auth_mode`, the engine refuses to start on an address that other machin
 | `LOG_FORMAT=json` | Each line of the log starts with `{` |
 | Several engines | The log has messages that begin with `cluster:` |
 
-Some mistakes do stop the engine, and it says why: a file that isn't there, an unknown log format, or times that contradict each other.
+### Before you upgrade to 0.8.0
 
-These do nothing in engine 0.7.23, though its example file has some of them:
+A mistake that an older engine ignored now stops the new one. Look at your file and your variables first:
 
-- In the file: `[logging]`, `[health]` and `[orchestrator]`. Use `LOG_LEVEL` and `LOG_FORMAT` for the logs.
-- The option `--coordination-mode`.
+- **Compare your file with [the reference](/guides/deployment/configuration/toml-reference).** Correct or remove each name that isn't there.
+- **Remove `[orchestrator]` and `[health]` from the file.** They never did anything. For now, the engine only warns about them.
+- **Look at `[logging]`.** It does something now. If it says `level = "warn"`, you see fewer messages than before. A `format` other than `compact`, `json`, `pretty` or `bunyan`, such as `text`, stops the engine.
+- **Look for `yes` and `on`.** Some variables took only `true` and `1`. An engine with `ORCHER_CLUSTER_ENABLED=yes` ran alone, and now it joins the others.
+- **Remove the option `--coordination-mode`.** The engine doesn't know it any more, and doesn't start with it.
+
+Try the new version with your settings on a test database first. If it starts, your settings are fine.
 
 ---
 
@@ -107,6 +121,8 @@ The Docker image already opens the first two to other machines.
 | `ORCHER_PG_MIN_CONNECTIONS` | 20, in the image 2 | How many it keeps open when there is little to do |
 
 ### Logs
+
+From engine 0.8.0, `level` and `format` under `[logging]` in the file do the same. Older engines ignore them there.
 
 | Variable | Without it | What it does |
 | --- | --- | --- |

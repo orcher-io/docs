@@ -34,6 +34,12 @@ The `orchestrator` binary itself never changes the schema. On a database that is
 
 Workers are upgraded separately. A new version of your workflow code needs its own care, because runs that are already open may have to replay it. See [Versioning](/guides/core/journaling/versioning).
 
+### If you come from an engine before 0.8.0
+
+Check your settings before step 4. From 0.8.0, the engine doesn't start with a setting that it can't use, such as a misspelt name in the TOML file or `ORCHER_PG_MAX_CONNECTIONS=many`. Older engines ignored most of these mistakes. The option `--coordination-mode` is gone too, so remove it from your start command.
+
+[Before you upgrade to 0.8.0](/guides/deployment/configuration#before-you-upgrade-to-080) lists what to look at. If you miss something, the first new engine stops with a message that names the setting. As long as you replace the engines one at a time, the old ones keep working while you correct it. Your workers and SDKs don't need a change.
+
 ### If you use actors
 
 This is only for the step from an engine before 0.7.22 to 0.7.22 or later. Old and new engines must not run side by side, because the old ones don't have the check that keeps two operations on one key apart. In our test, replacing them one at a time lost 3 of 1,728 confirmed changes.

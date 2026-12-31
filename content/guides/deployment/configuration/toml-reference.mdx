@@ -7,7 +7,7 @@ sidebar_label: 'File Reference'
 
 Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.8.0; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.8.0/services/orchestrator/config.example.toml) has the same settings with longer notes.
 
-A section or a name that the engine doesn't know is ignored without a message, so [check that a setting works](/guides/deployment/configuration#check-that-it-works). The sections `[logging]`, `[health]` and `[orchestrator]` do nothing in this version. Set the logs with [`LOG_LEVEL` and `LOG_FORMAT`](/guides/deployment/configuration#logs).
+From engine 0.8.0, a name that the engine doesn't know stops it from starting. Older ones ignore it without a message, so [check that a setting works](/guides/deployment/configuration#check-that-it-works). The sections `[orchestrator]` and `[health]` do nothing, so remove them.
 
 ## `[server]`
 
@@ -21,6 +21,16 @@ drain_timeout_secs = 25            # How long a stopping engine lets open calls 
 ```
 
 The defaults listen on this machine only. To serve other machines, bind `0.0.0.0` and set `[security] auth_mode`; the engine refuses to run open on another address unless started with `--insecure`.
+
+## `[logging]`
+
+```toml
+[logging]
+level = "info"      # error, warn, info, debug or trace
+format = "compact"  # compact, json, pretty or bunyan
+```
+
+This needs engine 0.8.0. The options `--log-level` and `--log-format` and the variables [`LOG_LEVEL` and `LOG_FORMAT`](/guides/deployment/configuration#logs) win over the file.
 
 ## `[storage]`
 
