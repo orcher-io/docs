@@ -1,0 +1,189 @@
+---
+id: go-observability
+title: Logs, Metrics and Traces
+description: Log what a Go worker runs, count and time it, and follow one workflow run through all its tasks with OpenTelemetry
+sidebar_label: 'Logs, Metrics and Traces'
+---
+
+A Go worker can report what it runs in three ways. Each is an [interceptor](/guides/sdk/go/worker#interceptors) that you add to the worker, and your workflows and tasks stay as they are.
+
+| | What it answers | What to add |
+|-|-----------------|-------------|
+| **Logs** | What happened to this one run? | `orcher.NewLoggingInterceptor` |
+| **Metrics** | How many tasks fail, and how long do they take? | `orcherotel.NewMetricsInterceptor` |
+| **Traces** | Where did this run spend its time? | `orcherotel.NewTracingInterceptor` |
+
+Logging is part of the SDK, from 0.2.2. Metrics and traces use [OpenTelemetry](https://opentelemetry.io) and are in a module of their own, so a program that doesn't want them doesn't get their dependencies:
+
+```bash
+go get github.com/orcher-io/sdk-go/orcherotel
+```
+
+This page is about your workers. The engine has [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) of its own.
+
+---
+
+## Logs
+
+<$CodeSample path="go/telemetry/main.go" region="logging" />
+
+The interceptor writes a line when a workflow, an attempt of a task or an actor operation starts, and one when it ends. It writes to the worker's logger, which is `slog.Default()` unless you set `Logger`. This is an attempt that failed, spread out to make it easier to read:
+
+```json
+{
+  "time": "2026-12-30T22:49:46.014Z",
+  "level": "ERROR",
+  "msg": "task failed",
+  "task": "book_carrier",
+  "task_id": "task-1",
+  "workflow_id": "order-1042",
+  "run_id": "01a2c925-2a90-79f0-80af-5c51f993ee5b",
+  "attempt": 1,
+  "duration": 1037164,
+  "error": "the carrier answered 503 Service Unavailable"
+}
+```
+
+- **Durations** are in nanoseconds in JSON, because that is how `slog` writes them. Its text format prints `1.037164ms`.
+- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included. A run that is [ended from outside](#runs-that-are-ended-from-outside) has no line for its end.
+- **Inputs and results are left out**, because they can hold personal data. `LogInput` and `LogOutput` in `LoggingOptions` add them, cut to 500 bytes. They are written as plain text, also when the worker [encrypts its payloads](/guides/sdk/go/client#payload-encryption).
+- **Error texts are written as they are**, in logs and in traces, also with encrypted payloads. Keep personal data out of the errors that your tasks return.
+
+For lines of your own, use `ctx.Logger()` in a task. It adds the same IDs, so one search finds both. See [Follow One Run Through Your Logs](/guides/observability/logging).
+
+---
+
+## Set up OpenTelemetry
+
+Metrics and traces go to the OpenTelemetry providers of your program. If it has them already, go on to [the worker](#add-them-to-the-worker), but give the tracer provider the ID generator shown here. If not, this function sets them up and sends everything to an OpenTelemetry collector:
+
+<$CodeSample path="go/telemetry/main.go" region="providers" />
+
+The setup also uses the OpenTelemetry SDK and its exporters. Run `go mod tidy` once the code is in your project, and Go gets them.
+
+- **The address** of the collector comes from `OTEL_EXPORTER_OTLP_ENDPOINT`, such as `http://localhost:4318`, and the name of your service from `OTEL_SERVICE_NAME`.
+- **`NewIDGenerator`** lets the span of a workflow be the parent of the spans of its tasks. Without it they are still in one trace, but the viewer says that the parent is missing.
+- **The propagator** sends the trace along with the HTTP calls of your tasks, so the services they call can add their own spans.
+
+### Add them to the worker
+
+<$CodeSample path="go/telemetry/main.go" region="worker" />
+
+The providers send in batches, so stop them after the worker has stopped. Otherwise the last traces and metrics are lost.
+
+Traces arrive after a few seconds. Metrics are sent once a minute, so wait that long before you look for them, or set `OTEL_METRIC_EXPORT_INTERVAL=5000`, in milliseconds, while you try it.
+
+---
+
+## Traces
+
+A run is one trace, also when several workers did the work. It has a span for the run and one for each attempt of a task:
+
+| Span | Attributes, each beginning with `orcher.` |
+|------|------------|
+| `workflow.<type>` | `workflow.id`, `workflow.run_id`, `workflow.type`, `outcome` |
+| `task.<name>` | `task.name`, `task.id`, `task.attempt`, `workflow.id`, `workflow.run_id`, `outcome` |
+| `actor.<name>.<operation>` | `actor.name`, `actor.key`, `actor.operation`, `outcome` |
+
+- **Find a run** by searching for its `orcher.workflow.id`.
+- **The span of the workflow is sent when the run ends.** Until then you see its tasks without it.
+- **The error of a failure** is on its span. Inputs and results are not.
+- **An operation on an actor** has a trace of its own.
+
+### Runs that are ended from outside
+
+The worker reports the end of a run when the code of the workflow ends. A run that is terminated or reaches its time limit ends in the engine, and its code never does. So it has no workflow span and no line for its end in the logs, and it counts as started but not as completed or failed. The spans of its tasks are there. A run that is cancelled is reported, because its code runs to an end.
+
+### Spans of your own
+
+The context of a task has the span of the task. Pass `ctx` to an instrumented client, and its spans go under it:
+
+<$CodeSample path="go/telemetry/main.go" region="tasks" />
+
+Open spans in tasks only. The code of a workflow is replayed, and would open them again each time.
+
+### Trace only some runs
+
+With many runs, trace a part of them. This traces one run in ten:
+
+<$CodeSample path="go/telemetry/main.go" region="sampling" />
+
+Every worker decides the same for a run, so it is traced completely or not at all. Use this and not a `ParentBased` sampler with a ratio on the tracer provider: that one decides only about the span of the workflow, and the spans of the tasks are sent all the same.
+
+---
+
+## Metrics
+
+The names all begin with `orcher.worker.`, so the first one is `orcher.worker.workflow.started`. The attributes begin with `orcher.`.
+
+| Metric | Type | Attributes |
+|--------|------|------------|
+| `workflow.started`, `workflow.completed`, `workflow.failed` | Counter | `workflow.type` |
+| `workflow.duration` | Histogram, seconds | `workflow.type`, `outcome` |
+| `task.started`, `task.completed`, `task.failed`, `task.retry` | Counter | `task.name` |
+| `task.duration` | Histogram, seconds | `task.name`, `outcome` |
+| `actor.operation.started`, `actor.operation.completed`, `actor.operation.failed` | Counter | `actor.name`, `actor.operation` |
+| `actor.operation.duration` | Histogram, seconds | `actor.name`, `actor.operation`, `outcome` |
+
+- **A workflow counts once per run**, and its duration includes its waits.
+- **A task counts once per attempt.** `task.retry` counts the attempts after the first.
+- **The outcome** is `completed`, `failed`, `cancelled` or `restarted_fresh`. The last two count as neither completed nor failed.
+- **IDs are never attributes**, because each would make a new time series. Use logs or traces to look at one run.
+
+Prometheus writes the names with underscores, and adds the unit and `_total`. These are the attempts of each task that failed, per second:
+
+```text
+sum by (orcher_task_name) (rate(orcher_worker_task_failed_total[5m]))
+```
+
+And this is the time that 95 of 100 successful attempts stay under. Without the outcome, attempts that fail quickly would pull it down:
+
+```text
+histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_duration_seconds_bucket{orcher_outcome="completed"}[5m])))
+```
+
+---
+
+## Use case: an order that is late
+
+A shop charges a card, books a carrier and sends a confirmation. One morning some customers get their confirmation much later than others. No run has failed, so no alarm went off.
+
+<$CodeSample path="go/telemetry/main.go" region="workflow" />
+
+**The metrics say which task it is.** `orcher.worker.task.retry` goes up for `book_carrier` and for no other task.
+
+**The trace says why.** Search for the workflow ID of one late order, `order-1042`:
+
+```text
+workflow.fulfill_order                   11.2 s
+├─ task.charge_card          attempt 1    0.0 s
+├─ task.book_carrier         attempt 1    0.0 s   failed
+│  └─ POST                                0.0 s   503
+├─ task.book_carrier         attempt 2    0.0 s   failed
+│  └─ POST                                0.0 s   503
+├─ task.book_carrier         attempt 3    3.0 s
+│  └─ POST                                3.0 s   201
+└─ task.send_confirmation    attempt 1    0.0 s
+```
+
+The carrier refused two bookings and was slow to answer the third. Of the 11.2 seconds, 3 were the carrier's answer, and nearly all the others were the waits between the attempts. The shop's own code took almost none.
+
+**The carrier can look further.** The request had the ID of the trace in its `traceparent` header. If the carrier logs it, the shop can ask about exactly these three calls.
+
+### What can go wrong
+
+| What you see | Why | What to do |
+|--------------|-----|------------|
+| No traces and no metrics | The exporter can't reach the collector | Check `OTEL_EXPORTER_OTLP_ENDPOINT`. The program prints the error of the exporter. |
+| Traces, but no metrics | The first minute isn't over | Wait, or set `OTEL_METRIC_EXPORT_INTERVAL` |
+| The tasks of a run have a missing parent | The run is still open, was terminated or timed out, or the provider has no `NewIDGenerator` | Look at the state of the run. If it completed, add the generator. |
+| The last spans before a deploy are missing | The program ended before the providers sent them | Call their `Shutdown` after the worker has stopped |
+| The calls of a task are in traces of their own | The task didn't pass its `ctx` on | Use `http.NewRequestWithContext(ctx, ...)` |
+
+---
+
+## Next Steps
+
+- [Worker](/guides/sdk/go/worker#interceptors): write an interceptor of your own
+- [Metrics of the engine](/guides/observability/metrics): how many runs are waiting, and for what
+- [Debugging Workflows](/guides/observability/debugging): what a run is waiting for, or why it failed
