@@ -552,6 +552,7 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Tasks', url: '/guides/sdk/go/tasks' },
             { name: 'Client API', url: '/guides/sdk/go/client' },
             { name: 'Worker', url: '/guides/sdk/go/worker' },
+            { name: 'Logs, Metrics and Traces', url: '/guides/sdk/go/observability' },
             { name: 'Sessions', url: '/guides/sdk/go/sessions' },
             { name: 'Actors', url: '/guides/sdk/go/actors' },
             { name: 'Testing', url: '/guides/sdk/go/testing' },
