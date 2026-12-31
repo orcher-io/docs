@@ -13,6 +13,9 @@ __generated__/
 
 # generated at build time
 public/search/
+public/guides/
+public/guides.md
+public/llms.txt
 samples/**/target/
 samples/**/node_modules/
 samples/**/.venv/
