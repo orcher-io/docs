@@ -13,7 +13,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 3. Update the schema with the new version's image:
 
    ```bash
-   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.8.1 orcher-migrate run
+   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:{{version:engine}} orcher-migrate run
    ```
 
    The running engines keep working on the new schema.
@@ -24,7 +24,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 4. Replace the engines one at a time. ([Not if you use actors](#if-you-use-actors) and come from an engine before 0.7.22.) Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
-   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.8.1 -n orcher
+   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:{{version:engine}} -n orcher
    kubectl rollout status deployment/orchestrator -n orcher
    ```
 
@@ -49,7 +49,7 @@ So in step 4, stop all the old engines first, and then start the new ones:
 ```bash
 kubectl scale deployment/orchestrator --replicas=0 -n orcher
 kubectl wait --for=delete pod -l app=orchestrator -n orcher --timeout=120s
-kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.8.1 -n orcher
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:{{version:engine}} -n orcher
 kubectl scale deployment/orchestrator --replicas=3 -n orcher
 ```
 
@@ -57,7 +57,7 @@ Until the new ones are ready, nobody can start a workflow or call an actor. Open
 
 ### If you use several databases
 
-Upgrade to 0.8.1 with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. Do it while all databases answer. An engine that starts with another list than its workflows were written with refuses to start. If you have ever added, removed or moved a database in the list, [read this first](/guides/operations/orchestrator/high-availability#the-list-only-grows). Once all engines are on 0.8.1, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
+Upgrade to {{version:engine}} with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. Do it while all databases answer. An engine that starts with another list than its workflows were written with refuses to start. If you have ever added, removed or moved a database in the list, [read this first](/guides/operations/orchestrator/high-availability#the-list-only-grows). Once all engines are on {{version:engine}}, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
 
 ## Roll back
 

@@ -5,7 +5,7 @@ description: 'Complete TOML configuration file reference for the Orcher orchestr
 sidebar_label: 'File Reference'
 ---
 
-Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.8.1; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.8.1/services/orchestrator/config.example.toml) has the same settings with longer notes.
+Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine {{version:engine}}; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v{{version:engine}}/services/orchestrator/config.example.toml) has the same settings with longer notes.
 
 From engine 0.8.0, a name that the engine doesn't know stops it from starting. Older ones ignore it without a message, so [check that a setting works](/guides/deployment/configuration#check-that-it-works). The sections `[orchestrator]` and `[health]` do nothing, so remove them.
 

@@ -195,12 +195,12 @@ kubectl top pods -n orcher
 If the cluster may not download from `ghcr.io`, copy the image to your registry and name it in the files:
 
 ```bash
-docker pull ghcr.io/orcher-io/orcher:0.8.1
-docker tag ghcr.io/orcher-io/orcher:0.8.1 registry.example.com/orcher:0.8.1
-docker push registry.example.com/orcher:0.8.1
+docker pull ghcr.io/orcher-io/orcher:{{version:engine}}
+docker tag ghcr.io/orcher-io/orcher:{{version:engine}} registry.example.com/orcher:{{version:engine}}
+docker push registry.example.com/orcher:{{version:engine}}
 
 cd orcher/infra/k8s/deploy
-kustomize edit set image orcher/orchestrator=registry.example.com/orcher:0.8.1
+kustomize edit set image orcher/orchestrator=registry.example.com/orcher:{{version:engine}}
 kubectl apply -k .
 ```
 

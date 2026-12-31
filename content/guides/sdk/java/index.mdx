@@ -22,8 +22,8 @@ With Gradle:
 
 ```kotlin
 dependencies {
-    implementation("io.orcher:orcher-sdk:0.1.2")
-    annotationProcessor("io.orcher:orcher-processor:0.1.2")
+    implementation("io.orcher:orcher-sdk:{{version:java}}")
+    annotationProcessor("io.orcher:orcher-processor:{{version:java}}")
 }
 ```
 
@@ -34,7 +34,7 @@ With Maven:
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-sdk</artifactId>
-    <version>0.1.2</version>
+    <version>{{version:java}}</version>
   </dependency>
 </dependencies>
 <build>
@@ -47,7 +47,7 @@ With Maven:
           <path>
             <groupId>io.orcher</groupId>
             <artifactId>orcher-processor</artifactId>
-            <version>0.1.2</version>
+            <version>{{version:java}}</version>
           </path>
         </annotationProcessorPaths>
       </configuration>
