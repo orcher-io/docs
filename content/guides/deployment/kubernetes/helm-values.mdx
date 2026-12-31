@@ -1,11 +1,11 @@
 ---
 id: 'kubernetes-helm-values'
 title: 'Helm Values'
-description: 'Every value of the Orcher Helm chart, with its default and what it changes'
+description: 'The values of the Orcher Helm chart, with their defaults and what they change'
 sidebar_label: 'Helm Values'
 ---
 
-These are the values of the chart that comes with engine 0.8.0. Put the ones you change in `orcher-values.yaml`, and pass the file to [every install and upgrade](/guides/deployment/kubernetes/helm#3-install). `helm show values ./charts/orcher` prints them with their comments.
+These are the values you may need from the chart that comes with engine 0.8.0. Put the ones you change in `orcher-values.yaml`, and pass the file to [every install and upgrade](/guides/deployment/kubernetes/helm#3-install). `helm show values ./charts/orcher` prints all of them with their comments.
 
 Only `database.existingSecret` is required. In nearly every installation, you also set `networkPolicy.callers`.
 
@@ -26,14 +26,15 @@ The chart is still at version 0, so a value can get a new name before Orcher 1.0
 
 | Value | Default | What it does |
 | --- | --- | --- |
-| `image.repository`, `image.tag` | `ghcr.io/orcher-io/orcher`, the chart's version | The image. Change the first for [your own registry](/guides/deployment/kubernetes/production#use-your-own-registry) |
+| `image.repository`, `image.tag` | `ghcr.io/orcher-io/orcher`, the engine version the chart comes with | The image. Change the first for [your own registry](/guides/deployment/kubernetes/production#use-your-own-registry) |
 | `image.pullPolicy` | `IfNotPresent` | When Kubernetes downloads the image |
 | `imagePullSecrets` | none | Secrets for a registry that needs a login |
 | `replicaCount` | 3 | How many engines run when autoscaling is off |
 | `autoscaling.enabled` | `true` | Add engines when they are busy |
 | `autoscaling.minReplicas`, `.maxReplicas` | 3, 6 | The fewest and the most engines |
 | `autoscaling.targetCPUUtilizationPercentage`, `.targetMemoryUtilizationPercentage` | 70, 80 | Add one above this share of what the engines [asked for](/guides/deployment/kubernetes/autoscaling) |
-| `podDisruptionBudget.minAvailable` | 2 | How many keep running while nodes are drained. It must be less than the fewest engines |
+| `podDisruptionBudget.enabled` | `true` | Keep some engines running while nodes are drained |
+| `podDisruptionBudget.minAvailable` | 2 | How many of them. It must be less than the fewest engines |
 | `engine.pool.maxConnections`, `.minConnections` | 6, 4 | [Connections](/guides/deployment/kubernetes/postgres#connections) each engine opens for its work |
 | `engine.drainSecs` | 25 | How long a stopping engine lets open calls finish |
 | `engine.terminationGracePeriodSeconds` | 30 | When Kubernetes ends it by force. It must be more than `drainSecs` |
@@ -56,13 +57,15 @@ engine:
 
 `extraConfig` can't contain `[server]`, `[security]` or `[security.tls]`, because the chart writes these itself.
 
+**Put no passwords or keys in `extraConfig`.** It goes into a ConfigMap, which others in the namespace may be able to read. Pass them with `extraEnv` from a Secret, with `valueFrom.secretKeyRef`.
+
 The chart can't check these lines, but the engine does. With a misspelt setting, the first new engine doesn't start, and its log names the setting. The old engines keep working, so correct it and upgrade again.
 
 ## Who may sign in
 
 | Value | Default | What it does |
 | --- | --- | --- |
-| `auth.mode` | `api-key` | `api-key`, `oidc`, `mtls` or `api-key-and-mtls`. See [Authentication](/guides/api/authentication) |
+| `auth.mode` | `api-key` | `api-key`, `oidc`, `mtls` or `api-key-and-mtls`. See [Authentication](/guides/api/authentication). In the two `mtls` modes, the engine serves no REST API, which [the dashboard](/guides/deployment/kubernetes/helm#the-dashboard) needs |
 | `auth.insecure` | `false` | Only with `auth.mode: none`, which lets everybody in. Both are needed, so that nobody does it by accident |
 | `ui.enabled` | `true` | Serve [the dashboard](/guides/deployment/kubernetes/helm#the-dashboard) |
 
