@@ -64,6 +64,14 @@ By default a workflow's code is replayed from the start each time it goes on. Wi
 
 The worker writes its logs to `slog.Default()`, or to the logger you give to `Logger`. That includes the warnings and errors of the native core, which talks to the engine. For example, a lost connection shows up there. A logger that takes debug lines gets more of them.
 
+From SDK 0.2.3, each attempt of a task that fails is a warning, so you see why a task is tried again:
+
+```text
+WARN task failed task=ship task_id=task-2 workflow_id=order-1042 run_id=01a2c932-… attempt=1 error="the carrier doesn't answer"
+```
+
+With the [logging interceptor](/guides/sdk/go/observability#logs), you get the interceptor's line instead.
+
 The core is shared by all workers in a program. With several workers, its lines go to the logger of the one that started last.
 
 ---

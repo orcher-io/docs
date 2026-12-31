@@ -26,16 +26,15 @@ This page is about your workers. The engine has [metrics](/guides/observability/
 The interceptor writes a line when a workflow, an attempt of a task or an actor operation starts, and one when it ends. It writes with `System.Logger`, to the loggers `io.orcher.Workflow`, `io.orcher.Task` and `io.orcher.Actor`. This is an attempt that failed, wrapped to make it easier to read:
 
 ```text
-SEVERE: task "book_carrier" failed after 0.075 s, attempt 1, task id task-1,
-  workflow id order-1042, run id 01a2c932-15a8-75a3-b9c1-da959d309815:
+SEVERE: task "book_carrier" failed after 0.068 s, attempt 1, task id task-1,
+  workflow id order-1042, run id 01a2cbf4-d137-7a50-aa6e-ad862e04dd40:
   java.io.IOException: the carrier answered 503
 ```
 
 - **A failure** is logged as an error, and everything else as info. The SDK [logs failures too](/guides/sdk/java/worker#logs), as a warning with the stack trace, also without this interceptor.
-- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included.
-- **A run that is terminated or times out** has no line for its end. The engine ends it without the worker.
+- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included. A run that is [ended from outside](#runs-that-are-ended-from-outside) has no line for its end.
 - **Inputs and results are left out**, because they can hold personal data. `.logInput()` and `.logOutput()` add them, cut to 500 bytes. They are written as plain text, also when the worker [encrypts its payloads](/guides/sdk/java/client#payload-encryption).
-- **The text of an error is always written**, as plain text too. Keep card numbers and the like out of your exception messages.
+- **Error texts are written as they are**, in logs and in traces, also with encrypted payloads. Keep personal data out of your exception messages.
 
 For lines of your own in a task, add `ctx.workflowId()` and `ctx.runId()`, so that one search finds both. See [Follow One Run Through Your Logs](/guides/observability/logging).
 
@@ -94,9 +93,13 @@ A run is one trace, also when several workers did the work. It has a span for th
 | `actor.<name>.<operation>` | `actor.name`, `actor.key`, `actor.operation`, `outcome` |
 
 - **Find a run** by searching for its `orcher.workflow.id`.
-- **The span of the workflow is sent when the run ends.** Until then you see its tasks without it. A run that is terminated or times out never gets one.
-- **The error of a failure** is on its span, with the stack trace, and as plain text also when the worker encrypts its payloads. Inputs and results are not.
+- **The span of the workflow is sent when the run ends.** Until then you see its tasks without it.
+- **The error of a failure** is on its span, with the stack trace. Inputs and results are not.
 - **An operation on an actor** has a trace of its own.
+
+### Runs that are ended from outside
+
+The worker reports the end of a run when the code of the workflow ends. A run that is terminated or reaches its time limit ends in the engine, and its code never does. So it has no workflow span and no line for its end in the logs, and it counts as started but not as completed or failed. The spans of its tasks are there. A run that is cancelled is reported, because its code runs to an end.
 
 ### Spans of your own
 
@@ -134,7 +137,6 @@ The names all begin with `orcher.worker.`, so the first one is `orcher.worker.wo
 - **A workflow counts once per run**, and its duration includes its waits.
 - **A task counts once per attempt.** `task.retry` counts the attempts after the first.
 - **The outcome** is `completed`, `failed`, `cancelled` or `restarted_fresh`. The last two count as neither completed nor failed.
-- **A run that is terminated or times out** counts as started, and nothing else.
 - **IDs are never attributes**, because each would make a new time series. Use logs or traces to look at one run.
 
 The names are those of the [Go SDK](/guides/sdk/go/observability#metrics), so one dashboard shows workers in both languages.
@@ -164,7 +166,7 @@ A shop charges a card, books a carrier and sends a confirmation. One morning som
 **The trace says why.** Search for the workflow ID of one late order, `order-1042`:
 
 ```text
-workflow.fulfill_order                   12.1 s
+workflow.fulfill_order                    8.7 s
 ├─ task.charge_card          attempt 1    0.0 s
 ├─ task.book_carrier         attempt 1    0.1 s   failed
 │  └─ POST                                0.1 s   503
@@ -175,7 +177,7 @@ workflow.fulfill_order                   12.1 s
 └─ task.send_confirmation    attempt 1    0.0 s
 ```
 
-The carrier refused two bookings and was slow to answer the third. Of the 12.1 seconds, 3 were the carrier's answer, and nearly all the others were the waits between the attempts. The shop's own code took almost none.
+The carrier refused two bookings and was slow to answer the third. Of the 8.7 seconds, 3 were the carrier's answer, and most of the others were the waits between the attempts. The shop's own code took almost none.
 
 **The carrier can look further.** The request had the ID of the trace in its `traceparent` header. If the carrier logs it, the shop can ask about exactly these three calls.
 
@@ -184,8 +186,9 @@ The carrier refused two bookings and was slow to answer the third. Of the 12.1 s
 | What you see | Why | What to do |
 |--------------|-----|------------|
 | No traces and no metrics | The exporter can't reach the collector | Check `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL`. The log says `Failed to export`. |
+| Traces, but no metrics | The first minute isn't over | Wait, or set `OTEL_METRIC_EXPORT_INTERVAL` |
 | `AbstractMethodError` or `NoSuchMethodError` from OpenTelemetry | Its libraries have versions that don't fit together | Take all versions from the [platform above](#set-up-opentelemetry) |
-| The tasks of a run have a missing parent | The run is still open, it was terminated or timed out, or the provider has no `RunIdGenerator` | For an open run, wait for its end. Otherwise add the generator. |
+| The tasks of a run have a missing parent | The run is still open, was terminated or timed out, or the provider has no `RunIdGenerator` | Look at the state of the run. If it completed, add the generator. |
 | The last spans before a deploy are missing | The program ended before they were sent | Close OpenTelemetry in a shutdown hook, after the worker |
 | The calls of a task are in traces of their own | They were made on another thread | Wrap the work with `Context.current().wrap(...)` |
 

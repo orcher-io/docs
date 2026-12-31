@@ -83,6 +83,8 @@ The question goes to a worker, which answers from the workflow's variables. The 
 
 - **Register the query first**, before the workflow waits for anything. Until then, asking gives an error.
 - **A worker must be running.** If none is, the query fails after 10 seconds.
+- **With several engines, use engine 0.8.0.** It takes the question to the engine that looks after the run. Before, only that engine could get an answer, so with two engines about half of the queries failed after the 10 seconds.
+- **Not too many at once.** One organization can have 256 queries and updates waiting on one engine. The next one fails at once with `RESOURCE_EXHAUSTED`. Wait a second, and ask again. The variable `ORCHER_MAX_WAITING_QUESTIONS` [changes the limit](/guides/deployment/configuration#stopping-and-sizes).
 - **Only open runs answer.** When a run has ended, read its [result](/guides/core/workflows/lifecycle#check-on-a-run) instead.
 - **Only read in a query.** Don't change variables or run tasks in it.
 

@@ -5,9 +5,9 @@ description: 'Complete TOML configuration file reference for the Orcher orchestr
 sidebar_label: 'File Reference'
 ---
 
-Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.7.23; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.7.23/services/orchestrator/config.example.toml) has the same settings with longer notes.
+Pass a TOML file with `--config` or `ORCHER_ORCHESTRATOR_CONFIG`. All sections are optional — unspecified values use defaults. This page describes engine 0.8.0; its [`config.example.toml`](https://github.com/orcher-io/orcher/blob/v0.8.0/services/orchestrator/config.example.toml) has the same settings with longer notes.
 
-A section or a name that the engine doesn't know is ignored without a message, so [check that a setting works](/guides/deployment/configuration#check-that-it-works). The sections `[logging]`, `[health]` and `[orchestrator]` do nothing in this version. Set the logs with [`LOG_LEVEL` and `LOG_FORMAT`](/guides/deployment/configuration#logs).
+From engine 0.8.0, a name that the engine doesn't know stops it from starting. Older ones ignore it without a message, so [check that a setting works](/guides/deployment/configuration#check-that-it-works). The sections `[orchestrator]` and `[health]` do nothing, so remove them.
 
 ## `[server]`
 
@@ -21,6 +21,16 @@ drain_timeout_secs = 25            # How long a stopping engine lets open calls 
 ```
 
 The defaults listen on this machine only. To serve other machines, bind `0.0.0.0` and set `[security] auth_mode`; the engine refuses to run open on another address unless started with `--insecure`.
+
+## `[logging]`
+
+```toml
+[logging]
+level = "info"      # error, warn, info, debug or trace
+format = "compact"  # compact, json, pretty or bunyan
+```
+
+This needs engine 0.8.0. The options `--log-level` and `--log-format` and the variables [`LOG_LEVEL` and `LOG_FORMAT`](/guides/deployment/configuration#logs) win over the file.
 
 ## `[storage]`
 
@@ -120,6 +130,7 @@ disconnect_grace_ms = 2000         # Every connection closed and no poll within 
 ```
 
 - A killed worker's connections close at once, so `disconnect_grace_ms` is how soon its work is picked up again. 0 turns that off, leaving only the lapse. Behind a proxy that holds its own connections to the engine, a closing connection isn't seen and the lapse applies.
+- In a cluster, it also frees the [actor keys of a killed worker](/guides/core/actors#when-a-worker-dies), once that worker has sent no heartbeat for 25 seconds. If your workers send heartbeats less often than every 10 seconds, set it to 0, or a busy worker can be taken for dead.
 - `missed_refreshes` must be at least 2, and `refresh_interval_secs × missed_refreshes` must be below `[polling] claim_timeout_secs`.
 - Set the same values on every engine of a deployment.
 - Environment overrides: `ORCHER_WORKER_LIVENESS_ENABLED`, `ORCHER_WORKER_LIVENESS_REFRESH_SECS`, `ORCHER_WORKER_LIVENESS_MISSED_REFRESHES`, `ORCHER_WORKER_DISCONNECT_GRACE_MS`.
