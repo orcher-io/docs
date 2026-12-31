@@ -78,7 +78,7 @@ A `RetryPolicy` has these fields:
 | `max_attempts` | `3` | Attempts in all, the first included |
 | `initial_interval` | `timedelta(seconds=1)` | Wait before the second attempt |
 | `max_interval` | `timedelta(seconds=60)` | Cap on the wait between attempts |
-| `backoff_coefficient` | `2.0` | Multiplier applied to the wait after each attempt |
+| `backoff_coefficient` | `2.0` | Multiplier applied to the wait after each attempt. `1.0` keeps the wait the same |
 | `non_retryable_error_types` | `[]` | Exception class names that are never retried |
 
 The engine honors whole-second intervals and rounds sub-second ones down. A task with no policy gets the values of this table.

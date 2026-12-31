@@ -191,7 +191,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 | Method | Description |
 |--------|-------------|
 | `id()` / `run_id()` | The workflow id; the run id, if the handle has one (`Option`) |
-| `result::<T>()` / `result_with_timeout::<T>(duration)` | Wait for the result |
+| `result::<T>()` / `result_with_timeout::<T>(duration)` | Wait for the result, for as long as it takes or for at most `duration` |
 | `status()` / `describe()` | Current status; full metadata |
 | `send_event(name, payload)` | Send an event |
 | `stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |

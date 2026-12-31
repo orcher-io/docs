@@ -161,7 +161,7 @@ Waiting for a result needs no retry of your own: it keeps trying while the engin
 | Method or property | Description |
 |---|---|
 | `handle.workflow_id`, `handle.run_id` | The run's ids |
-| `await handle.result(timeout=None)` | Wait for the result; `timeout` is a `timedelta` |
+| `await handle.result(timeout=None)` | Wait for the result, for as long as the workflow takes. `timeout`, a `timedelta`, limits only the waiting |
 | `await handle.status()` | A `WorkflowStatus` |
 | `await handle.describe()` | A `WorkflowExecutionDescription`: type, queue, status, times, journal length, attempt |
 | `await handle.send_event(name, data=None)` | Send an event |

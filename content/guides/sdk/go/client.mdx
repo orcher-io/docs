@@ -198,7 +198,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 |--------|-------------|
 | `WorkflowID()` / `RunID()` | The workflow's id; the run's, or empty for the latest |
 | `ForRun(runID)` | A handle for one run |
-| `Result(ctx)` | Wait for the result |
+| `Result(ctx)` | Wait for the result, for as long as `ctx` allows |
 | `Status(ctx)` / `Describe(ctx)` | Where the workflow is; its details |
 | `SendEvent(ctx, name, value)` | Send an event |
 | `Query(ctx, query, args)` / `Update(ctx, update, args)` | Ask a query or an update |

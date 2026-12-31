@@ -23,7 +23,7 @@ A `Client` starts workflows and works with them: it waits for results, sends eve
 | `organizationId(id)` | None | The organization, for an engine that serves several |
 | `tls(config)` | From the URL | Certificates beyond what an `https` URL gives by itself |
 | `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded ([below](#payload-encryption)) |
-| `jsonMapper(mapper)` | The SDK's | The Jackson mapper that reads and writes payloads |
+| `jsonMapper(mapper)` | The SDK's | The Jackson 3 mapper that reads and writes payloads |
 | `connectionTimeout(duration)` | 5 seconds | How long to wait for a connection |
 
 The client doesn't take its settings from environment variables, so pass the API key in yourself.
@@ -187,7 +187,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 |--------|-------------|
 | `workflowId()` / `runId()` | The workflow's id; the run's, or empty for the latest |
 | `forRun(runId)` | A handle for one run |
-| `result()` / `result(timeout)` | Wait for the result |
+| `result()` / `result(timeout)` | Wait for the result, for as long as it takes or for at most `timeout` |
 | `status()` / `describe()` | Where the workflow is; its details |
 | `sendEvent(name, value)` | Send an event |
 | `query(query, args)` / `update(update, args)` | Ask a query or an update |

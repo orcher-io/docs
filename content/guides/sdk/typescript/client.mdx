@@ -143,11 +143,12 @@ to it.
 
 <$CodeSample path="typescript/src/client/handle.ts" region="existing" />
 
-The handle addresses the workflow's latest run. For an older run, add `.forRun(runId)`.
+The handle addresses the workflow's latest run. For an older run, add `.forRun(runId)`,
+or pass both ids: `client.getWorkflowHandle({ workflowId, runId })`.
 
 ### How a Workflow Ended
 
-`handle.result()` resolves with the workflow's return value. A workflow that ended without a
+`handle.result()` waits for as long as the workflow takes, and resolves with its return value. A workflow that ended without a
 result rejects with a subclass of `WorkflowOutcomeError` that says how it ended:
 
 | Error | Code | The workflow |
@@ -201,6 +202,7 @@ is deployed:
 | `client.connect()` | Connect to the engine |
 | `client.startWorkflow<T>(options)` | Start a workflow; resolves with a `WorkflowHandle<T>` |
 | `client.getWorkflowHandle<T>(workflowId)` | A handle for an existing workflow; `.forRun(runId)` picks one run |
+| `client.getWorkflowHandle<T>({ workflowId, runId? })` | The same, with the run in the same call |
 | `client.listWorkflows(options?)` | List workflows, filtered by type, queue or status |
 | `client.searchWorkflows(query, options?)` | Executions that match a query, such as `Status = 'FAILED'` |
 | `client.createNamespace()`, `getNamespace()`, `listNamespaces()`, `updateNamespace()`, `deprecateNamespace()`, `deleteNamespace()` | Manage namespaces |
