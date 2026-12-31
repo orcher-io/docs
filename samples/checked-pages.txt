@@ -15,6 +15,7 @@ content/guides/use-cases/data-processing/index.mdx
 content/guides/sdk/go/actors.mdx
 content/guides/sdk/go/client.mdx
 content/guides/sdk/go/index.mdx
+content/guides/sdk/go/observability.mdx
 content/guides/sdk/go/patterns.mdx
 content/guides/sdk/go/sessions.mdx
 content/guides/sdk/go/tasks.mdx
