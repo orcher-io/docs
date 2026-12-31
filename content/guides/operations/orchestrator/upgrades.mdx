@@ -69,6 +69,23 @@ kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:
 
 Engine 0.8.0 works on the schema of 0.8.1.
 
+**Did you upgrade straight from 0.7.23?** You can go back to it too, with one check in between. Engines from 0.8.0 save a worker's answer before they apply it, and 0.7.23 can't read these saved answers. A workflow that still has one would wait until you upgrade again.
+
+1. Stop all engines:
+
+   ```bash
+   kubectl scale deployment/orchestrator --replicas=0 -n orcher
+   kubectl wait --for=delete pod -l app=orchestrator -n orcher --timeout=120s
+   ```
+
+2. Count the saved answers. With several databases, do it in each:
+
+   ```bash
+   psql "$DATABASE_URL" -c "SELECT count(*) FROM unfinished_completions"
+   ```
+
+3. If the count is 0, set the image to `0.7.23` and scale up again. If not, start 0.8.1 again, give it a minute while all databases answer, and go back to step 1.
+
 **Did you add a database?** Then don't go back to a version before 0.7.23. It would look for many workflows in the wrong database.
 
 If you want to go back further, or UPGRADING.md says that a release can't be rolled back, restore the backup you took before the upgrade instead.
