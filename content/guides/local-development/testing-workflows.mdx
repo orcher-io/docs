@@ -95,7 +95,7 @@ The ten-second timer in `welcome` does not make these tests slow: the test envir
 
 ## Test on the engine
 
-This test starts a worker inside the test process, starts the workflow through a client, and checks the result. Nothing is mocked. It uses the project's own settings and worker, so it runs against whatever engine the project points at: `http://localhost:50051` unless `ORCHER_SERVER` says otherwise.
+This test starts a worker inside the test process, starts the workflow through a client, and checks the result. Nothing is mocked. It uses the project's own settings and worker, so it runs against whatever engine the project points at: `http://localhost:50051` unless `ORCHER_SERVER_URL` says otherwise.
 
 <Tabs
   scrollable
@@ -160,7 +160,7 @@ docker run -d --name orcher --network orcher \
   -p 127.0.0.1:50051:50051 -p 127.0.0.1:8080:8080 \
   -e DATABASE_URL=postgresql://orcher:orcher@orcher-postgres:5432/orcher \
   -e ORCHER_INSECURE=true \
-  ghcr.io/orcher-io/orcher:0.7.22
+  ghcr.io/orcher-io/orcher:0.8.0
 until curl -fsS localhost:8080/health/ready >/dev/null 2>&1; do sleep 1; done; echo ready
 ```
 

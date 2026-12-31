@@ -552,6 +552,7 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Tasks', url: '/guides/sdk/go/tasks' },
             { name: 'Client API', url: '/guides/sdk/go/client' },
             { name: 'Worker', url: '/guides/sdk/go/worker' },
+            { name: 'Logs, Metrics and Traces', url: '/guides/sdk/go/observability' },
             { name: 'Sessions', url: '/guides/sdk/go/sessions' },
             { name: 'Actors', url: '/guides/sdk/go/actors' },
             { name: 'Testing', url: '/guides/sdk/go/testing' },
@@ -703,6 +704,9 @@ export const operations: NavMenuConstant = {
           url: '/guides/deployment/kubernetes',
           items: [
             { name: 'Overview', url: '/guides/deployment/kubernetes' },
+            { name: 'Install with Helm', url: '/guides/deployment/kubernetes/helm' },
+            { name: 'Helm Values', url: '/guides/deployment/kubernetes/helm-values' },
+            { name: 'PostgreSQL', url: '/guides/deployment/kubernetes/postgres' },
             { name: 'Manifests', url: '/guides/deployment/kubernetes/manifests' },
             { name: 'Autoscaling', url: '/guides/deployment/kubernetes/autoscaling' },
             { name: 'Production', url: '/guides/deployment/kubernetes/production' },

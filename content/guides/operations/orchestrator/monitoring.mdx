@@ -25,6 +25,8 @@ The engine answers three questions, each at its own address:
 curl http://localhost:8080/health/ready
 ```
 
+With [several databases](/guides/operations/orchestrator/high-availability#when-one-of-them-is-down), this is about the one in `DATABASE_URL`. When another one is down, the engine stays ready, and `orcher_database_up` is 0 for that one.
+
 Use `live` to decide if the engine must be **restarted**, and `ready` to decide if it should **get requests**. Don't mix them up. A restart doesn't repair a database, so an engine that waits for one must be left alone.
 
 In Kubernetes, that looks like this:
@@ -102,6 +104,8 @@ The last line of its log says why:
 | `pool timed out while waiting for an open connection` | Nothing answers at the address in `DATABASE_URL`. Try it with `psql "$DATABASE_URL" -c "SELECT 1"`. |
 | `database "orcher" does not exist` | Create the database. It can be empty. |
 | `database schema is behind this build` | [Run the migrations](/guides/operations/storage#migrations) first. |
+| `refusing to start: the list of databases leaves out` ... | `ORCHER_SHARD_DATABASE_URLS` lost a database or has another order. [Put the old list back](/guides/operations/orchestrator/high-availability#the-list-only-grows). |
+| `were written under another list of databases than this one` | The list was changed on an engine before 0.7.23. [Read what to do](/guides/operations/orchestrator/high-availability#the-list-only-grows) before you change anything. |
 | `The API would listen on ... without authentication` | Turn on [API keys](/guides/api/authentication), or listen only on `127.0.0.1`. |
 
 With Docker, see also [Troubleshooting Docker](/guides/deployment/docker/troubleshooting).

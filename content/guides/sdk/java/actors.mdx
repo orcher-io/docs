@@ -60,7 +60,7 @@ Each change is kept as it is made, also when the operation then fails. Check wha
 
 <$CodeSample path="java/actors/src/Actors.java" region="client" />
 
-`invoke` waits for the operation, and throws a `ClientException` when it fails. The compiler checks the input and the type of the result. A call waits for its result for up to 3 minutes: the engine doesn't apply the limit that `cart.timeout(duration)` sets yet.
+`invoke` waits for the operation, and throws a `ClientException` when it fails. The compiler checks the input and the type of the result. A call waits for its result for up to 3 minutes unless you set another limit: `cart.timeout(Duration.ofSeconds(5)).invoke(...)`. When the time is up, it throws a `ClientException` with `ErrorCode.TIMEOUT`, and how far the operation had come decides [whether the operation still runs](/guides/core/actors#how-long-a-call-waits).
 
 An actor that another program runs is declared as an interface:
 

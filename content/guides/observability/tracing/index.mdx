@@ -1,11 +1,11 @@
 ---
 id: 'tracing'
 title: 'Distributed Tracing'
-description: 'What tracing Orcher offers today: OpenTelemetry spans from the Python SDK, and your own spans in task code'
+description: 'What tracing Orcher offers today: OpenTelemetry spans from the Go and Python SDKs, and your own spans in task code'
 sidebar_label: 'Tracing'
 ---
 
-Engine 0.7.22 doesn't export traces. Use its [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) to watch the engine itself, and the journal of a run (in the dashboard, or with `orcher workflow get`) to see what happened in it.
+Engine 0.8.0 doesn't export traces. Use its [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) to watch the engine itself, and the journal of a run (in the dashboard, or with `orcher workflow get`) to see what happened in it.
 
 On the worker side, what you get depends on the SDK.
 
@@ -20,6 +20,12 @@ The Python SDK's `TracingInterceptor` opens an OpenTelemetry span around each wo
 - `record_input=True` and `record_output=True` add the payloads, cut to 1,000 characters, as span attributes. They are off by default; leave them off for payloads that hold personal data.
 
 See [Interceptors](/guides/sdk/python/worker#interceptors) for the other built-in interceptors and for writing your own.
+
+## Go
+
+The module `orcherotel` opens an OpenTelemetry span for each workflow run, each attempt of a task and each actor operation. All spans of a run are in one trace, also when several workers did the work. The calls that a task makes with its context go under the span of the task.
+
+[Logs, Metrics and Traces](/guides/sdk/go/observability#traces) shows how to set it up, and how to find out why one run was slow.
 
 ## TypeScript and Rust
 

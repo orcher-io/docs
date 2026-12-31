@@ -23,10 +23,10 @@ The first parameter is the `TaskContext`; the rest are the task's inputs, which 
 | Option | Default | Description |
 |---|---|---|
 | `name` | required | The task's name, unique in the worker |
-| `retry_policy` | engine default | A `RetryPolicy`, or a dict (see [Retries](#retries)) |
-| `retry` | none | Shorthand for `RetryPolicy(max_attempts=retry)`; ignored when `retry_policy` is given |
+| `retry_policy` | 3 attempts | A `RetryPolicy`, or a dict (see [Retries](#retries)) |
+| `retry` | 3 | Shorthand for `RetryPolicy(max_attempts=retry)`; ignored when `retry_policy` is given |
 | `timeout` | 300 seconds | How long one attempt may run, in seconds |
-| `heartbeat_timeout` | engine default, 30 seconds | How long an attempt may go without a heartbeat, in seconds |
+| `heartbeat_timeout` | 30 seconds | How long an attempt may go without a heartbeat, in seconds. The worker sends them by itself |
 | `priority` | 0 | Tasks with a higher number start first when several wait |
 
 A workflow can change `retry_policy`, `timeout`, `heartbeat_timeout` and `priority` for a single call; see [per-call options](/guides/sdk/python/workflows#per-call-options).
@@ -81,7 +81,7 @@ A `RetryPolicy` has these fields:
 | `backoff_coefficient` | `2.0` | Multiplier applied to the wait after each attempt |
 | `non_retryable_error_types` | `[]` | Exception class names that are never retried |
 
-The engine honors whole-second intervals and rounds sub-second ones down. A task with no policy gets the engine's default.
+The engine honors whole-second intervals and rounds sub-second ones down. A task with no policy gets the values of this table.
 
 ### Errors that shouldn't be retried
 
@@ -101,7 +101,7 @@ To keep calls within a provider's limits, chain `.rate_limit(key, cost=...)` on 
 
 <$CodeSample path="python/tasks/retries.py" region="attempt" />
 
-A dict policy uses seconds and `non_retryable_errors`:
+Prefer `RetryPolicy`: your editor and type checker know its fields. A dict works too, but its keys have other names, and a wrong key is ignored without a message. The intervals are in seconds, and the error types are under `non_retryable_errors`:
 
 <$CodeSample path="python/tasks/retries.py" region="dict-policy" />
 

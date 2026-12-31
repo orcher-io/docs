@@ -45,7 +45,9 @@ Often you need both: a workflow that runs for days, with a task that calls an ac
 | --- | --- |
 | **The same call comes twice.** | Both run, one after the other. The operation must recognize the second, for example by an ID in its input. |
 | **An operation fails halfway.** | The caller gets the error. What the operation had already saved **stays saved**. So check first, and save once, at the end. |
-| **A worker dies during an operation.** | Orcher doesn't run it again. This one key answers nobody for about a minute, and its callers get an error. Then it goes on. All other keys work as usual. |
+| **A worker dies during an operation.** | Orcher doesn't run it again. This one key answers nobody for a while, and then goes on: [how long](#when-a-worker-dies). All other keys work as usual. |
+| **An operation takes longer than the caller waits.** | The caller gets a timeout. Whether the operation runs depends on [how far it had come](#how-long-a-call-waits). |
+| **More calls come than the workers can answer.** | They wait in line. Beyond [10,000 waiting operations](#how-many-calls-can-wait), new calls fail at once with `RESOURCE_EXHAUSTED`. |
 | **No worker knows the actor.** | The call fails at once with `NO_HANDLER`. |
 | **You stop one of several engines.** | It first finishes the operations it has begun. A call that still waits behind another one can fail with `UNAVAILABLE`, and hasn't run. Ask again. |
 | **An engine crashes.** | Operations that ran at that moment can fail. What they had saved stays saved, and the caller asks again. |
@@ -53,6 +55,50 @@ Often you need both: a workflow that runs for days, with a task that calls an ac
 **This needs engine 0.7.22.** With several engines on an older version, a restart can lose a change that was already confirmed, and keys can stand still for up to 5 minutes. When you upgrade from one, [stop all the old engines first](/guides/operations/orchestrator/upgrades#if-you-use-actors).
 
 Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
+
+### How long a call waits
+
+A call can carry a time limit. When the time is up, the caller gets a timeout, and the engine looks at how far the operation had come:
+
+| When the time is up | What happens to the operation |
+| --- | --- |
+| **It was still waiting in line** | It will not run. |
+| **A worker had already taken it** | It runs to its end, and what it saves stays saved. The next operation on this key waits for it. |
+
+The same is true when the caller hangs up, for example because its process ended. So after a timeout you can't know whether the change was made. Ask again only if a repeated call does no harm, or read the state first.
+
+| SDK | The limit of one call | Without one |
+| --- | --- | --- |
+| [Python](/guides/sdk/python/actors#invoking-operations) | `invoke(..., timeout=timedelta(seconds=5))` | 30 seconds |
+| [Java](/guides/sdk/java/actors#calling-an-actor) | `cart.timeout(Duration.ofSeconds(5))` | 3 minutes |
+| [Go](/guides/sdk/go/actors#calling-an-actor) | The deadline of the context | 3 minutes |
+| [Rust](/guides/sdk/rust/actors), [TypeScript](/guides/sdk/typescript/actors) | None of its own | 3 minutes |
+
+An operation should take milliseconds. The engine gives up on one that runs longer than 5 minutes, and lets the next one in.
+
+### When a worker dies
+
+A worker that is **stopped** finishes the operations it is running first. A worker that is **killed**, for example because its machine ran out of memory, can't. Its keys stay closed until the engine is sure that it is gone:
+
+| How the worker connects | The key is free again after |
+| --- | --- |
+| The worker connects to an engine directly | About 25 seconds |
+| A proxy or load balancer between workers and engines shares its connections | About a minute |
+
+The caller of the lost operation gets an error that says to call again. The operation may have saved something before the worker died.
+
+### How many calls can wait
+
+Calls that no worker has answered yet wait in the engine's memory. So that a rush of calls can't fill it, each engine holds a limited number for one organization, waiting and running together:
+
+| Limit | Default | Variable |
+| --- | --- | --- |
+| Operations | 10,000 | `ORCHER_ACTOR_MAX_OPERATIONS` |
+| Size of their inputs, in all | 256 MiB | `ORCHER_ACTOR_MAX_OPERATION_BYTES` |
+
+A call beyond that fails at once with `RESOURCE_EXHAUSTED`, and hasn't run. Wait a second, and call again. If you see this often, start more workers.
+
+The names of the namespace, the actor and the operation, and the key, can be up to 1 KiB each. A longer one fails with `INVALID_ARGUMENT`.
 
 ---
 

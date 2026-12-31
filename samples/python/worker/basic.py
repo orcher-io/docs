@@ -14,7 +14,7 @@ import handlers  # noqa: F401  (importing registers its @workflow and @task)
 async def main() -> None:
     worker = (
         Worker.builder()
-        .server_url(os.environ.get("ORCHER_URL", "http://localhost:50051"))
+        .server_url(os.environ.get("ORCHER_SERVER_URL", "http://localhost:50051"))
         .namespace("default")
         .task_queue("orders")
         .identity("orders-worker-1")             # default: host, pid and a random suffix

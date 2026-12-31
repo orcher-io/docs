@@ -47,7 +47,8 @@ that takes the operation's input, or nothing for an operation without one:
 <$CodeSample path="typescript/src/actors/client.ts" region="client" />
 
 There is no create step: the first operation on a key finds its state empty. A call waits for its
-result for up to 3 minutes.
+result for up to 3 minutes. After that, how far the operation had come decides
+[whether the operation still runs](/guides/core/actors#how-long-a-call-waits).
 
 `client.invokeActor('shoppingCart', key, 'addItem', item)` makes the same call by name, for code
 that can't import the class.

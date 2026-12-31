@@ -6,7 +6,7 @@ sidebar_label: Infrastructure
 
 ## `orcher server`
 
-Manage the Orcher server process.
+Run the engine on your machine in Docker, with more control than [`orcher dev`](/guides/sdk/cli/project#orcher-dev), and check any engine.
 
 ### `server start`
 
@@ -14,6 +14,7 @@ Manage the Orcher server process.
 orcher server start [OPTIONS]
 
 # Examples
+orcher server start --engine-version 0.8.0
 orcher server start --foreground
 orcher server start --grpc-port 50051 --http-port 8080
 orcher server start --database-url postgresql://localhost/orcher
@@ -21,13 +22,17 @@ orcher server start --database-url postgresql://localhost/orcher
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-c, --config` | — | Server config file path |
-| `--grpc-port` | `50051` | gRPC server port |
-| `--http-port` | `8080` | HTTP port: the engine's REST API, health checks and metrics |
+| `--engine-version` | `0.7.23` in CLI 0.2.3 | The engine release to run |
+| `-c, --engine-config` | — | The engine's [settings file](/guides/deployment/configuration/toml-reference). (`--config` is the CLI's own) |
+| `--grpc-port` | `50051` | Port for gRPC: workers and the CLI connect here |
+| `--http-port` | `8080` | Port for the REST API, the dashboard and the health checks |
 | `--host` | `127.0.0.1` | Host address to publish the ports on |
-| `-f, --foreground` | `false` | Run in foreground (not daemonized) |
-| `--database-url` | env `DATABASE_URL` | PostgreSQL connection string |
+| `-f, --foreground` | `false` | Stay attached, and print the engine's log |
+| `--database-url` | env `DATABASE_URL` | Use this PostgreSQL database. Without one, the command starts its own |
 | `--log-level` | `info` | Log level: trace, debug, info, warn, error |
+| `--image` | — | The engine image to run, for example from your own registry |
+| `--timeout` | `120` | How many seconds to wait until the engine is ready |
+| `--no-ui` | `false` | Start the engine without its dashboard |
 
 ### `server stop`
 
@@ -41,8 +46,9 @@ orcher server stop --force --timeout 10
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-f, --force` | `false` | Force shutdown |
-| `--timeout` | `30` | Graceful shutdown timeout (seconds) |
+| `-f, --force` | `false` | Stop at once, without letting open calls finish |
+| `--timeout` | `30` | How many seconds a graceful stop may take |
+| `--delete-data` | `false` | Also delete the database, with every workflow in it |
 
 ### `server status`
 
@@ -99,7 +105,7 @@ orcher namespace create dev --data env=development --data tier=free
 | Option | Default | Description |
 |--------|---------|-------------|
 | `-d, --description` | — | Human-readable description |
-| `-r, --retention-days` | the engine's period | [How long](/guides/api/namespaces#how-long-runs-are-kept) the namespace keeps its ended runs, in days. Needs CLI 0.2.1 |
+| `-r, --retention-days` | the engine's period | [How long](/guides/api/namespaces#how-long-runs-are-kept) the namespace keeps its ended runs, in days. |
 | `-e, --owner-email` | — | Owner email |
 | `--data` | — | Key-value metadata (repeatable) |
 
@@ -127,6 +133,9 @@ orcher namespace update <name> [OPTIONS]
 
 # Example
 orcher namespace update staging --retention-days 30 --owner-email newteam@example.com
+
+# Allow 600 calls a minute to the provider openai, and keep all other settings
+orcher namespace update staging --set rate_limit.openai.requests_per_minute=600
 ```
 
 | Option | Description |
@@ -134,7 +143,9 @@ orcher namespace update staging --retention-days 30 --owner-email newteam@exampl
 | `--description` | Updated description |
 | `--owner-email` | Updated owner email |
 | `--retention-days` | [How long](/guides/api/namespaces#how-long-runs-are-kept) the namespace keeps its ended runs, in days. `0` goes back to the engine's period |
-| `--data` | Updated key-value metadata |
+| `--set` | Set one [setting](/guides/api/namespaces), as `key=value`, and keep the others. Repeat it for more. Needs CLI 0.2.2 |
+| `--unset` | Remove one setting, and keep the others. Needs CLI 0.2.2 |
+| `--data` | **Replaces all** settings with the `key=value` pairs you give. Use `--set` to change one |
 
 ### `namespace deprecate`
 
