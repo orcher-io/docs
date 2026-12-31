@@ -69,6 +69,8 @@ The worker and a client built from them:
 | `ORCHER_API_KEY` | unset | A key for an engine that requires one. A local engine does not. |
 | `ORCHER_TASK_QUEUE` | `welcome` | The task queue. The generated project fixes this to the project's name; the line above is an addition. |
 
+A project made before CLI 0.2.3 reads `ORCHER_SERVER` instead. Change the name in its settings file.
+
 These names are the project's choice, read by the code above, and not something the SDKs look up on their own. The one exception is the Python SDK, whose client and worker builder read `ORCHER_API_KEY` themselves when no key is passed.
 
 ### Share one engine
