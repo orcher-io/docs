@@ -31,7 +31,7 @@ SEVERE: task "book_carrier" failed after 0.068 s, attempt 1, task id task-1,
   java.io.IOException: the carrier answered 503
 ```
 
-- **A failure** is logged as an error, and everything else as info. The SDK [logs failures too](/guides/sdk/java/worker#logs), as a warning with the stack trace, also without this interceptor.
+- **A failure** is logged as an error, and everything else as info. Without this interceptor the SDK still [logs failures](/guides/sdk/java/worker#logs), a failed task attempt as one warning.
 - **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included. A run that is [ended from outside](#runs-that-are-ended-from-outside) has no line for its end.
 - **Inputs and results are left out**, because they can hold personal data. `.logInput()` and `.logOutput()` add them, cut to 500 bytes. They are written as plain text, also when the worker [encrypts its payloads](/guides/sdk/java/client#payload-encryption).
 - **Error texts are written as they are**, in logs and in traces, also with encrypted payloads. Keep personal data out of your exception messages.

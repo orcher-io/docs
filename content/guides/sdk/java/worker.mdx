@@ -59,7 +59,7 @@ The SDK logs with `System.Logger`. Without a logging library that takes it over,
 |--------|--------------|
 | `io.orcher.Worker` | The worker's start and stop, and work it couldn't take or hand back |
 | `io.orcher.Workflow` | Workflows that failed, with their ids |
-| `io.orcher.Task` | Attempts of tasks that failed, with their ids |
+| `io.orcher.Task` | Attempts of tasks that failed, one line each, with their ids. At `DEBUG` with the stack trace. |
 | `io.orcher.Actor` | Actor operations that failed, with their ids |
 | `io.orcher.Core` | Warnings and errors of the native core, which talks to the engine. A lost connection shows up here. |
 
