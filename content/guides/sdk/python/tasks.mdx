@@ -18,6 +18,8 @@ There are two ways to define tasks:
 
 The first parameter is the `TaskContext`; the rest are the task's inputs, which workflows pass as keyword arguments:
 
+The SDK's names on this page are in the package `orcher`, for example `from orcher import RetryPolicy, TaskContext, task`.
+
 <$CodeSample path="python/tasks/standalone.py" region="task" />
 
 | Option | Default | Description |
@@ -81,7 +83,7 @@ A `RetryPolicy` has these fields:
 | `backoff_coefficient` | `2.0` | Multiplier applied to the wait after each attempt. `1.0` keeps the wait the same |
 | `non_retryable_error_types` | `[]` | Exception class names that are never retried |
 
-The engine honors whole-second intervals and rounds sub-second ones down. A task with no policy gets the values of this table.
+The engine honors whole-second intervals and rounds sub-second ones down. A task with no policy gets the values of this table. On engine 0.8.1 and earlier, an attempt can start [about a second later](/guides/core/tasks/configuration#retries) than the wait says.
 
 ### Errors that shouldn't be retried
 

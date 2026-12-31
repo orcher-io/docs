@@ -16,6 +16,8 @@ A workflow is a method that calls tasks, timers, events and other workflows. The
 
 ## Defining a Workflow
 
+The SDK's classes on this page are in the package `io.orcher`, so `import io.orcher.*;` finds them all.
+
 <$CodeSample path="java/workflows/src/Workflows.java" region="define" />
 
 A workflow is a static method marked `@Workflow`. It takes a `WorkflowContext` and at most one input, and may return a result. The input and result are encoded as JSON with Jackson 3 ([which package](/guides/sdk/java#jackson)). Use a record when a workflow needs several values.

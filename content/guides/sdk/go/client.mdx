@@ -11,6 +11,8 @@ A `Client` starts workflows and works with them: it waits for results, sends eve
 
 ## Connecting
 
+`orcher` in the samples is the package `github.com/orcher-io/sdk-go`. Import it under that name: `import orcher "github.com/orcher-io/sdk-go"`.
+
 <$CodeSample path="go/client/client.go" region="connect" />
 
 `NewClient` checks its settings but doesn't connect. The first call does.
@@ -70,7 +72,7 @@ A workflow id names at most one open run in a namespace. Starting an id whose ru
 | `RejectDuplicate` | Never starts an id twice |
 | `TerminateIfRunning` | Ends the open run, if there is one, and starts |
 
-To make a start idempotent, take the workflow id from your own data and use the run that has it when it is taken:
+The default is `AllowDuplicate`, so the id alone protects you only while the first run is open. To make a start idempotent, take the workflow id from your own data, start with `RejectDuplicate`, and use the run that has the id when it is taken:
 
 <$CodeSample path="go/client/client.go" region="start-once" />
 

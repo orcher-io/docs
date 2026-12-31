@@ -12,6 +12,8 @@ results, send them events, query them, and cancel or terminate them.
 
 ## Connecting
 
+The SDK's names on this page are in the package `@orcher/sdk`, for example `import { Client, WorkflowError, WorkflowIdReusePolicy } from '@orcher/sdk'`.
+
 <$CodeSample path="typescript/src/client/connect.ts" region="connect" />
 
 `serverUrl` and `namespace` are required. Call `connect()` before anything else; every other
@@ -116,8 +118,9 @@ once the earlier run has closed:
 | `TerminateIfRunning` | always: an open run is terminated first |
 
 Leaving the policy unset lets the engine decide, which allows a new run once the previous one
-has closed. Use the workflow id as an idempotency key for the work it stands for, so a repeated
-request finds the run that is already going:
+has closed. So the workflow id alone protects you only while the first run is
+open. To use it as an idempotency key, start with `RejectDuplicate`. A repeated request then finds
+the first run, also when it has ended:
 
 <$CodeSample path="typescript/src/client/start.ts" region="dedupe" />
 

@@ -13,6 +13,8 @@ Tasks run **at least once**. A task's result is journaled once, and replaying th
 
 ## Defining a Task
 
+`orcher` in the samples is the package `github.com/orcher-io/sdk-go`. Import it under that name: `import orcher "github.com/orcher-io/sdk-go"`.
+
 <$CodeSample path="go/tasks/tasks.go" region="define" />
 
 `orcher.Task` takes the name that the engine knows the task by, and its function. The function takes a `TaskContext` and one input, and returns a result and an error. The input and result are encoded with `encoding/json`. Use a struct for several values and `struct{}` for none.
@@ -54,7 +56,7 @@ The options are read by the worker that runs the **workflow**, when it calls the
 | `BackoffCoefficient` | 2 | Multiplies the wait after each retry. 1 keeps the wait the same. |
 | `NonRetryableErrorTypes` | None | Types of `ApplicationError` that are never retried |
 
-A field left at zero takes its default, so set only the ones you want to change.
+A field left at zero takes its default, so set only the ones you want to change. On engine 0.8.1 and earlier, an attempt can start [about a second later](/guides/core/tasks/configuration#retries) than the wait says.
 
 A task fails by returning an error, and a panic counts as one:
 

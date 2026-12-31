@@ -11,6 +11,8 @@ A `Client` starts workflows and works with them: it waits for results, sends eve
 
 ## Connecting
 
+The SDK's classes on this page are in the package `io.orcher`, so `import io.orcher.*;` finds them all.
+
 <$CodeSample path="java/client/src/Clients.java" region="connect" />
 
 `build` doesn't connect. The first call does. `Client.connect(url)` is short for a client with only a `serverUrl`.
@@ -73,7 +75,7 @@ A workflow id names at most one open run in a namespace. Starting an id whose ru
 | `REJECT_DUPLICATE` | Never starts an id twice |
 | `TERMINATE_IF_RUNNING` | Ends the open run, if there is one, and starts |
 
-To make a start idempotent, take the workflow id from your own data and use the run that has it when it is taken:
+The default is `ALLOW_DUPLICATE`, so the id alone protects you only while the first run is open. To make a start idempotent, take the workflow id from your own data, start with `REJECT_DUPLICATE`, and use the run that has the id when it is taken:
 
 <$CodeSample path="java/client/src/Clients.java" region="start-once" />
 

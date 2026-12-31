@@ -16,6 +16,8 @@ A workflow is a function that calls tasks, timers, events and other workflows. T
 
 ## Defining a Workflow
 
+`orcher` in the samples is the package `github.com/orcher-io/sdk-go`. Import it under that name: `import orcher "github.com/orcher-io/sdk-go"`.
+
 <$CodeSample path="go/workflows/workflows.go" region="define" />
 
 `orcher.Workflow` takes the name that the engine knows the workflow by, and its function. The function takes a `*orcher.WorkflowContext` and one input, and returns a result and an error. The input and result are encoded with `encoding/json`. Use a struct when a workflow needs several values, and `struct{}` when it needs none:

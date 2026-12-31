@@ -13,7 +13,9 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 
 <$CodeSample path="rust/sdk-worker/src/main.rs" region="main" />
 
-`Worker::builder()` collects every `#[workflow]`, `#[task]` and `#[actor]` linked into the binary. `build()` checks the configuration and, when actors are defined, registers them with the server; nothing else contacts the server until `run()`.
+`Worker::builder()` collects every `#[workflow]`, `#[task]` and `#[actor]` linked into the binary. A Rust worker prints nothing by itself, not even when a task fails. To see what it does, install a `tracing` subscriber, as in [Worker logs](/guides/local-development/debugging-workflows#worker-logs).
+
+`build()` checks the configuration and, when actors are defined, registers them with the server; nothing else contacts the server until `run()`.
 
 ---
 
