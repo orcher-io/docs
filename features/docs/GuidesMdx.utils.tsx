@@ -63,8 +63,12 @@ const getGuidesMarkdown = async (slug: string[]) => {
       `${GITHUB_DOCS_REPO}/edit/main/${relative(DOCS_DIRECTORY, resolvedPath).split(sep).join('/')}`
     )
 
+    // overview.mdx is served at /guides itself
+    const pathname: `/${string}` =
+      relPath === 'overview' ? '/guides' : `/guides/${slug.join('/')}`
+
     return {
-      pathname: `/guides/${slug.join('/')}` satisfies `/${string}`,
+      pathname,
       meta,
       content,
       editLink,
@@ -114,6 +118,8 @@ const genGuideMeta =
       alternates: {
         ...parentAlternates,
         canonical: meta.canonical || `${BASE_PATH}${pathname}`,
+        // The same page as plain Markdown (scripts/build-markdown.mjs)
+        types: { 'text/markdown': `${BASE_PATH}${pathname}.md` },
       },
       openGraph: {
         ...parentOg,

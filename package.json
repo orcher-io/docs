@@ -5,10 +5,11 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "dev": "pnpm build:search && next dev --port 3001",
-    "build": "pnpm build:search && next build && node scripts/write-redirects.mjs",
+    "dev": "pnpm build:search && pnpm build:markdown && next dev --port 3001",
+    "build": "pnpm build:search && pnpm build:markdown && next build && node scripts/write-redirects.mjs",
     "start": "next start",
     "build:search": "node scripts/build-search-index.mjs",
+    "build:markdown": "node scripts/build-markdown.mjs",
     "typecheck": "tsc --noEmit",
     "check:endpoints": "node scripts/check-endpoints.mjs",
     "check:links": "node scripts/check-links.mjs",
@@ -34,10 +35,13 @@
     "rehype-katex": "^7.0.0",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
     "server-only": "^0.0.1",
     "shiki": "^3.2.1",
     "ui": "workspace:*",
     "ui-patterns": "workspace:*",
+    "unified": "^11.0.5",
     "valtio": "^1.13.2"
   },
   "devDependencies": {
