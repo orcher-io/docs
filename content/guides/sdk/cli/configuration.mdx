@@ -124,6 +124,56 @@ Shows current authentication status.
 
 ---
 
+## `orcher api-key`
+
+Issue, list and revoke the keys that workers, scripts and people use to call an engine. Your own key needs the scope `api-keys:manage`. [Authentication](/guides/api/authentication#manage-keys) has the same over HTTP, and says what each scope allows.
+
+### `api-key create`
+
+```bash
+orcher api-key create <name> --scope <scopes> [OPTIONS]
+
+# Examples
+orcher api-key create orders-worker --scope workers:run
+orcher api-key create ci --scope workflows:read,workflows:write --expires-in-days 90
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `-s, --scope` | required | What the key may do: `workflows:read`, `workflows:write`, `workers:run`, `namespaces:manage`, `api-keys:manage`, or `*` for all. Separate several with commas. You can give only scopes that your own key has |
+| `--expires-in-days` | never | After how many days the key stops working |
+| `-d, --description` | — | More about what the key is for |
+
+**The key is printed once**, and nobody can show it again. It is the only thing on stdout, so a script can save it directly, for example with `KEY=$(orcher api-key create …)`.
+
+### `api-key list`
+
+List all keys, also the revoked ones, with their scopes and when they were last used.
+
+```bash
+orcher api-key list
+```
+
+### `api-key get`
+
+Show one key, with who created it and when it expires. It takes the ID from the list, not the key itself.
+
+```bash
+orcher api-key get <id>
+```
+
+### `api-key revoke`
+
+Stop a key. Everything that uses it is refused at once, and it can't be turned on again.
+
+```bash
+orcher api-key revoke <id> [--force]
+```
+
+`-f, --force` skips the confirmation prompt. A script needs it.
+
+---
+
 ## `orcher completion`
 
 Generate shell completion scripts.
