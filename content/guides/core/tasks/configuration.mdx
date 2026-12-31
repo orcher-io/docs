@@ -50,7 +50,7 @@ Plain numbers are seconds in Rust and Python, and milliseconds in TypeScript. In
 | Backoff coefficient | 2 | How much longer each wait is than the one before |
 | Maximum interval | 1 minute | The longest wait |
 
-With the settings above, the waits are 1, 2, 4 and 8 seconds. (Before engine 0.8.0, they were twice as long.) The engine looks for due retries every few seconds, so an attempt can start a little later than that.
+With the settings above, the waits are 1, 2, 4 and 8 seconds. (Before engine 0.8.0, they were twice as long.) Engine 0.8.1 and earlier look for due retries once a second, so an attempt can start about a second later than that.
 
 ### Errors that aren't retried
 

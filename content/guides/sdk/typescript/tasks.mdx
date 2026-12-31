@@ -20,6 +20,8 @@ There are two ways to define tasks, and both give the same kind of `TaskReferenc
 
 ## Functional Tasks
 
+The SDK's names on this page are in the package `@orcher/sdk`, for example `import { task, type TaskContext } from '@orcher/sdk'`.
+
 <$CodeSample path="typescript/src/tasks/functional.ts" region="basic" />
 
 `task()` returns a typed reference: `sendEmail` is a
@@ -85,7 +87,7 @@ Workflows get no injection: they must be deterministic, so services belong in ta
 ## Retry Policy
 
 When an attempt throws, the engine schedules another after a backoff, until the policy runs out
-of attempts. Then the task fails, and `ctx.executeTask()` throws in the workflow.
+of attempts. Then the task fails, and `ctx.executeTask()` throws in the workflow. On engine 0.8.1 and earlier, an attempt can start [about a second later](/guides/core/tasks/configuration#retries) than the wait says.
 
 <$CodeSample path="typescript/src/tasks/functional.ts" region="options" />
 

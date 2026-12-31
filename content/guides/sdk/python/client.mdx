@@ -11,6 +11,8 @@ The `Client` talks to the engine over gRPC. Use it from any process (a web handl
 
 ## Connecting
 
+The SDK's names on this page are in the package `orcher`, for example `from orcher import Client, ClientConfig, ErrorCode, WorkflowError, WorkflowIdReusePolicy`.
+
 <$CodeSample path="python/client/connect.py" region="connect" />
 
 `async with` connects and closes the connection for you. Without it, call `connect()` before the first request and `close()` when done:
@@ -85,11 +87,11 @@ Pass `cron_schedule="0 9 * * *"` to `start_workflow` to run a workflow every day
 
 ### Duplicate starts
 
-A workflow id names at most one open run. Starting a workflow whose id belongs to a run that's still open raises `WorkflowError` with the code `ErrorCode.WORKFLOW_ALREADY_EXISTS`, and its `run_id` names the run in the way. That makes the id an idempotency key for starts: a retried request starts nothing new, and can attach to the existing run instead:
+A workflow id names at most one open run. Starting a workflow whose id belongs to a run that's still open raises `WorkflowError` with the code `ErrorCode.WORKFLOW_ALREADY_EXISTS`, and its `run_id` names the run in the way. With `REJECT_DUPLICATE`, a run that has ended counts too. That makes the id an idempotency key for starts: a repeated request starts nothing new, and can attach to the existing run instead:
 
 <$CodeSample path="python/client/start.py" region="reuse" />
 
-`id_reuse_policy` decides what happens once the previous run with that id has closed:
+Without that policy, the same id starts a second run once the first has ended, and its tasks run again. `id_reuse_policy` decides what happens then:
 
 | `WorkflowIdReusePolicy` | A new run may start when |
 |---|---|
