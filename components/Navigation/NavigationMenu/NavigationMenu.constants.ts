@@ -704,6 +704,9 @@ export const operations: NavMenuConstant = {
           url: '/guides/deployment/kubernetes',
           items: [
             { name: 'Overview', url: '/guides/deployment/kubernetes' },
+            { name: 'Install with Helm', url: '/guides/deployment/kubernetes/helm' },
+            { name: 'Helm Values', url: '/guides/deployment/kubernetes/helm-values' },
+            { name: 'PostgreSQL', url: '/guides/deployment/kubernetes/postgres' },
             { name: 'Manifests', url: '/guides/deployment/kubernetes/manifests' },
             { name: 'Autoscaling', url: '/guides/deployment/kubernetes/autoscaling' },
             { name: 'Production', url: '/guides/deployment/kubernetes/production' },
