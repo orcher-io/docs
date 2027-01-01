@@ -68,7 +68,7 @@ Before engine 0.8.0, tasks without a retry policy in Python and TypeScript never
 | Queue timeout | None | How long the task may wait for a worker to start it. You set it on the call. |
 | Heartbeat timeout | 30 seconds | How long an attempt may go without a heartbeat. The worker sends these by itself. |
 
-An attempt that passes a limit counts as failed, and the task is tried again while attempts remain. 
+An attempt that passes a limit counts as failed, and the task is tried again while attempts remain.
 
 From engine 0.8.2, an attempt is ended within moments of its timeout. Older engines took up to 10 seconds longer, so an attempt that finished a little late often still counted. Now it doesn't, and the task runs again. So give each task a timeout well above its longest expected run. The heartbeat timeout still has a few seconds of grace.
 
