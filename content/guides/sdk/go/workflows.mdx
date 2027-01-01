@@ -140,7 +140,7 @@ A workflow that returns `ErrWorkflowCanceled`, wrapped or not, ends as cancelled
 <$CodeSample path="go/workflows/workflows.go" region="queries" />
 
 - A **query** reads. Clients ask it with `handle.Query(ctx, GetStatus, struct{}{})`, and get a `string` back here.
-- An **update** changes the workflow's state, and its answer goes back to the client that asked. It runs again on every replay.
+- An **update** changes the workflow's state, and its answer goes back to the client that asked. It runs again on every replay. To refuse one, return an error before you change anything: the client gets an error with your message, and the workflow goes on. [Refuse a change](/guides/core/state-management#refuse-a-change) has an example.
 - Neither can call tasks or wait. To start work from an update, set state or send an event that the workflow waits for.
 
 To answer from the workflow's own variables, define the query with no function and register one inside the workflow. `ctx.RegisterUpdateHandler` does the same for updates:

@@ -166,6 +166,8 @@ An update handler receives arguments from a client and returns a result to it:
 
 What the handler changes in the workflow's state is kept, also when the workflow is replayed later.
 
+To refuse an update, raise an exception before you change anything. `handle.update` then raises an error with your message, and the workflow goes on. [Refuse a change](/guides/core/state-management#refuse-a-change) has an example.
+
 ---
 
 ## Time and randomness
