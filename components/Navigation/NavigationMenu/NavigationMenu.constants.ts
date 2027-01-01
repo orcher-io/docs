@@ -511,6 +511,7 @@ export const sdkDocumentation: NavMenuConstant = {
             { name: 'Actors', url: '/guides/sdk/rust/actors' },
             { name: 'Testing', url: '/guides/sdk/rust/testing' },
             { name: 'Patterns', url: '/guides/sdk/rust/patterns' },
+            { name: 'Logs, Metrics and Traces', url: '/guides/sdk/rust/observability' },
           ],
         },
         {
