@@ -99,6 +99,8 @@ of attempts. Then the task fails, and `ctx.executeTask()` throws in the workflow
 | `maxInterval` | `60000` | The longest wait between attempts, in milliseconds |
 | `nonRetryableErrorTypes` | `[]` | Error types that fail the task at once |
 
+To change the policy for one call, chain [`.retryPolicy(...)`](/guides/sdk/typescript/workflows#per-call-options) onto it in the workflow.
+
 The engine works in whole seconds, so intervals below a second are rounded down. A task with no
 `retryPolicy` gets the values of this table. `ctx.attempt()` in the task counts attempts from 1.
 
