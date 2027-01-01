@@ -50,6 +50,7 @@ content/guides/sdk/rust/sessions.mdx
 content/guides/sdk/rust/actors.mdx
 content/guides/sdk/rust/testing.mdx
 content/guides/sdk/rust/patterns.mdx
+content/guides/sdk/rust/observability.mdx
 content/guides/sdk/typescript/actors.mdx
 content/guides/sdk/typescript/client.mdx
 content/guides/sdk/typescript/index.mdx
