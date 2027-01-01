@@ -71,7 +71,7 @@ The worker and a client built from them:
 
 A project made before CLI 0.2.3 reads `ORCHER_SERVER` instead. Change the name in its settings file.
 
-These names are the project's choice, read by the code above, and not something the SDKs look up on their own. The one exception is the Python SDK, whose client and worker builder read `ORCHER_API_KEY` themselves when no key is passed.
+These names are read by the code above. Some SDKs also read them on their own, for what the code doesn't set. [Go](/guides/sdk/go/worker#from-the-environment) from version 0.2.4, [Rust](/guides/sdk/rust/worker#from-the-environment) from 0.23.0 and [Java](/guides/sdk/java/worker#from-the-environment) from 0.2.1 read the first three. Python reads only `ORCHER_API_KEY`.
 
 ### Share one engine
 

@@ -295,6 +295,35 @@ var Lottery = orcher.Workflow("lottery",
 
 // [end:deterministic]
 
+// [start:elapsed]
+type Claim struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+}
+
+// The customer has 14 days to send all three documents.
+var CollectDocuments = orcher.Workflow("collect_documents",
+	func(ctx *orcher.WorkflowContext, claim Claim) (string, error) {
+		const deadline = 14 * 24 * time.Hour
+
+		for received := 0; received < 3; received++ {
+			left := deadline - ctx.Time().Elapsed()
+			if left <= 0 {
+				return "closed", nil
+			}
+			_, arrived, err := ctx.WaitForEventWithTimeout[string]("document", left)
+			if err != nil {
+				return "", err
+			}
+			if !arrived {
+				return "closed", nil
+			}
+		}
+		return "complete", nil
+	})
+
+// [end:elapsed]
+
 // [start:logging]
 var Logged = orcher.Workflow("logged",
 	func(ctx *orcher.WorkflowContext, email string) (bool, error) {

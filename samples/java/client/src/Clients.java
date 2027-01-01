@@ -16,6 +16,7 @@ import io.orcher.Task;
 import io.orcher.TaskContext;
 import io.orcher.TlsConfig;
 import io.orcher.Update;
+import io.orcher.UpdateOptions;
 import io.orcher.Worker;
 import io.orcher.Workflow;
 import io.orcher.WorkflowContext;
@@ -58,12 +59,20 @@ public class Clients {
         return true;
     }
 
+    // [start:environment]
+    static Client connectFromEnvironment() {
+        // ORCHER_SERVER_URL, ORCHER_NAMESPACE and ORCHER_API_KEY say where to connect.
+        return Client.builder().build();
+    }
+
+    // [end:environment]
+
     // [start:connect]
     static Client connect() {
         return Client.builder()
                 .serverUrl("https://orcher.example.com")
                 .namespace("production")
-                .apiKey(System.getenv("ORCHER_API_KEY"))
+                .apiKey(System.getenv("PRODUCTION_ORCHER_KEY"))
                 .build();
     }
 
@@ -164,6 +173,16 @@ public class Clients {
     }
 
     // [end:handle]
+
+    // [start:update-id]
+    /** Called once for each request that reaches one of your servers. */
+    static boolean changeAddressOnce(Client client, String requestId, String address) {
+        var handle = client.getWorkflowHandle(String.class, "order-42");
+        return handle.update(
+                Clients::changeAddress, address, UpdateOptions.defaults().updateId(requestId));
+    }
+
+    // [end:update-id]
 
     // [start:deadline]
     static String waitBriefly(WorkflowHandle<String> handle) {

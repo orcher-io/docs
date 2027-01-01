@@ -30,9 +30,10 @@ To run several workers in one program, name the classes whose definitions each o
 | Builder method | Default | Description |
 |----------------|---------|-------------|
 | `taskQueue(name)` | Required | The queue the worker takes its work from |
-| `serverUrl(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
-| `namespace(name)` | `default` | The namespace whose work it runs |
-| `apiKey(key)` | None | Sent with every call, and [over `http` only to this machine](/guides/sdk/java/client#connecting) |
+| `serverUrl(url)` | `ORCHER_SERVER_URL`, else `http://localhost:50051` | Where the engine is, with the scheme |
+| `namespace(name)` | `ORCHER_NAMESPACE`, else `default` | The namespace whose work it runs |
+| `apiKey(key)` | `ORCHER_API_KEY` | Sent with every call, and [over `http` only to this machine](/guides/sdk/java/client#connecting) |
+| `noApiKey()` | | Sends no key, even when `ORCHER_API_KEY` is set |
 | `organizationId(id)` | None | The organization, for an engine that serves several |
 | `tls(config)` | From the URL | Certificates, as for the [client](/guides/sdk/java/client#tls-and-mutual-tls) |
 | `versionId(id)` | `ORCHER_VERSION_ID` | The release this code belongs to ([below](#versioning-releases)) |
@@ -42,7 +43,7 @@ To run several workers in one program, name the classes whose definitions each o
 | `maxConcurrentActorOperations(n)` | 100 | Actor operations run at once |
 | `workflowPollerCount(n)`, `taskPollerCount(n)`, `actorPollerCount(n)` | 4 each | Requests for work held open at once |
 | `maxSessions(n)` | 10 | [Sessions](/guides/sdk/java/sessions) held at once |
-| `maxLiveRuns(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
+| `maxLiveRuns(n)` | `ORCHER_MAX_LIVE_RUNS`, else 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
 | `shutdownGraceTime(duration)` | 30 seconds | How long a stopping worker lets running work finish |
 | `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded; must match the [client](/guides/sdk/java/client#payload-encryption) |
 | `jsonMapper(mapper)` | The SDK's | The Jackson 3 mapper that reads and writes payloads; must match the client |
@@ -50,6 +51,26 @@ To run several workers in one program, name the classes whose definitions each o
 | `interceptor(interceptor)` / `plugin(plugin)` | None | [Below](#interceptors) |
 
 <$CodeSample path="java/worker/src/Workers.java" region="tuning" />
+
+### From the environment
+
+A worker reads these variables for what its code doesn't set. A blank variable counts as not set:
+
+| Variable | Builder method | Without it |
+|----------|----------------|------------|
+| `ORCHER_SERVER_URL` | `serverUrl` | `http://localhost:50051` |
+| `ORCHER_NAMESPACE` | `namespace` | `default` |
+| `ORCHER_API_KEY` | `apiKey` | No key |
+| `ORCHER_MAX_LIVE_RUNS` | `maxLiveRuns` | 0 |
+| `ORCHER_VERSION_ID` | `versionId` | None |
+
+So the same program runs on a laptop and in production, and only the variables differ. A value in the code always wins. A worker that connects to a second engine, one without keys, needs `noApiKey()` while `ORCHER_API_KEY` is set.
+
+<Admonition type="note" title="New in Java SDK 0.2.1">
+
+Older versions read only the last one. Before you upgrade, look at the variables of your deployment: a name that is already set there now takes effect. With an `ORCHER_API_KEY` and an `http://` address on another machine, the worker [refuses to connect](/guides/sdk/java/client#connecting).
+
+</Admonition>
 
 ### Logs
 

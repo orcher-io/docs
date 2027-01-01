@@ -264,6 +264,25 @@ public class Workflows {
 
     // [end:deterministic]
 
+    // [start:elapsed]
+    public record Claim(String id, String email) {}
+
+    /** The customer has 14 days to send all three documents. */
+    @Workflow
+    static String collectDocuments(WorkflowContext ctx, Claim claim) {
+        var deadline = Duration.ofDays(14);
+        for (int received = 0; received < 3; received++) {
+            Duration left = deadline.minus(ctx.time().elapsed());
+            if (!left.isPositive()
+                    || ctx.waitForEventWithTimeout("document", String.class, left).isEmpty()) {
+                return "closed";
+            }
+        }
+        return "complete";
+    }
+
+    // [end:elapsed]
+
     // [start:logging]
     @Workflow
     static void logged(WorkflowContext ctx, String email) {
