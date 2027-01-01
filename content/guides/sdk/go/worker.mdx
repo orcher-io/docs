@@ -32,9 +32,10 @@ To run several workers in one program, say what each of them runs:
 | Builder method | Default | Description |
 |----------------|---------|-------------|
 | `TaskQueue(name)` | Required | The queue the worker takes its work from |
-| `ServerURL(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
-| `Namespace(name)` | `default` | The namespace whose work it runs |
-| `APIKey(key)` | None | Sent with every call, and [over `http` only to this machine](/guides/sdk/go/client) |
+| `ServerURL(url)` | `ORCHER_SERVER_URL`, else `http://localhost:50051` | Where the engine is, with the scheme |
+| `Namespace(name)` | `ORCHER_NAMESPACE`, else `default` | The namespace whose work it runs |
+| `APIKey(key)` | `ORCHER_API_KEY` | Sent with every call, and [over `http` only to this machine](/guides/sdk/go/client) |
+| `NoAPIKey()` | | Sends no key, even when `ORCHER_API_KEY` is set |
 | `OrganizationID(id)` | None | The organization, for an engine that serves several |
 | `TLS(config)` | From the URL | Certificates, as for the [client](/guides/sdk/go/client#tls-and-mutual-tls) |
 | `VersionID(id)` | `ORCHER_VERSION_ID` | The release this code belongs to ([below](#versioning-releases)) |
@@ -44,13 +45,33 @@ To run several workers in one program, say what each of them runs:
 | `MaxConcurrentActorOperations(n)` | 100 | Actor operations run at once |
 | `WorkflowPollerCount(n)`, `TaskPollerCount(n)`, `ActorPollerCount(n)` | 4 each | Requests for work held open at once |
 | `MaxSessions(n)` | 10 | [Sessions](/guides/sdk/go/sessions) held at once |
-| `MaxLiveRuns(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
+| `MaxLiveRuns(n)` | `ORCHER_MAX_LIVE_RUNS`, else 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
 | `ShutdownGraceTime(d)` | 30 seconds | How long a stopping worker lets running work finish |
 | `Encryption(encryption)` / `Compression(compression)` | None | How payloads are encoded; must match the [client](/guides/sdk/go/client#payload-encryption) |
 | `Logger(logger)` | `slog.Default()` | Where the worker logs |
 | `Interceptor(interceptor)` / `Plugin(plugin)` | None | [Below](#interceptors) |
 
 <$CodeSample path="go/worker/options.go" region="tuning" />
+
+### From the environment
+
+A worker reads these variables for what its code doesn't set. A blank variable counts as not set:
+
+| Variable | Builder method | Without it |
+|----------|----------------|------------|
+| `ORCHER_SERVER_URL` | `ServerURL` | `http://localhost:50051` |
+| `ORCHER_NAMESPACE` | `Namespace` | `default` |
+| `ORCHER_API_KEY` | `APIKey` | No key |
+| `ORCHER_MAX_LIVE_RUNS` | `MaxLiveRuns` | 0 |
+| `ORCHER_VERSION_ID` | `VersionID` | None |
+
+So the same program runs on a laptop and in production, and only the variables differ. A value in the code always wins. A worker that connects to a second engine, one without keys, needs `NoAPIKey()` while `ORCHER_API_KEY` is set.
+
+<Admonition type="note" title="New in Go SDK 0.2.4">
+
+Older versions read only the last one. Before you upgrade, look at the variables of your deployment: a name that is already set there now takes effect. With an `ORCHER_API_KEY` and an `http://` address on another machine, the worker [refuses to connect](/guides/sdk/go/client).
+
+</Admonition>
 
 ### Keeping runs in memory
 

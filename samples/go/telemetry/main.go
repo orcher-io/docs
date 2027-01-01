@@ -103,6 +103,38 @@ var someRuns = orcherotel.NewTracingInterceptor(orcherotel.TracingOptions{
 
 // [end:sampling]
 
+// [start:engine-calls]
+// logEngineCalls writes a line for each engine method whose calls failed in the
+// last minute.
+func logEngineCalls(ctx context.Context, worker *orcher.Worker) {
+	every := time.NewTicker(time.Minute)
+	defer every.Stop()
+	before := map[string]uint64{}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-every.C:
+		}
+		measured := worker.WireMetrics()
+		if measured == nil {
+			continue // The worker hasn't started yet.
+		}
+		for method, stats := range measured.Methods {
+			failed := stats.TransportErrors // The engine didn't answer.
+			for _, refused := range stats.StatusErrors {
+				failed += refused
+			}
+			if failed > before[method] {
+				slog.Warn("calls to the engine failed", "method", method, "failed", failed-before[method])
+			}
+			before[method] = failed
+		}
+	}
+}
+
+// [end:engine-calls]
+
 // [start:tasks]
 type Order struct {
 	ID      string `json:"id"`

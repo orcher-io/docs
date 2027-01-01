@@ -4,6 +4,7 @@ package shop;
 import io.orcher.Client;
 import io.orcher.ClientException;
 import io.orcher.Compression;
+import io.orcher.CreateNamespaceOptions;
 import io.orcher.Encryption;
 import io.orcher.ErrorCode;
 import io.orcher.ListWorkflowsOptions;
@@ -228,6 +229,24 @@ public class Clients {
 
     // [end:list]
 
+    // [start:namespaces]
+    static void addCustomer(Client client, String customer, String email) {
+        // Orders of this customer stay readable for 90 days after they end.
+        client.createNamespace(
+                customer,
+                90,
+                CreateNamespaceOptions.defaults()
+                        .description("Orders of " + customer)
+                        .ownerEmail(email));
+    }
+
+    static void closeAccount(Client client, String customer) {
+        // No new orders. Those that are open go on to their end.
+        client.deprecateNamespace(customer);
+    }
+
+    // [end:namespaces]
+
     // [start:errors]
     static String explain(WorkflowHandle<String> handle) {
         try {
@@ -263,6 +282,19 @@ public class Clients {
     }
 
     // [end:rotation]
+
+    // [start:reject]
+    static Client strictClient(byte[] key) {
+        var encryption = Encryption.withKey(key).rejectUnencrypted();
+        return Client.builder().encryption(encryption).build();
+    }
+
+    static Worker strictWorker(byte[] key) {
+        var encryption = Encryption.withKey(key).rejectUnencrypted();
+        return Worker.builder().taskQueue("orders").encryption(encryption).build();
+    }
+
+    // [end:reject]
 
     // [start:compression]
     static Client compressedClient(Encryption encryption) {

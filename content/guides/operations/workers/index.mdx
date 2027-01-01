@@ -25,7 +25,7 @@ A task that was cut off runs again from its start. If it charges a card, that ma
 
 <Admonition type="note" title="A stopped worker can cause a repeat too">
 
-With Python SDK 0.7 and Java SDK 0.1, a worker that is asked to stop can lose the result of a task that it finished while stopping. The engine then runs that task again, about 40 seconds later. So make tasks safe to run twice, even if your workers never crash.
+With Python SDK 0.7, a worker that is asked to stop can lose the result of a task that it finished while stopping. The engine then runs that task again, about 40 seconds later. So make tasks safe to run twice, even if your workers never crash.
 
 </Admonition>
 
