@@ -10,7 +10,7 @@ here as a real source file and is compiled against the **published** SDKs by
 | TypeScript | `@orcher/sdk` 0.5 (npm)                  | `tsc --noEmit` over `typescript/`     |
 | Python     | `orcher-sdk` 0.5 (PyPI)                  | `compileall` + `mypy --strict` per `python/<topic>/` |
 | Go         | `github.com/orcher-io/sdk-go` 0.1        | `gofmt`, `go vet` and `go test` over the `go/` module |
-| Java       | `io.orcher:orcher-sdk` 0.1 (Maven Central) | `mvn test` over `java/`, warnings are errors |
+| Java       | `io.orcher:orcher-sdk` 0.2 (Maven Central) | `mvn test` over `java/`, warnings are errors |
 | CLI        | `orcher` (the CLI on `PATH`, or `$ORCHER_CLI`) | every `orcher ...` line in a shell block must be a real subcommand with real flags |
 
 ## Adding a sample to a page
@@ -127,8 +127,14 @@ space; the Rust target is the big one. `rust/Cargo.lock` and
 `typescript/package-lock.json` are committed so the check is reproducible;
 bump the SDK versions deliberately (`cargo update -p orcher-sdk`,
 `npm install @orcher/sdk@latest`, `requirements.txt`,
-`go get github.com/orcher-io/sdk-go@latest`, `orcher.version` in `java/pom.xml`
-and in the steps of the Java guide's overview and testing pages).
+`go get github.com/orcher-io/sdk-go@latest`, `orcher.version` in `java/pom.xml`).
+
+The guides take the current versions from these files, and the engine's version
+from `scripts/rest-endpoints.txt` (moved with
+`node scripts/check-endpoints.mjs --update vX.Y.Z`). In a guide, write
+`{{version:engine}}`, `{{version:rust}}` or `{{version:rust:minor}}` where the
+text means "the current version", and the number itself where it is about one
+release. `lib/versions.mjs` lists the names.
 
 `typescript/` is an npm project, not part of the site's pnpm workspace, and
 its `.npmrc` pins the `@orcher` scope to the public npm registry so the check

@@ -107,3 +107,35 @@ async fn limited() -> Result<Worker> {
         .await
 }
 // [end:limits]
+
+// [start:interceptor]
+use orcher_sdk::interceptor::{
+    InterceptorContext, InterceptorHook, LoggingInterceptor, OperationType,
+};
+
+struct SlowTasks;
+
+impl InterceptorHook for SlowTasks {
+    fn name(&self) -> &str {
+        "slow-tasks"
+    }
+
+    fn after_execution(&self, ctx: &InterceptorContext, duration_ms: u64) {
+        if ctx.operation_type == OperationType::Task && duration_ms > 10_000 {
+            let workflow = ctx.metadata.get("workflow_id").map_or("", String::as_str);
+            eprintln!("{} took {duration_ms} ms in {workflow}", ctx.operation_name);
+        }
+    }
+}
+
+#[allow(dead_code)]
+async fn watched() -> Result<Worker> {
+    Worker::builder()
+        .server_url("http://localhost:50051")
+        .task_queue("orders")
+        .interceptor(LoggingInterceptor::new())
+        .interceptor(SlowTasks)
+        .build()
+        .await
+}
+// [end:interceptor]

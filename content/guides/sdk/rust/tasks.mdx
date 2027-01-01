@@ -20,7 +20,7 @@ There are two ways to define tasks:
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="standalone" />
 
-A task function is `async`, takes `TaskContext` first and exactly one input after it, and returns `orcher_sdk::Result<T>`. Use a struct for several values and `()` for none. The macro keeps the function body as `<name>_impl` and generates a constant with the function's name, which workflows pass to `execute_task`:
+A task function is `async`, takes `TaskContext` first and exactly one input after it, and returns `orcher_sdk::Result<T>`. Use a struct for several values and `()` for none. A struct needs `#[derive(Serialize, Deserialize)]`: both names come with the prelude, and the derive needs `serde` in `Cargo.toml` too ([Installation](/guides/sdk/rust#installation)). The macro keeps the function body as `<name>_impl` and generates a constant with the function's name, which workflows pass to `execute_task`:
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="call" />
 
@@ -30,13 +30,13 @@ A task function is `async`, takes `TaskContext` first and exactly one input afte
 |-----------|---------|--------|
 | `name` | Function name | The name the task is registered and scheduled under. |
 | `retry` | | Maximum attempts **in all**, including the first, with exponential backoff: 1 s, doubling, at most 60 s between attempts. `retry = 1` means no retries. |
-| `retry_policy(max_attempts, initial_interval, max_interval, backoff_coefficient)` | 3, 1, 60, 2.0 | The full policy, intervals in seconds. Takes precedence over `retry`. |
+| `retry_policy(max_attempts, initial_interval, max_interval, backoff_coefficient)` | 3, 1, 60, 2.0 | The full policy, intervals in seconds. A coefficient of 1.0 keeps the wait the same. Takes precedence over `retry`. |
 | `non_retryable_errors = ["Type", ...]` | | Error types that fail the task at once ([Non-retryable errors](#non-retryable-errors)). |
 | `timeout` / `timeout_mins` | 300 s | Limit on one attempt, in seconds or minutes. |
 | `heartbeat_timeout` | 30 s | Seconds without a heartbeat before the attempt is considered lost. The worker sends them by itself. Must be less than `timeout`. |
 | `priority` | 0 | Tasks with a higher priority leave the queue first. |
 
-A task with no retry attributes gets 3 attempts with the default backoff.
+A task with no retry attributes gets 3 attempts with the default backoff. On engine 0.8.1 and earlier, an attempt can start [about a second later](/guides/core/tasks/configuration#retries) than the wait says.
 
 `description`, `version`, `task_queue`, `max_concurrent`, `rate_limit`, `resources(...)` and `memory` have no effect. The compiler warns about each one and says what to use instead. `namespace` is a compile error: a task runs in the namespace of its worker. A task always runs on the task queue of the workflow that schedules it, or of its [session](/guides/sdk/rust/sessions).
 
@@ -52,9 +52,9 @@ Retry policies and timeouts are looked up by task name on the worker that runs t
 
 - `TaskError::application(error_type, message)` fails the attempt under `error_type`. It is retried unless the task's `non_retryable_errors` lists that type.
 - `TaskError::non_retryable(error_type, message)` is never retried, whatever the policy says.
-- Any other error fails the attempt and is retried while attempts remain.
+- Any other error fails the attempt and is retried while attempts remain. For an ordinary failure, return `Error::Other(message)`, with the message as a `String`. `Error` comes with the prelude.
 
-`TaskError` is in `orcher_sdk::error`, not the prelude. When the last attempt fails, the workflow receives `WorkflowError::TaskFailed` with the number of attempts made ([Handling Failures](/guides/sdk/rust/workflows#handling-failures)).
+`TaskError` comes with the prelude, from SDK 0.22.0. When the last attempt fails, the workflow receives `WorkflowError::TaskFailed` with the number of attempts made ([Handling Failures](/guides/sdk/rust/workflows#handling-failures)).
 
 ### Errors from other libraries
 
@@ -106,7 +106,7 @@ Or race the work against it:
 
 ## Attempts
 
-`ctx.attempt()` is the attempt number, starting at 1. `ctx.is_retry()` is true from the second attempt on.
+`ctx.attempt()` is the attempt number, an `i32` starting at 1. `ctx.is_retry()` is true from the second attempt on.
 
 <$CodeSample path="rust/sdk-tasks/src/lib.rs" region="attempts" />
 

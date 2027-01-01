@@ -30,7 +30,6 @@ async fn call_provider(prompt: &str) -> Result<Reply> {
 }
 
 // [start:task]
-use orcher_sdk::error::TaskError;
 use std::time::Duration;
 
 #[task]

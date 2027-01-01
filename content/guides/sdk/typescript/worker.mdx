@@ -49,7 +49,8 @@ worker could not start polling. The worker then runs until `shutdown()`.
 | `maxLiveRuns` | `0` | Runs whose code stays in memory while they wait; see [below](#keeping-runs-in-memory) |
 | `pressureLimits` | none | Take no new work above these limits; see [below](#limits-on-memory-and-cpu) |
 | `encryption` / `compression` | none | Encrypt or compress every payload; must match the client. See [Payload Encryption](/guides/security/payload-encryption) |
-| `logger` | console | An object with `debug`, `info`, `warn` and `error` methods |
+| `logger` | console | An object with `debug`, `info`, `warn` and `error` methods. From SDK 0.8.2 the lines of the SDK's core go to it too |
+| `interceptors` | none | Code that wraps everything the worker runs; see [below](#interceptors) |
 
 The builder has a setter for each option except `apiKey`, `tls`, `maxConcurrentActorOperations`
 and `actorPollerCount`. To use those, pass options to the constructor.
@@ -131,6 +132,24 @@ must point the patterns at its output, and replace the exclude list, which skips
 <$CodeSample path="typescript/src/worker/options.ts" region="auto-discover-dist" />
 
 Auto-discovery is a builder option only. With the constructor, import your modules yourself.
+
+---
+
+## Interceptors
+
+An interceptor wraps what the worker runs, for logging, metrics or access checks. This needs SDK 0.8.2 or later. A ready-made one logs when each workflow, attempt of a task and actor operation starts and ends:
+
+<$CodeSample path="typescript/src/worker/interceptors.ts" region="logging" />
+
+To write your own, set the functions you need. One that you leave out wraps nothing:
+
+<$CodeSample path="typescript/src/worker/interceptors.ts" region="custom" />
+
+- `task` wraps each attempt of a task, `workflow` a workflow's function, and `operation` an operation on an actor.
+- The first interceptor added is outermost.
+- Return what `next` returns, and throw what it throws. If you catch the error of a task and return normally, the task counts as completed.
+- `workflow` runs again on every replay, so it must be as deterministic as a workflow. Use `ctx.isReplaying()` to log or count something once.
+- In `workflow`, `next` also throws while the run waits for a step. `workflowOutcome(ctx, error)` tells you how the run ended, and gives `undefined` when it only waits.
 
 ---
 

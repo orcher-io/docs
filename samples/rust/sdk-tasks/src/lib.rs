@@ -4,7 +4,6 @@
 // [start:retry-policy]
 use orcher_sdk::prelude::*;
 // [end:standalone]
-use orcher_sdk::error::TaskError;
 // [end:retry-policy]
 // [start:standalone]
 

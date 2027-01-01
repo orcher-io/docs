@@ -18,7 +18,7 @@ The Orcher Rust SDK is the `orcher-sdk` crate. Workflows are async functions mar
 
 ```toml
 [dependencies]
-orcher-sdk = "0.21"
+orcher-sdk = "{{version:rust:minor}}"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 ```
@@ -33,6 +33,7 @@ The SDK is built on Tokio and needs a Tokio runtime. A worker spends most of its
 | `auto-register` | The `#[workflow]`, `#[task]`, `#[tasks]`, `#[actor]` and `#[operations]` macros, and registration of what they define when a worker is built | Yes |
 | `derive` | `#[derive(Payload)]` | Yes |
 | `testing` | `orcher_sdk::testing`: run workflows in memory with mocked tasks | Yes |
+| `opentelemetry` | One OpenTelemetry trace for each workflow run ([Tracing](/guides/observability/tracing#rust)) | No |
 | `compression` | gzip helpers on `orcher_sdk::payload::Payload`. Client and worker gzip (`compression(Compression::Gzip)`) work without it | No |
 
 Turning off default features removes the macros, so keep `auto-register` unless you register handlers yourself.

@@ -13,7 +13,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 3. Update the schema with the new version's image:
 
    ```bash
-   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.8.0 orcher-migrate run
+   docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:{{version:engine}} orcher-migrate run
    ```
 
    The running engines keep working on the new schema.
@@ -24,7 +24,7 @@ All state is in PostgreSQL. To upgrade, you update its schema and then replace t
 4. Replace the engines one at a time. ([Not if you use actors](#if-you-use-actors) and come from an engine before 0.7.22.) Wait until each new one answers on `/health/ready` before you stop the next. With the [Kubernetes manifests](/guides/deployment/kubernetes/manifests), this does it:
 
    ```bash
-   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.8.0 -n orcher
+   kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:{{version:engine}} -n orcher
    kubectl rollout status deployment/orchestrator -n orcher
    ```
 
@@ -49,7 +49,7 @@ So in step 4, stop all the old engines first, and then start the new ones:
 ```bash
 kubectl scale deployment/orchestrator --replicas=0 -n orcher
 kubectl wait --for=delete pod -l app=orchestrator -n orcher --timeout=120s
-kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.8.0 -n orcher
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:{{version:engine}} -n orcher
 kubectl scale deployment/orchestrator --replicas=3 -n orcher
 ```
 
@@ -57,17 +57,34 @@ Until the new ones are ready, nobody can start a workflow or call an actor. Open
 
 ### If you use several databases
 
-Upgrade to 0.8.0 with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. An engine that starts with another list than its workflows were written with refuses to start. If you have ever added, removed or moved a database in the list, [read this first](/guides/operations/orchestrator/high-availability#the-list-only-grows). Once all engines are on 0.8.0, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
+Upgrade to {{version:engine}} with the same `ORCHER_SHARD_DATABASE_URLS` as before, and run `orcher-migrate run` with it, so that all databases get the new schema. Do it while all databases answer. An engine that starts with another list than its workflows were written with refuses to start. If you have ever added, removed or moved a database in the list, [read this first](/guides/operations/orchestrator/high-availability#the-list-only-grows). Once all engines are on {{version:engine}}, you can [add a database](/guides/operations/orchestrator/high-availability#add-a-database).
 
 ## Roll back
 
 Put the previous version of the engine back, and leave the schema as it is:
 
 ```bash
-kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.7.23 -n orcher
+kubectl set image deployment/orchestrator orchestrator=ghcr.io/orcher-io/orcher:0.8.0 -n orcher
 ```
 
-Engine 0.7.23 works on the schema of 0.8.0.
+Engine 0.8.0 works on the schema of 0.8.1.
+
+**Did you upgrade straight from 0.7.23?** You can go back to it too, with one check in between. Engines from 0.8.0 save a worker's answer before they apply it, and 0.7.23 can't read these saved answers. A workflow that still has one would wait until you upgrade again.
+
+1. Stop all engines:
+
+   ```bash
+   kubectl scale deployment/orchestrator --replicas=0 -n orcher
+   kubectl wait --for=delete pod -l app=orchestrator -n orcher --timeout=120s
+   ```
+
+2. Count the saved answers. With several databases, do it in each:
+
+   ```bash
+   psql "$DATABASE_URL" -c "SELECT count(*) FROM unfinished_completions"
+   ```
+
+3. If the count is 0, set the image to `0.7.23` and scale up again. If not, start 0.8.1 again, give it a minute while all databases answer, and go back to step 1.
 
 **Did you add a database?** Then don't go back to a version before 0.7.23. It would look for many workflows in the wrong database.
 

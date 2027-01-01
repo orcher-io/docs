@@ -13,6 +13,8 @@ That replay is why workflow code must be **deterministic**: given the same journ
 
 ## Defining a workflow
 
+The SDK's names on this page are in the package `orcher`, for example `from orcher import TaskError, WorkflowContext, workflow`.
+
 Decorate an `async` function whose first parameter is the `WorkflowContext`:
 
 <$CodeSample path="python/workflows/defining.py" region="function" />
@@ -124,7 +126,7 @@ An event is a named message sent to a running workflow. `wait_for_event` waits u
 
 <$CodeSample path="python/workflows/events.py" region="wait" />
 
-`wait_for_event_with_timeout` takes a `timedelta` and raises `TimeoutError` if the deadline comes first. The deadline is a durable timer, so it holds while no worker is running the workflow:
+`wait_for_event_with_timeout` takes a `timedelta` and raises Python's built-in `TimeoutError` if the deadline comes first. The deadline is a durable timer, so it holds while no worker is running the workflow:
 
 <$CodeSample path="python/workflows/events.py" region="timeout" />
 

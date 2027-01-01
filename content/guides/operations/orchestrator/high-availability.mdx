@@ -169,8 +169,11 @@ Put the old list back, and it starts. If a database only moves to another server
 
 We stopped one of three databases for 20 seconds, while 25 workflows a second started. The other two went on at their usual speed. When the third was back, its workflows went on too. All 1,500 completed, and no task ran twice.
 
-- **Some starts fail.** The workflow ID decides which database a workflow goes to. When that one is down, the start fails with `UNAVAILABLE`. Try again with the same ID until it's back.
-- **Repair it soon.** A workflow in a healthy database can need the missing one, for example to start a child workflow there. It is tried again every 10 seconds until the database is back. (Engine 0.7.23 tries without a pause, and after a few minutes the healthy databases slow down too.)
+- **Some starts fail.** The workflow ID decides which database a workflow goes to. When that one is down, the start fails with `UNAVAILABLE`, or with `INTERNAL` in the first second. Try again with the same ID until it's back.
+- **Repair it soon.** A workflow in a healthy database can need the missing one, for example to start a child workflow there. It is tried again every 10 seconds until the database is back. (Engine 0.7.23 tries without a pause, and after a few minutes the healthy databases slow down too. Before 0.8.1, a worker's place for such a workflow stays taken for up to 5 minutes, so workers can have less room for other work.)
+- **You can restart engines meanwhile.** An engine starts, reports ready and serves the databases that answer, as long as engines have run with the same list before. With a new list, it stops with a message until every database answers. This needs engine 0.8.1. Before, an engine that started during the outage stopped after about 30 seconds.
+
+  We restarted all three engines, one after the other, while the third database was down. Each was ready after 6 seconds.
 - **Get a message.** The engine stays ready, so `/health/ready` doesn't tell you. Use [the alert for several databases](/guides/observability/metrics/alerting#several-databases).
 
 ---

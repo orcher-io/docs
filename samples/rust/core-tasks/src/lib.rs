@@ -8,7 +8,6 @@ pub mod receipts;
 pub mod streams;
 
 // [start:define]
-use orcher_sdk::error::TaskError;
 use orcher_sdk::prelude::*;
 
 #[derive(Serialize, Deserialize)]

@@ -13,9 +13,11 @@ Tasks run **at least once**. A task's result is journaled once, and replaying th
 
 ## Defining a Task
 
+The SDK's classes on this page are in the package `io.orcher`, so `import io.orcher.*;` finds them all.
+
 <$CodeSample path="java/tasks/src/Tasks.java" region="define" />
 
-A task is a method marked `@Task`. It takes a `TaskContext` and at most one input, and may return a result. Use a record for several values. The input and result are encoded as JSON with Jackson.
+A task is a method marked `@Task`. It takes a `TaskContext` and at most one input, and may return a result. Use a record for several values. The input and result are encoded as JSON with Jackson 3 ([which package](/guides/sdk/java#jackson)).
 
 The engine knows the task by the method's name, or by the `name` you give the annotation. Names are unique within a program, and the compiler refuses a second one. The method can't be private or overloaded.
 
@@ -54,10 +56,12 @@ The options are read by the worker that runs the **workflow**, when it calls the
 | `maxAttempts` | 3 | Attempts in all. `RetryPolicy.UNLIMITED` retries for as long as it takes. |
 | `initialInterval` | 1 second | The wait before the first retry |
 | `maxInterval` | 1 minute | The longest wait between retries |
-| `backoffCoefficient` | 2 | Multiplies the wait after each retry |
+| `backoffCoefficient` | 2 | Multiplies the wait after each retry. 1 keeps the wait the same. |
 | `nonRetryableErrorTypes` | None | Types of `ApplicationException` that are never retried |
 
 `RetryPolicy` has the same settings for one call, such as `RetryPolicy.maxAttempts(10).initialInterval(Duration.ofSeconds(2))`.
+
+On engine 0.8.1 and earlier, an attempt can start [about a second later](/guides/core/tasks/configuration#retries) than the wait says.
 
 A task fails by throwing:
 

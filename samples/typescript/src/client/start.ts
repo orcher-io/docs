@@ -74,7 +74,9 @@ async function startOnce(client: Client, order: OrderInput): Promise<WorkflowHan
   } catch (err) {
     if (err instanceof WorkflowError && err.code === ExecutionErrorCode.WORKFLOW_ALREADY_EXISTS) {
       // details.runId names the run holding the id, when the server reports it.
-      return client.getWorkflowHandle<OrderOutput>({ workflowId, runId: err.details?.runId });
+      const handle = client.getWorkflowHandle<OrderOutput>(workflowId);
+      const runId = err.details?.runId;
+      return runId ? handle.forRun(runId) : handle;
     }
     throw err;
   }
