@@ -1,0 +1,208 @@
+---
+id: rust-observability
+title: Logs, Metrics and Traces
+description: Log what a Rust worker runs, count and time it, and follow one workflow run through all its tasks with OpenTelemetry
+sidebar_label: 'Logs, Metrics and Traces'
+---
+
+A Rust worker can report what it runs in three ways. Each is an [interceptor](/guides/sdk/rust/worker#interceptors) that you add to the worker, and your workflows and tasks stay as they are.
+
+| | What it answers | What to add |
+|-|-----------------|-------------|
+| **Logs** | What happened to this one run? | `LoggingInterceptor` |
+| **Metrics** | How many tasks fail, and how long do they take? | `otel::MetricsInterceptor` |
+| **Traces** | Where did this run spend its time? | `TracingInterceptor` |
+
+They are in `orcher_sdk::interceptor`, from SDK 0.23.0. Metrics and traces use [OpenTelemetry](https://opentelemetry.io) and need the feature `opentelemetry`, so a program that doesn't want them doesn't get their dependencies:
+
+```bash
+cargo add orcher-sdk --features opentelemetry
+```
+
+This page is about your workers. The engine has [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) of its own.
+
+---
+
+## Logs
+
+The SDK logs through the crate `tracing`, and prints nothing until your program installs a subscriber. This one writes each line as JSON:
+
+```bash
+cargo add tracing-subscriber --features env-filter,json
+```
+
+<$CodeSample path="rust/sdk-telemetry/src/main.rs" region="logging" />
+
+The interceptor writes a line when a workflow or an attempt of a task starts, and one when it ends. This is an attempt that failed, spread out to make it easier to read:
+
+```json
+{
+  "timestamp": "2027-01-01T00:51:03.391942Z",
+  "level": "ERROR",
+  "fields": {
+    "message": "Execution failed",
+    "operation": "task",
+    "id": "task-1",
+    "run": "01a2ceba-9200-7b53-a5b4-e6899f1b5c2c",
+    "name": "book_carrier",
+    "attempt": 1,
+    "duration": "0.013s",
+    "error": "Internal SDK error: the carrier answered 503 Service Unavailable"
+  },
+  "target": "orcher_sdk::interceptor::logging"
+}
+```
+
+- **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included. A run that is [ended from outside](#runs-that-are-ended-from-outside) has no line for its end.
+- **The `id` of a workflow's lines is its workflow ID**, and that of a task's lines is the task's own. Both have the run ID in `run`. So search for the workflow ID first, and then for the run ID that you find.
+- **Inputs and results are never logged**, because they can hold personal data.
+- **Error texts are written as they are**, in logs and in traces, also when the worker [encrypts its payloads](/guides/security/payload-encryption). Keep personal data out of the errors that your tasks return.
+
+For lines of your own, use `tracing::info!` and the like in a task. See [Follow One Run Through Your Logs](/guides/observability/logging).
+
+---
+
+## Set up OpenTelemetry
+
+Metrics and traces go to the OpenTelemetry providers of your program. If it has them already, go on to [the worker](#add-them-to-the-worker), but give the tracer provider the ID generator shown here. If not, install the crates:
+
+```bash
+cargo add opentelemetry opentelemetry_sdk opentelemetry-otlp tracing-opentelemetry
+```
+
+This sets them up, and sends everything to an OpenTelemetry collector:
+
+<$CodeSample path="rust/sdk-telemetry/src/main.rs" region="setup" />
+
+- **The address** of the collector comes from `OTEL_EXPORTER_OTLP_ENDPOINT`, such as `http://localhost:4318`, and the name of your service from `OTEL_SERVICE_NAME`.
+- **`RunIdGenerator`** lets the span of a workflow be the parent of the spans of its tasks. Without it they are still in one trace, but the viewer says that the parent is missing.
+- **Logs and spans have a filter each.** The spans of the SDK are `tracing` spans at the level `INFO`. One filter for both would drop them when you set `RUST_LOG=warn`.
+- **The versions must fit together.** SDK 0.23.0 uses version 0.33 of the `opentelemetry` crates and 0.34 of `tracing-opentelemetry`. With others, the program may not compile, or send nothing.
+
+### Add them to the worker
+
+<$CodeSample path="rust/sdk-telemetry/src/main.rs" region="worker" />
+
+- **Start OpenTelemetry first.** `MetricsInterceptor::new()` looks for it when you call it. If it isn't there yet, nothing is counted, and no error tells you.
+- **Stop it last.** It sends in batches, so the last traces and metrics are lost if the program ends before `telemetry.stop()` is done.
+
+`shutdown_signal()` waits for Ctrl+C or `SIGTERM`, as on the [Worker page](/guides/sdk/rust/worker#creating-and-running-a-worker).
+
+Traces arrive after a few seconds. Metrics are sent once a minute, so wait that long before you look for them, or set `OTEL_METRIC_EXPORT_INTERVAL=5000`, in milliseconds, while you try it.
+
+---
+
+## Traces
+
+A run is one trace, also when several workers did the work. These are its spans:
+
+| Span | When | Attributes |
+|------|------|------------|
+| `workflow.<type>` | One for the run, from its start to its end | `orcher.workflow.id`, `orcher.workflow.run_id`, `orcher.workflow.type`, `orcher.outcome` |
+| The name of the task | One for each attempt | `id`, `name`, `attempt`, `task_queue`, `namespace`, and `error` if it failed |
+| The type of the workflow | One each time a worker ran its code | The same |
+
+- **Find a run** by searching for its `orcher.workflow.id`.
+- **The span of the run is sent when the run ends.** Until then you see its tasks without it.
+- **Inputs and results** are not in the spans.
+
+### Runs that are ended from outside
+
+The worker reports the end of a run when the code of the workflow ends. A run that is terminated or reaches its time limit ends in the engine, and its code never does. So it has no span for the run and no line for its end in the logs, and it counts as started but not as completed or failed. The spans of its tasks are there. A run that is cancelled is reported, because its code runs to an end.
+
+### Spans of your own
+
+A task runs inside its span, so every `tracing` span that you open in it goes under it. To let the service you call add its spans too, send the trace along:
+
+```bash
+cargo add opentelemetry-http reqwest
+```
+
+<$CodeSample path="rust/sdk-telemetry/src/main.rs" region="tasks" />
+
+Open spans in tasks only. The code of a workflow is replayed, and would open them again each time.
+
+### Trace only some runs
+
+With many runs, trace a part of them. This traces one run in ten:
+
+<$CodeSample path="rust/sdk-telemetry/src/main.rs" region="sampling" />
+
+The sampler decides by the ID of the trace, which comes from the run. So every worker decides the same, and a run is traced completely or not at all. Don't wrap it in `Sampler::ParentBased`: that one would send the tasks of every run.
+
+---
+
+## Metrics
+
+The names all begin with `orcher.worker.`, so the first one is `orcher.worker.workflow.started`. The attributes begin with `orcher.`.
+
+| Metric | Type | Attributes |
+|--------|------|------------|
+| `workflow.started`, `workflow.completed`, `workflow.failed` | Counter | `workflow.type` |
+| `workflow.duration` | Histogram, seconds | `workflow.type`, `outcome` |
+| `task.started`, `task.completed`, `task.failed`, `task.retry` | Counter | `task.name` |
+| `task.duration` | Histogram, seconds | `task.name`, `outcome` |
+
+- **A workflow counts once per run**, and its duration includes its waits.
+- **A task counts once per attempt.** `task.retry` counts the attempts after the first.
+- **The outcome** is `completed`, `failed`, `cancelled` or `restarted_fresh`. The last two count as neither completed nor failed.
+- **IDs are never attributes**, because each would make a new time series. Use logs or traces to look at one run.
+
+Prometheus writes the names with underscores, and adds the unit and `_total`. These are the attempts of each task that failed, per second:
+
+```text
+sum by (orcher_task_name) (rate(orcher_worker_task_failed_total[5m]))
+```
+
+And this is the time that 95 of 100 successful attempts stay under. Without the outcome, attempts that fail quickly would pull it down:
+
+```text
+histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_duration_seconds_bucket{orcher_outcome="completed"}[5m])))
+```
+
+---
+
+## Use case: an order that is late
+
+A shop charges a card, books a carrier and sends a confirmation. One morning some customers get their confirmation much later than others. No run has failed, so no alarm went off.
+
+<$CodeSample path="rust/sdk-telemetry/src/main.rs" region="workflow" />
+
+**The metrics say which task it is.** `orcher.worker.task.retry` goes up for `book_carrier` and for no other task.
+
+**The trace says why.** Search for the workflow ID of one late order, `order-1042`. Without the short spans of the workflow's own code, it looks like this:
+
+```text
+workflow.fulfill_order               7.2 s
+├─ charge_card          attempt 1    0.0 s
+├─ book_carrier         attempt 1    0.0 s   failed
+│  └─ call_carrier                   0.0 s   503
+├─ book_carrier         attempt 2    0.0 s   failed
+│  └─ call_carrier                   0.0 s   503
+├─ book_carrier         attempt 3    3.0 s
+│  └─ call_carrier                   3.0 s
+└─ send_confirmation    attempt 1    0.0 s
+```
+
+The carrier refused two bookings and was slow to answer the third. Of the 7.2 seconds, 3 were the carrier's answer, and nearly all the others were the waits between the attempts. The shop's own code took almost none.
+
+**The carrier can look further.** The request had the ID of the trace in its `traceparent` header. If the carrier logs it, the shop can ask about exactly these three calls.
+
+### What can go wrong
+
+| What you see | Why | What to do |
+|--------------|-----|------------|
+| No traces and no metrics | The collector can't be reached | Check `OTEL_EXPORTER_OTLP_ENDPOINT`. The log says `OTLP export exhausted retries`. |
+| Nothing in the logs at all | The program has no `tracing` subscriber | Install one, as shown above |
+| Traces, but no metrics | The first minute isn't over, or the interceptor was made before OpenTelemetry was started | Wait, or set `OTEL_METRIC_EXPORT_INTERVAL`. Start OpenTelemetry before you build the worker. |
+| Only the span of the run, without its tasks | The filter on the layer for spans, or on the whole subscriber, is stricter than `INFO` | Give logs and spans a filter each |
+| The tasks of a run have a missing parent | The run is still open, was terminated or timed out, or the tracer provider has no `RunIdGenerator` | Look at the state of the run. If it completed, add the generator. |
+| The last spans before a deploy are missing | The program ended before they were sent | Stop the providers after `worker.run()` has returned |
+
+---
+
+## Next Steps
+
+- [Worker](/guides/sdk/rust/worker#interceptors): write an interceptor of your own
+- [Metrics of the engine](/guides/observability/metrics): how many runs are waiting, and for what
+- [Debugging Workflows](/guides/observability/debugging): what a run is waiting for, or why it failed

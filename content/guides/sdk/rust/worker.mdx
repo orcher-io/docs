@@ -85,11 +85,12 @@ TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the
 
 ## Interceptors
 
-An interceptor runs code when a workflow or a task starts and ends, for logs, metrics or alerts. Three are ready-made, in `orcher_sdk::interceptor`:
+An interceptor runs code when a workflow or a task starts and ends, for logs, metrics or alerts. These are ready-made, in `orcher_sdk::interceptor`. [Logs, Metrics and Traces](/guides/sdk/rust/observability) shows how to use them:
 
 - `LoggingInterceptor` logs each start and each end, with the outcome and the time it took. It needs a `tracing` subscriber, like [all logs of a Rust worker](/guides/local-development/debugging-workflows#worker-logs).
-- `MetricsInterceptor` counts and times them in memory. Its `snapshot()` gives you the numbers, in total and for each workflow type and task name.
-- `TracingInterceptor` opens a `tracing` span for each piece of work. With the crate's `opentelemetry` feature, a workflow run becomes [one trace](/guides/observability/tracing#rust).
+- `otel::MetricsInterceptor` counts and times them, and sends the numbers to OpenTelemetry. It needs the crate's `opentelemetry` feature and SDK 0.23.0.
+- `MetricsInterceptor` keeps the same numbers in memory. To read them, keep an `Arc` of it, add it with `shared_interceptor(metrics.clone())`, from SDK 0.23.0, and call `metrics.snapshot()`.
+- `TracingInterceptor` opens a `tracing` span for each piece of work. With the `opentelemetry` feature, a workflow run becomes [one trace](/guides/sdk/rust/observability#traces).
 
 To write your own, implement `InterceptorHook`. This one warns about slow tasks:
 
@@ -134,4 +135,5 @@ To keep some work apart, for example GPU tasks, run it from workflows started on
 
 - [Workflows](/guides/sdk/rust/workflows): the workflow context
 - [Tasks](/guides/sdk/rust/tasks): retries, heartbeats and cancellation
+- [Logs, Metrics and Traces](/guides/sdk/rust/observability): see what your workers do
 - [Workers](/guides/operations/workers): running workers in operation

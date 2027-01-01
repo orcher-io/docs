@@ -12,6 +12,7 @@ members = [
     "core-tasks",
     "core-workflows",
     "sdk-worker",
+    "sdk-telemetry",
     "sdk-sessions",
     "sdk-actors",
     "sdk-testing",
