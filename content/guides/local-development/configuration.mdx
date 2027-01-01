@@ -71,7 +71,7 @@ The worker and a client built from them:
 
 A project made before CLI 0.2.3 reads `ORCHER_SERVER` instead. Change the name in its settings file.
 
-These names are the project's choice, read by the code above, and not something the SDKs look up on their own. The one exception is the Python SDK, whose client and worker builder read `ORCHER_API_KEY` themselves when no key is passed.
+These names are read by the code above, and most SDKs don't look them up on their own. There are two exceptions. From version 0.2.4, [the Go SDK](/guides/sdk/go/worker#from-the-environment) reads the first three itself, for what the code doesn't set. The client and the worker builder of the Python SDK read `ORCHER_API_KEY` when no key is passed.
 
 ### Share one engine
 
@@ -124,7 +124,7 @@ orcher config test-connection       # checks that the engine answers
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--engine-version` | `0.7.23` in CLI 0.2.3 | The engine release to run. Use `{{version:engine}}`. |
+| `--engine-version` | `0.8.0` in CLI 0.2.4 | The engine release to run. Use `{{version:engine}}`. |
 | `--port` | `50051` | Host port for gRPC |
 | `--http-port` | `8080` | Host port for HTTP |
 | `--no-ui` | off | Start the engine without its dashboard |

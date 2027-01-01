@@ -144,6 +144,26 @@ histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_
 
 ---
 
+## Calls to the engine
+
+The interceptors see your workflows and tasks. They don't see the connection to the engine. For that, the worker counts its own calls, and `worker.WireMetrics()` returns the counts since it started. This needs Go SDK 0.2.4, and no OpenTelemetry.
+
+| Field | What it has |
+|-------|-------------|
+| `Methods` | For each method of the engine: the calls, those the engine refused by gRPC status code, those it never answered, the retries, and how long the answers took |
+| `LatencyBounds` | The upper bound of each bucket in a method's `LatencyBuckets`. The last bucket has no bound. |
+| `Work` | How much the worker received and reported: steps of workflows, attempts of tasks, and the size of their inputs and results |
+
+This function looks once a minute, and writes a warning for each method whose calls failed since the last look. Start it with `go logEngineCalls(ctx, worker)` before `worker.Run`:
+
+<$CodeSample path="go/telemetry/main.go" region="engine-calls" />
+
+- **The counts only grow.** To see what happened in the last minute, subtract the counts from a minute ago, as the function does.
+- **The result is `nil`** until `Run` has started the worker. After the worker has stopped, it keeps the last counts.
+- **A few calls without an answer are normal** when an engine restarts, because the worker connects again. When they keep growing, the worker can't reach the engine.
+
+---
+
 ## Use case: an order that is late
 
 A shop charges a card, books a carrier and sends a confirmation. One morning some customers get their confirmation much later than others. No run has failed, so no alarm went off.

@@ -10,7 +10,7 @@ here as a real source file and is compiled against the **published** SDKs by
 | TypeScript | `@orcher/sdk` 0.5 (npm)                  | `tsc --noEmit` over `typescript/`     |
 | Python     | `orcher-sdk` 0.5 (PyPI)                  | `compileall` + `mypy --strict` per `python/<topic>/` |
 | Go         | `github.com/orcher-io/sdk-go` 0.1        | `gofmt`, `go vet` and `go test` over the `go/` module |
-| Java       | `io.orcher:orcher-sdk` 0.1 (Maven Central) | `mvn test` over `java/`, warnings are errors |
+| Java       | `io.orcher:orcher-sdk` 0.2 (Maven Central) | `mvn test` over `java/`, warnings are errors |
 | CLI        | `orcher` (the CLI on `PATH`, or `$ORCHER_CLI`) | every `orcher ...` line in a shell block must be a real subcommand with real flags |
 
 ## Adding a sample to a page
@@ -116,7 +116,7 @@ scripts/check-samples.sh --strict   # as if every page were in checked-pages.txt
 It needs, on `PATH`: Node 22+ and npm, `cargo` (stable Rust; with rustup it may
 live under `~/.rustup/toolchains/stable-<host>/bin` if `~/.cargo/bin` is not on
 `PATH`), Python 3.11+ (or set `PYTHON`), Go 1.27+, Java 21+ and Maven, and the
-`orcher` CLI (or set `ORCHER_CLI`, e.g. `ORCHER_CLI="uvx --from orcher==0.2.3 orcher"`). A missing
+`orcher` CLI (or set `ORCHER_CLI`, e.g. `ORCHER_CLI="uvx --from orcher==0.2.4 orcher"`). A missing
 toolchain fails its step; skip a step on purpose with `SKIP_RUST=1`,
 `SKIP_TS=1`, `SKIP_PYTHON=1`, `SKIP_GO=1`, `SKIP_JAVA=1` or
 `SKIP_CLI=1`.

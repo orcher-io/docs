@@ -16,7 +16,10 @@ Operations on one key are processed one at a time, unless they are declared read
 <$CodeSample path="typescript/src/actors/cart.ts" region="actor" />
 
 - `@Actor({ name })` names the actor type; without `name`, the class name is used.
+  [An actor's name belongs to the whole namespace](/guides/core/actors#how-it-works), not to a task queue, so give it one that no other program uses.
 - Each `@Operation()` method takes an `ActorContext` first and at most one input.
+  For several values, use an object, as `addItem` does. It is sent as JSON.
+- To fail an operation, throw any `Error`. The caller gets its message, [but not yet its type](/guides/core/actors#when-the-answer-is-no).
 - `ctx.state` reads and writes the actor's state in the engine: `get<T>(key)`, `set(key, value)`,
   `delete(key)` and `listKeys(prefix?)`. Values are stored as JSON.
 - The actor class is built anew for each operation, by the worker's container, so constructor
