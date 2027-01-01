@@ -102,6 +102,7 @@ Clients send events to a running workflow with `handle.send_event(name, payload)
 
 - Events of one name are delivered oldest first. An event that arrives before the workflow waits for it is kept until it does.
 - `wait_for_event_with_timeout` returns `Ok(None)` when the timeout passes first. The deadline is a durable timer, so it holds while no worker is running the workflow. An event that arrives after the deadline is kept for the next wait on that name.
+- For [an event without data](/guides/core/events/receiving-events#an-event-without-data), send `()` and wait for an `Option<()>`.
 
 ---
 
