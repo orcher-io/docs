@@ -23,12 +23,20 @@ var GetStatus = orcher.Query[struct{}, string]("get_status", nil)
 
 var ChangeAddress = orcher.Update[string, bool]("change_address", nil)
 
+// [start:environment]
+func connectFromEnvironment(ctx context.Context) (*orcher.Client, error) {
+	// ORCHER_SERVER_URL, ORCHER_NAMESPACE and ORCHER_API_KEY say where to connect.
+	return orcher.NewClient(ctx, orcher.ClientConfig{})
+}
+
+// [end:environment]
+
 // [start:connect]
 func connect(ctx context.Context) (*orcher.Client, error) {
 	return orcher.NewClient(ctx, orcher.ClientConfig{
 		ServerURL: "https://orcher.example.com",
 		Namespace: "production",
-		APIKey:    os.Getenv("ORCHER_API_KEY"),
+		APIKey:    os.Getenv("PRODUCTION_ORCHER_KEY"),
 	})
 }
 
@@ -129,6 +137,15 @@ func work(ctx context.Context, client *orcher.Client) error {
 }
 
 // [end:handle]
+
+// [start:update-id]
+// changeAddress is called once for each request that reaches one of your servers.
+func changeAddress(ctx context.Context, client *orcher.Client, requestID, address string) (bool, error) {
+	handle := client.GetWorkflowHandle(ProcessOrder, "order-42")
+	return handle.UpdateWithOptions(ctx, ChangeAddress, address, orcher.UpdateOptions{UpdateID: requestID})
+}
+
+// [end:update-id]
 
 // [start:stop]
 func stop(ctx context.Context, client *orcher.Client) error {

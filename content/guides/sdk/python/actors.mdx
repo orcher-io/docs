@@ -17,7 +17,11 @@ Decorate the class with `@actor` and each operation with `@operation`. An operat
 
 `@operation()` takes a [`mode`](#operation-modes). Its `timeout` option has no effect. Like workflows and tasks, an actor registers when its module is imported, and a worker that has actors registered also polls for actor operations.
 
-An operation's input arrives the way a workflow's does: a dict is spread into keyword arguments, and any other value is passed as one positional argument.
+An operation's input arrives the way a workflow's does: a dict is spread into keyword arguments, and any other value is passed as one positional argument. So `add_item` above, which takes two values, is called with `{"sku": "tea", "price": 4.5}`. A list is one value, not two arguments.
+
+[An actor's name belongs to the whole namespace](/guides/core/actors#how-it-works), not to a task queue, so give it one that no other program uses.
+
+To fail an operation, raise any exception. The caller gets its message, [but not yet its type](/guides/core/actors#when-the-answer-is-no).
 
 ---
 

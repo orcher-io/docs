@@ -1505,9 +1505,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-proto"
-version = "0.43.0"
+version = "0.45.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d4e3789f77466337f101c9a84f5abd4be7056513d6bb929c397c537a7b61c513"
+checksum = "a8fdebf726c71bab29d3dcd8e2080452ebc23d5565224dbb6b7b6842efc0a436"
 dependencies = [
  "prost 0.13.5",
  "prost-types",
@@ -1519,9 +1519,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk"
-version = "0.22.0"
+version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b539a866fa06872d924fcae9754486d73f6b320ee4bc046e57b2ac874f207bc1"
+checksum = "39b9d6983ba801e2fe53ffab7f36d58c6711c51bcd92ccdc2d344a78bf7568ad"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1554,9 +1554,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-core"
-version = "0.30.1"
+version = "0.30.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "213527b2341d79273b624193a9359b2dd9cc9a8fa490810acfb27aa4b9b719c8"
+checksum = "8e4154face4c7db407f79fdde2485460d377992e3b9223aa36eb6fb1acfed78c"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1567,7 +1567,7 @@ dependencies = [
  "futures",
  "h2",
  "lru",
- "orcher-proto 0.43.0",
+ "orcher-proto 0.45.0",
  "parking_lot",
  "prost 0.13.5",
  "prost-types",
@@ -1586,9 +1586,9 @@ dependencies = [
 
 [[package]]
 name = "orcher-sdk-macros"
-version = "0.22.0"
+version = "0.23.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5d6dac4fe4bfd4db634ea3652a9cf223131ebe16bfec1919f52e96fc524a9ab"
+checksum = "78272eca43ace21bac3c4f9584ca543d7a55c98ccd8f2c26320c147eb563baa9"
 dependencies = [
  "ctor",
  "darling",
