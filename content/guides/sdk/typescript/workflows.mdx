@@ -147,6 +147,9 @@ timeout is a durable timer, like `ctx.sleep()`:
 An event that arrives before the workflow waits for it is kept, and the next wait for that name
 returns it.
 
+For [an event without data](/guides/core/events/receiving-events#an-event-without-data), send a value such as `true`.
+One sent without a value arrives as `null`, which looks like a timeout.
+
 ---
 
 ## Queries and State

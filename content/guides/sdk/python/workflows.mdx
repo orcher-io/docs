@@ -134,6 +134,8 @@ Events that arrive before the workflow waits for them are kept, and each wait ta
 
 <$CodeSample path="python/workflows/send_event.py" region="client" />
 
+For [an event without data](/guides/core/events/receiving-events#an-event-without-data), leave the payload out: `handle.send_event("packed")`.
+
 Or from another workflow, journaled so a replay doesn't send it again:
 
 <$CodeSample path="python/workflows/events.py" region="send" />

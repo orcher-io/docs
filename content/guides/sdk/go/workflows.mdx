@@ -110,6 +110,7 @@ Clients send events to a running workflow with `handle.SendEvent(ctx, name, valu
 
 - Each event is taken once, the oldest first. One that arrives before the workflow waits for it is kept until it does.
 - `WaitForEventWithTimeout` returns `false` as its second value when no event came in time. The deadline is a durable timer, and an event that comes later is kept for the next wait.
+- For [an event without data](/guides/core/events/receiving-events#an-event-without-data), send `struct{}{}` and wait for a `struct{}`.
 
 ---
 
