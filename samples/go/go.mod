@@ -5,7 +5,7 @@ go 1.27
 
 require (
 	github.com/orcher-io/sdk-go v0.2.4
-	github.com/orcher-io/sdk-go/orcherotel v0.1.0
+	github.com/orcher-io/sdk-go/orcherotel v0.1.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.48.0
