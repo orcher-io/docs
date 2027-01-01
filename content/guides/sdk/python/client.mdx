@@ -103,7 +103,7 @@ To run finished work again on purpose, set `id_reuse_policy`:
 The default is `REJECT_DUPLICATE`.
 
 - The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
-- **Before engine NEXTENGINE, the default was `ALLOW_DUPLICATE`**, so a finished id ran again. The example sets `REJECT_DUPLICATE` itself, so it is safe with those engines too.
+- **Before engine 0.9.0, the default was `ALLOW_DUPLICATE`**, so a finished id ran again. The example sets `REJECT_DUPLICATE` itself, so it is safe with those engines too.
 
 ---
 

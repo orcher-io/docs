@@ -82,7 +82,7 @@ The default is `REJECT_DUPLICATE`: an id starts one workflow, and a repeated sta
 To run finished work again on purpose, start it with `ALLOW_DUPLICATE`, or with `ALLOW_DUPLICATE_FAILED_ONLY` if only a run that didn't complete may be repeated.
 
 - The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
-- **This default needs engine NEXTENGINE and Java SDK NEXTJAVA.** With an older version of either one, the default is `ALLOW_DUPLICATE`, and a finished id runs again. Older Java SDKs ask for that themselves, also from a new engine. The example sets `REJECT_DUPLICATE` itself, so it is safe with all of them.
+- **This default needs engine 0.9.0 and Java SDK NEXTJAVA.** With an older version of either one, the default is `ALLOW_DUPLICATE`, and a finished id runs again. Older Java SDKs ask for that themselves, also from a new engine. The example sets `REJECT_DUPLICATE` itself, so it is safe with all of them.
 
 ### Retrying a workflow
 

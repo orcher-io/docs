@@ -79,7 +79,7 @@ The default is `RejectDuplicate`: an id starts one workflow, and a repeated star
 To run finished work again on purpose, start it with `AllowDuplicate`, or with `AllowDuplicateFailedOnly` if only a run that didn't complete may be repeated.
 
 - The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
-- **Before engine NEXTENGINE, the default was `AllowDuplicate`**, so a finished id ran again. The example sets `RejectDuplicate` itself, so it is safe with those engines too.
+- **Before engine 0.9.0, the default was `AllowDuplicate`**, so a finished id ran again. The example sets `RejectDuplicate` itself, so it is safe with those engines too.
 
 ### Retrying a workflow
 
