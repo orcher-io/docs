@@ -72,6 +72,7 @@ From version 0.8.0, the engine doesn't start with a setting that it can't use, a
 | A number that it can't read | `ORCHER_PG_MAX_CONNECTIONS="many" takes a whole number from 1 to 4294967295` |
 | A value that is neither on nor off | `ORCHER_CLUSTER_ENABLED="enabled" takes 1, true, on or yes, or 0, false, off or no` |
 | A log format that it doesn't have | It names the four that it has |
+| Several engines without a name or an address of their own | It asks for `ORCHER_NODE_ID` |
 
 **It doesn't notice a mistake in the name of a variable.** It can't tell `ORCHER_CLUSTER_ENABLE` from a variable of another program. Older engines also ignore the first three mistakes in the table, mostly without a message. So look at the result too:
 
@@ -137,7 +138,7 @@ From engine 0.8.0, `level` and `format` under `[logging]` in the file do the sam
 | Variable | Without it | What it does |
 | --- | --- | --- |
 | `ORCHER_CLUSTER_ENABLED` | `false` | `true` makes the engines share the work |
-| `ORCHER_NODE_ID` | The gRPC address | The engine's name. It must be different on each one. |
+| `ORCHER_NODE_ID` | [The engine's address](/guides/operations/orchestrator/high-availability#1-tell-the-engines-about-each-other) | The engine's name. It must be different on each one. |
 | `ORCHER_ADVERTISE_ADDR` | | Where the other engines reach this one |
 | `ORCHER_CLUSTER_HEARTBEAT_SECS` | 5 | How often an engine says that it's there. After three times this long without a sign, the others take over. |
 | `ORCHER_SHARD_DATABASE_URLS` | | More databases, separated by commas. [Only add to the end](/guides/operations/orchestrator/high-availability#the-list-only-grows). |

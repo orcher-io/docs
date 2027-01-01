@@ -186,7 +186,7 @@ Environment overrides: `ORCHER_GRPC_MAX_MESSAGE_BYTES`, `ORCHER_PAYLOAD_MAX_BYTE
 advertise_address = "10.0.0.12:50051"  # host:port other engines reach this one at
 ```
 
-Used to relay a request to the engine that owns its workflow. Unset, the gRPC bind address is used if it names a concrete host; with a wildcard bind address (`0.0.0.0`) forwarding is off on this engine. `ORCHER_ADVERTISE_ADDR` overrides it.
+Used to relay a request to the engine that owns its workflow. Unset, the gRPC bind address is used if it names a concrete host; with a wildcard bind address (`0.0.0.0`) forwarding is off on this engine. `ORCHER_ADVERTISE_ADDR` overrides it. An engine without an `ORCHER_NODE_ID` also takes this address as its name.
 
 ## `[ui]`
 
