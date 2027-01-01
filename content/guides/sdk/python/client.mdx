@@ -67,7 +67,7 @@ The client certificate and key go together: `ClientConfig` raises `Configuration
 | `run_timeout` | none | Bounds one run. A retry or a fresh restart gets the full time again |
 | `task_timeout` | none | How long a worker may take to answer for one step of the workflow's code, before another worker gets it |
 | `cron_schedule` | none | Create a schedule instead of a run, see [cron schedules](#cron-schedules) |
-| `id_reuse_policy` | engine default | What to do when `workflow_id` was used before |
+| `id_reuse_policy` | `REJECT_DUPLICATE` | What to do when `workflow_id` was used before |
 
 `args` follows the rules in [Inputs and results](/guides/sdk/python/workflows#inputs-and-results): pass a one-element tuple holding a dict to call the workflow with keyword arguments, or holding other values to pass them as positional arguments, in order.
 
@@ -87,11 +87,11 @@ Pass `cron_schedule="0 9 * * *"` to `start_workflow` to run a workflow every day
 
 ### Duplicate starts
 
-A workflow id names at most one open run. Starting a workflow whose id belongs to a run that's still open raises `WorkflowError` with the code `ErrorCode.WORKFLOW_ALREADY_EXISTS`, and its `run_id` names the run in the way. With `REJECT_DUPLICATE`, a run that has ended counts too. That makes the id an idempotency key for starts: a repeated request starts nothing new, and can attach to the existing run instead:
+A workflow id starts one workflow, and a repeated start does no work twice. Take the id from your own data, such as an order number. When it is taken, the start raises `WorkflowError` with the code `ErrorCode.WORKFLOW_ALREADY_EXISTS`. Its `run_id` names the run that has the id, also when that run has ended, and you can go on with that one:
 
 <$CodeSample path="python/client/start.py" region="reuse" />
 
-Without that policy, the same id starts a second run once the first has ended, and its tasks run again. `id_reuse_policy` decides what happens then:
+To run finished work again on purpose, set `id_reuse_policy`:
 
 | `WorkflowIdReusePolicy` | A new run may start when |
 |---|---|
@@ -100,7 +100,10 @@ Without that policy, the same id starts a second run once the first has ended, a
 | `REJECT_DUPLICATE` | Never: the id can be used once |
 | `TERMINATE_IF_RUNNING` | Always: an open run with the id is terminated first |
 
-Leave it unset and the engine allows a new run once the previous one has closed.
+The default is `REJECT_DUPLICATE`.
+
+- The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
+- **Before engine NEXTENGINE, the default was `ALLOW_DUPLICATE`**, so a finished id ran again. The example sets `REJECT_DUPLICATE` itself, so it is safe with those engines too.
 
 ---
 

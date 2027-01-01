@@ -54,7 +54,7 @@ The fields take PEM. Set `DomainName` when the name in the engine's certificate 
 | `WorkflowExecutionTimeout` | None | How long it may take in all, retries and restarts included |
 | `WorkflowRunTimeout` | None | How long one run may take |
 | `WorkflowTaskTimeout` | The engine's | How long a worker has to take it one step on |
-| `WorkflowIDReusePolicy` | `AllowDuplicate` | What to do when the id has been used ([below](#duplicate-starts-and-id-reuse)) |
+| `WorkflowIDReusePolicy` | `RejectDuplicate` | What to do when the id has been used ([below](#duplicate-starts-and-id-reuse)) |
 | `RetryPolicy` | Not retried | Runs it again when it fails ([below](#retrying-a-workflow)) |
 | `CronSchedule` | None | Creates a schedule instead of a run ([below](#cron-schedules)) |
 | `Priority` | 0 | Runs before waiting workflows of a lower priority |
@@ -72,9 +72,14 @@ A workflow id names at most one open run in a namespace. Starting an id whose ru
 | `RejectDuplicate` | Never starts an id twice |
 | `TerminateIfRunning` | Ends the open run, if there is one, and starts |
 
-The default is `AllowDuplicate`, so the id alone protects you only while the first run is open. To make a start idempotent, take the workflow id from your own data, start with `RejectDuplicate`, and use the run that has the id when it is taken:
+The default is `RejectDuplicate`: an id starts one workflow, and a repeated start does no work twice. Take the id from your own data, such as an order number. When it is taken, the error names the run that has it, also when that run has ended, and you can go on with that one:
 
 <$CodeSample path="go/client/client.go" region="start-once" />
+
+To run finished work again on purpose, start it with `AllowDuplicate`, or with `AllowDuplicateFailedOnly` if only a run that didn't complete may be repeated.
+
+- The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
+- **Before engine NEXTENGINE, the default was `AllowDuplicate`**, so a finished id ran again. The example sets `RejectDuplicate` itself, so it is safe with those engines too.
 
 ### Retrying a workflow
 

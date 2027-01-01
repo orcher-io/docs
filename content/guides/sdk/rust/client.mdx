@@ -103,9 +103,14 @@ A workflow id names at most one open run in a namespace. Starting an id whose ru
 | `RejectDuplicate` | Never starts an id any run has carried |
 | `TerminateIfRunning` | Terminates the open run, if there is one, and starts |
 
-With no policy, the server allows a new run once the previous one has closed. So the id alone protects you only while the first run is open. To make a start idempotent, choose the workflow id from your own data, start with `RejectDuplicate` as [above](#starting-workflows), and attach to the existing run when the id is taken:
+The default is `RejectDuplicate`: an id starts one workflow, and a repeated start does no work twice. Take the id from your own data, such as an order number. When it is taken, the error names the run that has it, also when that run has ended, and you can go on with that one:
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="start-once" />
+
+To run finished work again on purpose, start it with `AllowDuplicate`, or with `AllowDuplicateFailedOnly` if only a run that didn't complete may be repeated.
+
+- The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
+- **Before engine NEXTENGINE, the default was `AllowDuplicate`**, so a finished id ran again. The example sets `RejectDuplicate` itself, so it is safe with those engines too.
 
 ### Retrying a workflow
 

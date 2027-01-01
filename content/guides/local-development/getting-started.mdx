@@ -260,6 +260,8 @@ orcher workflow get hello-1001        # status, times, and the result or error
 orcher workflow history hello-1001    # every step the engine recorded
 ```
 
+To start another one, use another ID. Each ID [starts only once](/guides/core/guarantees#starting-a-workflow).
+
 `orcher workflow history` prints the journal, the record a worker replays to resume a workflow after a restart:
 
 ```

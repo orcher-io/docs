@@ -92,7 +92,7 @@ You can choose another time, such as 30 days. There are two ways to say so:
   task_executions = 30
   ```
 
-The next clean-up deletes everything older, so copy what you still need first, for an audit for example.
+The next clean-up deletes everything older, so copy what you still need first, for an audit for example. The engine then forgets their workflow IDs too, and [the same ID can start again](/guides/core/guarantees#starting-a-workflow). So keep runs for longer than a repeated start can come in.
 
 **The disk doesn't get emptier at once.** PostgreSQL keeps the space and uses it for new rows, so the database stops growing. To give the space back to the disk, stop the engines and run `VACUUM FULL`. It needs room for a copy of the largest table.
 

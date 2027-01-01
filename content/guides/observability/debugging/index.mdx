@@ -118,10 +118,11 @@ Error:
 
 The error names the task and says why. No number of tries can help here, because the item has no size in the catalogue. Someone has to fill it in.
 
-A failed run doesn't go on by itself. After the repair, start it again under the same ID, with the same input:
+A failed run doesn't go on by itself. After the repair, start it again under the same ID, with the same input. An ID [starts only once](/guides/core/guarantees#starting-a-workflow), so say that this one may run again because it failed:
 
 ```bash
-orcher workflow start sell_order --task-queue orders --id order-45 --input '"order-45"'
+orcher workflow start sell_order --task-queue orders --id order-45 \
+  --id-reuse allow-duplicate-failed-only --input '"order-45"'
 ```
 
 <Admonition type="caution">

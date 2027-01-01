@@ -43,6 +43,7 @@ The status code is 201.
 | `workflowVersion` | `latest` | A version label |
 | `timeoutSecs` | none | End the run as `TIMED_OUT` after this many seconds |
 | `idempotencyKey` | none | A repeat with the same key returns the first run |
+| `workflowIdReusePolicy` | `REJECT_DUPLICATE` | What to do when the `workflowId` [has been used](#start-safely-more-than-once) |
 | `priority` | 0 | 0 to 100. Higher starts first when workers are busy |
 | `fairnessKey` | the organization | Share workers between the values of this key |
 | `fairnessWeight` | 1 | The key's share, above 0 and up to 1000 |
@@ -52,7 +53,7 @@ The status code is 201.
 
 ### Start safely more than once
 
-Only one run can be open for a `workflowId`. A second start while it runs gets 409:
+A `workflowId` starts only once. A second start gets 409, and the message names the run that has the id:
 
 ```json
 {
@@ -65,7 +66,20 @@ Only one run can be open for a `workflowId`. A second start while it runs gets 4
 }
 ```
 
-To make a retried request harmless, send an `idempotencyKey`. The repeat then answers with the run that the first request started.
+The same happens when that run has ended. The engine knows an id for as long as it [keeps the run](/guides/api/namespaces#how-long-runs-are-kept).
+
+If you want the first run as the answer instead of an error, send an `idempotencyKey`. A repeat with the same key then answers with the run that the first request started.
+
+To run an id again on purpose, send `workflowIdReusePolicy`:
+
+| `workflowIdReusePolicy` | A start with an id already used |
+| --- | --- |
+| `REJECT_DUPLICATE` | Is refused |
+| `ALLOW_DUPLICATE_FAILED_ONLY` | Starts only if the earlier run did not complete |
+| `ALLOW_DUPLICATE` | Starts once the earlier run has ended, however it ended |
+| `TERMINATE_IF_RUNNING` | Ends the open run, if there is one, and starts |
+
+Before engine NEXTENGINE, this field didn't exist, and an id could start again as soon as its run had ended.
 
 ## Get the status
 
