@@ -23,10 +23,11 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 
 | Builder method | Default | Description |
 |----------------|---------|-------------|
-| `server_url(url)` | `http://localhost:50051` | Server gRPC address, with its scheme |
-| `namespace(name)` | `default` | The namespace whose work this worker runs |
+| `server_url(url)` | `ORCHER_SERVER_URL`, else `http://localhost:50051` | Server gRPC address, with its scheme |
+| `namespace(name)` | `ORCHER_NAMESPACE`, else `default` | The namespace whose work this worker runs |
 | `task_queue(name)` | `default` | The task queue it polls |
-| `api_key(key)` | None | Sent as `authorization: Bearer <key>` on every call, and [over `http` only to this machine](/guides/sdk/rust/client) |
+| `api_key(key)` | `ORCHER_API_KEY` | Sent as `authorization: Bearer <key>` on every call, and [over `http` only to this machine](/guides/sdk/rust/client) |
+| `no_api_key()` | | Sends no key, even when `ORCHER_API_KEY` is set |
 | `organization_id(id)` | None | Sent as `x-organization-id`; only for an API key that doesn't belong to an organization itself |
 | `tls(ClientTlsConfig)` | None (follows the URL scheme) | A private CA, a client certificate for mutual TLS, or another server name ([below](#tls-and-mutual-tls)) |
 | `version_id(id)` | `ORCHER_VERSION_ID` | The code release this worker runs ([below](#versioning-releases)) |
@@ -36,7 +37,7 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 | `workflow_poller_count(n)` / `task_poller_count(n)` | 4 / 4 | Long-poll requests held open at once |
 | `actor_poller_count(n)` / `max_concurrent_actor_operations(n)` | 4 / 100 | The same for actor operations |
 | `max_sessions(n)` | 10 | [Sessions](/guides/sdk/rust/sessions) this worker accepts at once |
-| `max_live_runs(n)` | 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
+| `max_live_runs(n)` | `ORCHER_MAX_LIVE_RUNS`, else 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
 | `pressure_limits(limits)` | None | Take no new work above these limits ([below](#limits-on-memory-and-cpu)) |
 | `heartbeat_interval(duration)` | 10 s | How often the worker re-announces itself to the server |
 | `shutdown_grace_time(duration)` | 30 s | How long a stopping worker lets running work finish ([below](#graceful-shutdown)) |
@@ -45,7 +46,27 @@ A `Worker` connects to the Orcher server over gRPC, polls one task queue in one 
 
 <$CodeSample path="rust/sdk-worker/src/main.rs" region="tuning" />
 
-The SDK reads four environment variables: `ORCHER_VERSION_ID`, the default for `version_id`; `ORCHER_MAX_LIVE_RUNS`, the default for `max_live_runs`; `ORCHER_MAX_MESSAGE_BYTES`, the largest gRPC message the worker sends or receives (32 MiB by default); and `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS`, described below. Read anything else, such as the server URL or an API key, yourself, as `main` above does with `ORCHER_API_KEY`.
+### From the environment
+
+A worker reads these variables for what its code doesn't set. A blank variable counts as not set:
+
+| Variable | Builder method | Without it |
+|----------|----------------|------------|
+| `ORCHER_SERVER_URL` | `server_url` | `http://localhost:50051` |
+| `ORCHER_NAMESPACE` | `namespace` | `default` |
+| `ORCHER_API_KEY` | `api_key` | No key |
+| `ORCHER_MAX_LIVE_RUNS` | `max_live_runs` | 0 |
+| `ORCHER_VERSION_ID` | `version_id` | None |
+
+So the same program runs on a laptop and in production, and only the variables differ. A value in the code always wins. A worker that connects to a second engine, one without keys, needs `no_api_key()` while `ORCHER_API_KEY` is set.
+
+Two more have no builder method: `ORCHER_MAX_MESSAGE_BYTES`, the largest gRPC message the worker sends or receives (32 MiB by default), and `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS`, described [below](#namespaces-and-authentication). Read anything else yourself.
+
+<Admonition type="note" title="New in Rust SDK 0.23.0">
+
+Older versions read only the last two of the table. Before you upgrade, look at the variables of your deployment: a name that is already set there now takes effect. With an `ORCHER_API_KEY` and an `http://` address on another machine, the worker [refuses to connect](#namespaces-and-authentication).
+
+</Admonition>
 
 ### Limits on memory and CPU
 
@@ -63,7 +84,7 @@ By default a workflow's code is replayed from the start each time it goes on. Wi
 
 A worker serves exactly one namespace, set with `namespace(...)`; workflows started in other namespaces never reach it. Start workflows in the same namespace, with `ClientConfig::with_namespace` or `StartWorkflowOptions::with_namespace` ([Client](/guides/sdk/rust/client)). There is no namespace setting on `#[workflow]`.
 
-When the server requires API keys, give the worker one with `api_key(...)`. It is sent on polls, results, heartbeats and the worker's registration alike.
+When the server requires API keys, set `ORCHER_API_KEY`, or give the worker a key with `api_key(...)`. It is sent on polls, results, heartbeats and the worker's registration alike.
 
 The worker sends the key only over `https`, or to this machine. With an `http` address on another machine, `run()` returns an error. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`. Versions before 0.18.7 send the key without this check.
 
@@ -85,11 +106,12 @@ TLS follows the URL scheme. An `https://` URL connects over TLS and verifies the
 
 ## Interceptors
 
-An interceptor runs code when a workflow or a task starts and ends, for logs, metrics or alerts. Three are ready-made, in `orcher_sdk::interceptor`:
+An interceptor runs code when a workflow or a task starts and ends, for logs, metrics or alerts. These are ready-made, in `orcher_sdk::interceptor`. [Logs, Metrics and Traces](/guides/sdk/rust/observability) shows how to use them:
 
 - `LoggingInterceptor` logs each start and each end, with the outcome and the time it took. It needs a `tracing` subscriber, like [all logs of a Rust worker](/guides/local-development/debugging-workflows#worker-logs).
-- `MetricsInterceptor` counts and times them in memory. Its `snapshot()` gives you the numbers, in total and for each workflow type and task name.
-- `TracingInterceptor` opens a `tracing` span for each piece of work. With the crate's `opentelemetry` feature, a workflow run becomes [one trace](/guides/observability/tracing#rust).
+- `otel::MetricsInterceptor` counts and times them, and sends the numbers to OpenTelemetry. It needs the crate's `opentelemetry` feature and SDK 0.23.0.
+- `MetricsInterceptor` keeps the same numbers in memory. To read them, keep an `Arc` of it, add it with `shared_interceptor(metrics.clone())`, from SDK 0.23.0, and call `metrics.snapshot()`.
+- `TracingInterceptor` opens a `tracing` span for each piece of work. With the `opentelemetry` feature, a workflow run becomes [one trace](/guides/sdk/rust/observability#traces).
 
 To write your own, implement `InterceptorHook`. This one warns about slow tasks:
 
@@ -134,4 +156,5 @@ To keep some work apart, for example GPU tasks, run it from workflows started on
 
 - [Workflows](/guides/sdk/rust/workflows): the workflow context
 - [Tasks](/guides/sdk/rust/tasks): retries, heartbeats and cancellation
+- [Logs, Metrics and Traces](/guides/sdk/rust/observability): see what your workers do
 - [Workers](/guides/operations/workers): running workers in operation

@@ -18,6 +18,7 @@ When a business operation spans several services, undo the steps that succeeded 
 <$CodeSample path="rust/sdk-patterns/src/lib.rs" region="saga" />
 
 - `add_step(&ctx, task, input).with_compensation(task).execute()` runs the task and, once it succeeds, registers the compensation with the same input. If the task fails, the compensations registered so far run, last first, and the task's error is returned.
+- `with_compensation_input(task, input)` gives the compensation an input of its own, for example the code of a reservation that the workflow already has. This needs Rust SDK 0.23.0. When the undo needs what the step returned, add it with `saga.add_compensation` after the step.
 - `execute_without_compensation()` runs a step with nothing to undo; its failure doesn't trigger compensation.
 - `saga.add_compensation(task, input)` registers a compensation for a step you ran yourself, and `saga.compensate(&ctx)` runs them on demand.
 - A compensation that fails doesn't stop the others. When all have run, the error is `WorkflowError::CompensationFailed`, whose `failed` names the tasks that failed. Give compensations many attempts, and make them safe to repeat.

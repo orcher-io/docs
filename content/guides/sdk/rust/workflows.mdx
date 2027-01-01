@@ -137,7 +137,20 @@ A workflow that returns an error fails. It is not retried unless it was started 
 <$CodeSample path="rust/sdk-workflows/src/lib.rs" region="deterministic" />
 
 - `ctx.random()` has its own seed for each run and advances with each draw: `uuid()`, `random()` (a float in `[0, 1)`), `random_range(range)`, `bool()`, `choose(&items)`, `choose_multiple(&items, n)` and `shuffle(&mut items)`.
-- `ctx.time().now()` is seconds since the UNIX epoch, read from the journal: the workflow's start, then the moment the engine journaled each result, timer or event the workflow has received. It moves forward only as the workflow receives things, and is the same at each point on every replay. `started_at()`, `elapsed()`, `elapsed_secs()` and `elapsed_millis()` use the same clock.
+- `ctx.time().now()` is a `SystemTime`, read from the journal: the workflow's start, then the moment the engine journaled each result, timer or event the workflow has received. It moves forward only as the workflow receives things, and is the same at each point on every replay.
+- `ctx.time().started_at()` is when this run started, and `ctx.time().elapsed()` is the `Duration` from then to `now()`.
+
+`elapsed()` lets several waits share one deadline. Here, an insurer waits for three documents, and each wait gets only the time that is left:
+
+<$CodeSample path="rust/sdk-workflows/src/lib.rs" region="elapsed" />
+
+With the full 14 days for each wait, a customer who sends one document every 13 days would have 39 days.
+
+<Admonition type="note" title="Changed in Rust SDK 0.23.0">
+
+Before, `now()` and `started_at()` gave whole seconds as an `i64`. `elapsed_secs()` and `elapsed_millis()` are gone: use `elapsed().as_secs()` and `elapsed().as_millis()`.
+
+</Admonition>
 
 ### Logging
 

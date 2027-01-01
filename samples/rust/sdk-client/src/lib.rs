@@ -23,17 +23,25 @@ pub async fn connect_locally() -> Result<Client> {
 }
 // [end:connect]
 
-// [start:config]
+// [start:environment]
 use orcher_sdk::client::ClientConfig;
 
+pub async fn connect_from_environment() -> Result<Client> {
+    // ORCHER_SERVER_URL, ORCHER_NAMESPACE and ORCHER_API_KEY say where to connect.
+    Client::with_config(ClientConfig::default()).await
+}
+// [end:environment]
+
+// [start:config]
+
 pub async fn connect_to_server() -> Result<Client> {
-    let api_key = std::env::var("ORCHER_API_KEY")
-        .map_err(|_| Error::Configuration("ORCHER_API_KEY is not set".to_string()))?;
+    let api_key = std::env::var("PAYMENTS_ORCHER_KEY")
+        .map_err(|_| Error::Configuration("PAYMENTS_ORCHER_KEY is not set".to_string()))?;
 
     let config = ClientConfig::new("https://orcher.example.com:443")
         // Workflows started without a namespace of their own go here.
         .with_namespace("payments")
-        // Sent as `authorization: Bearer <key>` on every call.
+        // Another key than the one in ORCHER_API_KEY.
         .with_api_key(api_key)
         // An https:// URL connects over TLS, verified against the system
         // trust store; no TLS setting is needed for that.
@@ -203,6 +211,22 @@ pub async fn work_with_a_handle(client: &Client) -> Result<()> {
     Ok(())
 }
 // [end:handle]
+
+// [start:update-id]
+use orcher_sdk::client::UpdateOptions;
+
+/// Called once for each request that reaches one of your servers.
+pub async fn change_address(client: &Client, request_id: &str, address: &str) -> Result<bool> {
+    let handle = client.get_workflow_handle("order-ord_1").await?;
+    handle
+        .update_with_options(
+            "change_address",
+            address,
+            UpdateOptions::default().with_update_id(request_id),
+        )
+        .await
+}
+// [end:update-id]
 
 // [start:stop]
 pub async fn stop(client: &Client) -> Result<()> {
