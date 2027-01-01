@@ -127,6 +127,20 @@ The deadline is kept by the engine and passes even when no worker is running. Ea
 
 An event that comes after the deadline isn't lost. The next wait for that name takes it.
 
+## An event without data
+
+Sometimes only the name matters, such as `packed` for a parcel. Here is how to wait for one and send it, with a deadline of two days:
+
+| SDK | Wait | No event came | Send |
+| --- | --- | --- | --- |
+| Rust | `let packed: Option<()> = ctx.wait_for_event_with_timeout("packed", two_days).await?` | `None` | `send_event("packed", ())` |
+| TypeScript | `await ctx.waitForEventWithTimeout<true>('packed', Duration.fromHours(48))` | `null` | `sendEvent('packed', true)` |
+| Python | `await ctx.wait_for_event_with_timeout("packed", timedelta(days=2))` | `TimeoutError` | `send_event("packed")` |
+| Go | `_, ok, err := ctx.WaitForEventWithTimeout[struct{}]("packed", 48*time.Hour)` | `ok` is `false` | `SendEvent(ctx, "packed", struct{}{})` |
+| Java | `ctx.waitForEventWithTimeout("packed", Duration.ofDays(2))` | `false` | `sendEvent("packed")` |
+
+**In TypeScript, always send a value, such as `true`.** An event without one arrives as `null`, and that is also the answer when the deadline passes. So the workflow couldn't tell the two apart.
+
 ## Wait for several events
 
 Wait for one after the other when all of them must arrive:

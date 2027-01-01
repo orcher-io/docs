@@ -147,9 +147,12 @@ timeout is a durable timer, like `ctx.sleep()`:
 An event that arrives before the workflow waits for it is kept, and the next wait for that name
 returns it.
 
+For [an event without data](/guides/core/events/receiving-events#an-event-without-data), send a value such as `true`.
+One sent without a value arrives as `null`, which looks like a timeout.
+
 ---
 
-## Queries and State
+## Queries, Updates and State
 
 `ctx.registerQueryHandler(name, fn)` answers `handle.query(name)` from a client. The handler
 should only read; it is called with the workflow's state as of its latest step. A worker answers
@@ -161,6 +164,17 @@ its queue is up.
 `ctx.setState(key, value)` and `ctx.getState(key)` keep named values for the current run of the
 code. They are not journaled: like local variables, they are rebuilt when the code runs again,
 so set them only from the input and step results.
+
+### Updates
+
+`ctx.registerUpdateHandler(name, handler)` lets a client change the workflow. The handler gets the
+one value that the client sends with `handle.update(name, value)`, and what it returns is the answer:
+
+<$CodeSample path="typescript/src/core-workflows/address-change.ts" region="workflow" />
+
+To refuse an update, throw an error before you change anything. `handle.update` then throws an
+error with your message, and the workflow goes on. The handler runs again on every replay and can't
+call tasks. [Refuse a change](/guides/core/state-management#refuse-a-change) shows the client's side.
 
 ---
 
@@ -258,7 +272,7 @@ set a different `workflowType`, `taskQueue` or `timeout` for the new run.
 | `ctx.startChildWorkflow<T>(type, input)` | Start a child workflow; returns a handle (`result()`, `sendEvent()`, `cancel()`) |
 | `ctx.createSession()` | Pin tasks to one worker; see [Sessions](/guides/sdk/typescript/sessions) |
 | `ctx.registerQueryHandler(name, handler)` | Answer client queries |
-| `ctx.registerUpdateHandler(name, handler)` | Accept an update from a client. What the handler changes is kept, also after a replay |
+| `ctx.registerUpdateHandler(name, handler)` | Accept or refuse an [update](#updates) from a client |
 | `ctx.setState(key, value)` / `ctx.getState(key)` | Named values for the current run of the code |
 | `ctx.patched(id)` | Whether this run takes the new path of a [change to the code](#what-is-checked-on-replay) |
 | `ctx.random` | Deterministic random values |

@@ -22,6 +22,14 @@ go get github.com/orcher-io/sdk-go
 
 You need Go 1.27 or later, and an engine to run workflows against ([Local development](/guides/local-development/getting-started)).
 
+An older Go, from 1.21 on, downloads Go 1.27 by itself when `GOTOOLCHAIN` is `auto`, which is its default. If you get an error that ends with `GOTOOLCHAIN=local`, your installation has turned that off, as the official `golang` container images do. Install Go 1.27, or allow the download:
+
+```bash
+go env -w GOTOOLCHAIN=auto
+```
+
+In a container, set the variable `GOTOOLCHAIN=auto` instead, because it wins over `go env -w`.
+
 The core library is embedded in your program for Linux, macOS and Windows, on x86-64 and arm64. Go loads it at run time without cgo, so building needs no C compiler, `GOOS` and `GOARCH` cross-compile as usual, and nothing is downloaded when the program runs.
 
 ### Container images
