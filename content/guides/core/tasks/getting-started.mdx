@@ -86,7 +86,7 @@ For a small step that only one workflow needs, you can use an [inline step](/gui
 | What went wrong | What the engine does |
 | --- | --- |
 | The task returned or threw an error | Tries again after 1 second, then 2, then 4, up to a minute between attempts |
-| An attempt ran past its time limit | Fails the attempt and tries again. It checks every few seconds, so this can come a little late. |
+| An attempt ran past its time limit | Fails the attempt and tries again |
 | The worker stopped | Notices it, usually within seconds, and tries again on any worker that serves the queue |
 | The error is marked as not retryable, like the bad address above | Fails the task at once |
 

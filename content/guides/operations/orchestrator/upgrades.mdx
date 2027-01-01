@@ -40,6 +40,7 @@ Look at these before step 4:
 
 - **Several engines need a name each.** An engine with `ORCHER_CLUSTER_ENABLED=true` and no `ORCHER_NODE_ID` may not start. [High Availability](/guides/operations/orchestrator/high-availability#1-tell-the-engines-about-each-other) says when. The Helm chart and the Kubernetes files already set one.
 - **Retries without an interval get faster.** A task that retries with no interval, or a very short one, used to be held to about one attempt a second. Now it gets what it asks for. [Give it an interval](/guides/core/tasks/configuration).
+- **Task timeouts are exact.** An attempt used to get up to 10 seconds more than its timeout. Now it is ended when the timeout runs out, and tried again. If a task sometimes needs about as long as its timeout, [give it more](/guides/core/tasks/configuration#time-limits).
 - **An update can run twice while you replace the engines.** This is only for calls that you make without an SDK and repeat under the same `update_id`: an old engine doesn't know the first answer. Once all engines are on 0.8.2, it runs once.
 
 ### If you come from an engine before 0.8.0
