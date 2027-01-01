@@ -90,13 +90,104 @@ The question goes to a worker, which answers from the workflow's variables. The 
 
 ## Change a running workflow
 
-Send it an [event](/guides/core/events). The workflow waits for the event and changes its own variables, and because the event is in the journal, the change is still there after a crash. [Event Patterns](/guides/core/events/patterns) shows a workflow that can be paused and resumed this way.
+There are two ways to change a run from outside:
+
+| | Event | Update |
+| --- | --- | --- |
+| **The sender gets** | Only that it was sent | An answer, or an error |
+| **The workflow** | Takes it when it waits for that name | Answers at once, also while it waits for something else |
+| **The workflow can refuse it** | No | Yes |
+| **No worker is running** | The event is kept | The update fails |
+| **Use it when** | Something has happened | Somebody asks for a change, and must know if it was made |
+
+Both are saved in the journal, so the change is still there after a crash. [Event Patterns](/guides/core/events/patterns) shows a workflow that is paused and resumed with events.
+
+### Refuse a change
+
+This workflow delivers a parcel. The customer may still change the address, but only until the parcel is packed. So the workflow answers the **update** `change_address`, and waits for the **event** `packed`:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/address_change.rs" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/address-change.ts" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/address_change.py" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/address_change.go" region="workflow" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/AddressChange.java" region="workflow" />
+
+  </TabPanel>
+</Tabs>
+
+The website asks for the change, and the warehouse says when the parcel is packed:
+
+<Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
+  <TabPanel id="rust" label="Rust">
+
+<$CodeSample path="rust/core-workflows/src/address_change.rs" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="typescript" label="TypeScript">
+
+<$CodeSample path="typescript/src/core-workflows/address-change.ts" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="python" label="Python">
+
+<$CodeSample path="python/core_workflows/address_change.py" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="go" label="Go">
+
+<$CodeSample path="go/firstworkflow/address_change.go" region="ask" />
+
+  </TabPanel>
+  <TabPanel id="java" label="Java">
+
+<$CodeSample path="java/core-workflows/src/AddressChange.java" region="ask" />
+
+  </TabPanel>
+</Tabs>
+
+Asked first without an address, and then with a good one, `deliver_order` answers:
+
+```text
+Not changed: Internal SDK error: Update rejected: an address is needed
+It now goes to New Street 7
+```
+
+The words before yours differ a little between the SDKs. Don't build your program on them.
+
+### Good to know about updates
+
+- **To refuse, throw an error** (in Rust and Go, return one). The caller gets it, with your message.
+- **Check first, then change.** A refused update doesn't undo what the handler has already changed.
+- **The workflow goes on after a refusal**, as if nobody had asked. It doesn't fail.
+- **Register the handler first**, before the workflow waits for anything.
+- **The handler runs again on replay.** So it only changes variables. It can't call tasks. To start work, change a variable or send an event that the workflow waits for.
+- **After a timeout, the caller doesn't know** if the change was made. Ask the workflow with a query before you try again.
+- **The limits are those of queries**: a worker must be running, the run must be open, and 256 queries and updates can wait at once.
 
 ## Values by key
 
 The workflow context can also keep values by name, with `set_state` and `get_state` (`setState` and `getState` in TypeScript and Java, `SetState` and `GetState` in Go). Use it when a query is written outside the workflow function and can't see its variables.
 
-These values live in memory too, and replay builds them again. They aren't stored in the database, and only a query can show them to other programs. There are examples for [Rust](/guides/sdk/rust/workflows#queries-updates-and-workflow-state), [TypeScript](/guides/sdk/typescript/workflows#queries-and-state), [Python](/guides/sdk/python/workflows#state-queries-and-updates), [Go](/guides/sdk/go/workflows#queries-updates-and-workflow-state) and [Java](/guides/sdk/java/workflows#queries-updates-and-workflow-state).
+These values live in memory too, and replay builds them again. They aren't stored in the database, and only a query can show them to other programs. There are examples for [Rust](/guides/sdk/rust/workflows#queries-updates-and-workflow-state), [TypeScript](/guides/sdk/typescript/workflows#queries-updates-and-state), [Python](/guides/sdk/python/workflows#state-queries-and-updates), [Go](/guides/sdk/go/workflows#queries-updates-and-workflow-state) and [Java](/guides/sdk/java/workflows#queries-updates-and-workflow-state).
 
 ## Rules that keep state correct
 
