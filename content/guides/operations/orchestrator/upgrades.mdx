@@ -44,7 +44,7 @@ Check your settings before step 4. From 0.8.0, the engine doesn't start with a s
 
 From engine 0.9.0, a workflow ID [starts only once](/guides/core/guarantees#starting-a-workflow). Before, the same ID could start again as soon as its run had ended. So look for programs that do this on purpose, such as a daily job that always uses the ID `daily-report`. After the upgrade, they get "already exists". Programs with a Java SDK before NEXTJAVA get it only once you upgrade that SDK.
 
-Before you upgrade, give each run an ID of its own, such as `daily-report-2027-01-15`, or let the start allow a second run with a reuse policy. Both work with the old engine too. Schedules, child workflows, retries, resets and fresh restarts don't need a change.
+Before you upgrade, give each run an ID of its own, such as `daily-report-2027-01-15`, or let the start allow a second run with a reuse policy. Both work with the old engine too. That matters while you replace the engines: until the last old one is gone, a start without a policy can go either way. Schedules, child workflows, retries, resets and fresh restarts don't need a change.
 
 ### If you use actors
 
