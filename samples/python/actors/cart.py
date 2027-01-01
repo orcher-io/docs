@@ -1,12 +1,12 @@
 """Actors: content/guides/sdk/python/actors.mdx."""
 
+# [start:actor]
 from typing import Any
 
 from orcher import actor, operation
 from orcher.actor import ActorContext, OperationMode, SharedActorContext
 
 
-# [start:actor]
 @actor(name="ShoppingCart", description="One cart per customer")
 class ShoppingCart:
     @operation(mode=OperationMode.EXCLUSIVE)  # the default mode

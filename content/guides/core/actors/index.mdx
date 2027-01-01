@@ -28,6 +28,14 @@ Each key has its own line, so a busy one doesn't hold up the others. A worker ru
 
 Programs call an actor by its name and key. You don't create it first: a new key starts with empty state.
 
+<Admonition type="caution" title="An actor's name belongs to the whole namespace">
+
+Workflows and tasks go to a [task queue](/guides/operations/queue). Actors don't: a call has no queue. If two programs in one namespace both have an actor named `account`, Orcher sees one actor. Each program then gets a part of the calls, and both work on the same state, even if their workers poll different queues.
+
+Give each actor a name that no other program uses, such as `BillingAccount`, or run the programs in different namespaces.
+
+</Admonition>
+
 ### Actor or workflow?
 
 | | Actor | Workflow |
@@ -55,6 +63,15 @@ Often you need both: a workflow that runs for days, with a task that calls an ac
 **This needs engine 0.7.22.** With several engines on an older version, a restart can lose a change that was already confirmed, and keys can stand still for up to 5 minutes. When you upgrade from one, [stop all the old engines first](/guides/operations/orchestrator/upgrades#if-you-use-actors).
 
 Because Orcher doesn't repeat an operation, the caller decides whether to ask again. When you call an actor from a [task](/guides/core/tasks), Orcher repeats the task for you.
+
+### When the answer is no
+
+An operation can refuse in two ways:
+
+- **Return it as a result**, as `assign` does [below](#the-locker-station) with door 0 when the station is full.
+- **Throw an error.** The call fails, and the caller gets an error with your message. Do this before you change any state.
+
+In the SDKs released so far (Rust 0.22, TypeScript 0.8, Python 0.7, Go 0.2 and Java 0.2), the caller gets the message of the error, but not its type. So with these versions, return the refusal when the caller's program must act on it, such as "not enough money on the card".
 
 ### How long a call waits
 
