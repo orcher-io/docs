@@ -40,10 +40,10 @@ The status code is 201.
 | `workflowId` | chosen by the engine | Your own id for the workflow |
 | `parameters` | `null` | The workflow's input, any JSON value |
 | `namespace` | `default` | The [namespace](/guides/api/namespaces) to run in |
+| `workflowIdReusePolicy` | `REJECT_DUPLICATE` | What to do when the `workflowId` [has been used](#start-safely-more-than-once) |
 | `workflowVersion` | `latest` | A version label |
 | `timeoutSecs` | none | End the run as `TIMED_OUT` after this many seconds |
 | `idempotencyKey` | none | A repeat with the same key returns the first run |
-| `workflowIdReusePolicy` | `REJECT_DUPLICATE` | What to do when the `workflowId` [has been used](#start-safely-more-than-once) |
 | `priority` | 0 | 0 to 100. Higher starts first when workers are busy |
 | `fairnessKey` | the organization | Share workers between the values of this key |
 | `fairnessWeight` | 1 | The key's share, above 0 and up to 1000 |
