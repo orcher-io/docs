@@ -19,18 +19,21 @@ The SDK's classes on this page are in the package `io.orcher`, so `import io.orc
 
 | Builder method | Default | Description |
 |----------------|---------|-------------|
-| `serverUrl(url)` | `http://localhost:50051` | Where the engine is, with the scheme |
-| `namespace(name)` | `default` | The namespace the client works in |
-| `apiKey(key)` | None | Sent with every call, and over `http` only to this machine |
+| `serverUrl(url)` | `ORCHER_SERVER_URL`, else `http://localhost:50051` | Where the engine is, with the scheme |
+| `namespace(name)` | `ORCHER_NAMESPACE`, else `default` | The namespace the client works in |
+| `apiKey(key)` | `ORCHER_API_KEY` | Sent with every call, and over `http` only to this machine |
+| `noApiKey()` | | Sends no key, even when `ORCHER_API_KEY` is set |
 | `organizationId(id)` | None | The organization, for an engine that serves several |
 | `tls(config)` | From the URL | Certificates beyond what an `https` URL gives by itself |
 | `encryption(encryption)` / `compression(compression)` | None | How payloads are encoded ([below](#payload-encryption)) |
 | `jsonMapper(mapper)` | The SDK's | The Jackson 3 mapper that reads and writes payloads |
 | `connectionTimeout(duration)` | 5 seconds | How long to wait for a connection |
 
-The client doesn't take its settings from environment variables, so pass the API key in yourself.
+To keep these out of the code, leave them out. The client then reads the same variables as [the worker](/guides/sdk/java/worker#from-the-environment):
 
-With an `apiKey` and an `http` address on another machine, the first call throws a `ClientException`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. Workers follow the same rule: `run` throws.
+<$CodeSample path="java/client/src/Clients.java" region="environment" />
+
+With an API key and an `http` address on another machine, the first call throws a `ClientException`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. Workers follow the same rule: `run` throws.
 
 ### TLS and mutual TLS
 
