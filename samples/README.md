@@ -127,8 +127,14 @@ space; the Rust target is the big one. `rust/Cargo.lock` and
 `typescript/package-lock.json` are committed so the check is reproducible;
 bump the SDK versions deliberately (`cargo update -p orcher-sdk`,
 `npm install @orcher/sdk@latest`, `requirements.txt`,
-`go get github.com/orcher-io/sdk-go@latest`, `orcher.version` in `java/pom.xml`
-and in the steps of the Java guide's overview and testing pages).
+`go get github.com/orcher-io/sdk-go@latest`, `orcher.version` in `java/pom.xml`).
+
+The guides take the current versions from these files, and the engine's version
+from `scripts/rest-endpoints.txt` (moved with
+`node scripts/check-endpoints.mjs --update vX.Y.Z`). In a guide, write
+`{{version:engine}}`, `{{version:rust}}` or `{{version:rust:minor}}` where the
+text means "the current version", and the number itself where it is about one
+release. `lib/versions.mjs` lists the names.
 
 `typescript/` is an npm project, not part of the site's pnpm workspace, and
 its `.npmrc` pins the `@orcher` scope to the public npm registry so the check
