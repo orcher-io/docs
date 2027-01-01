@@ -37,24 +37,24 @@ The interceptor writes a line when a workflow or an attempt of a task starts, an
 
 ```json
 {
-  "timestamp": "2027-01-01T00:51:03.391942Z",
+  "timestamp": "2027-01-01T18:37:55.633818Z",
   "level": "ERROR",
   "fields": {
     "message": "Execution failed",
     "operation": "task",
     "id": "task-1",
-    "run": "01a2ceba-9200-7b53-a5b4-e6899f1b5c2c",
+    "run": "01a2d28b-51cd-7d71-9a36-cd2b4c215c8f",
     "name": "book_carrier",
     "attempt": 1,
-    "duration": "0.013s",
-    "error": "Internal SDK error: the carrier answered 503 Service Unavailable"
+    "duration": "0.014s",
+    "error": "the carrier answered 503 Service Unavailable"
   },
   "target": "orcher_sdk::interceptor::logging"
 }
 ```
 
 - **A workflow is logged once**, however often its code is [replayed](/guides/core/workflows/determinism). Its duration counts from the start of the run, waits included. A run that is [ended from outside](#runs-that-are-ended-from-outside) has no line for its end.
-- **The `id` of a workflow's lines is its workflow ID**, and that of a task's lines is the task's own. Both have the run ID in `run`. So search for the workflow ID first, and then for the run ID that you find.
+- **The `id` of a workflow's lines is its workflow ID**, and that of a task's lines is the task's own. Both have the run ID in `run`. So search for the workflow ID first, and then for the run ID that you find. With the `TracingInterceptor` [below](#add-them-to-the-worker), every line of a task has the workflow ID too, in `orcher.workflow.id`. That includes the lines you write yourself.
 - **Inputs and results are never logged**, because they can hold personal data.
 - **Error texts are written as they are**, in logs and in traces, also when the worker [encrypts its payloads](/guides/security/payload-encryption). Keep personal data out of the errors that your tasks return.
 
@@ -96,14 +96,14 @@ Traces arrive after a few seconds. Metrics are sent once a minute, so wait that 
 
 A run is one trace, also when several workers did the work. These are its spans:
 
-| Span | When | Attributes |
+| Span | When | Attributes, each beginning with `orcher.` |
 |------|------|------------|
-| `workflow.<type>` | One for the run, from its start to its end | `orcher.workflow.id`, `orcher.workflow.run_id`, `orcher.workflow.type`, `orcher.outcome` |
-| The name of the task | One for each attempt | `id`, `name`, `attempt`, `task_queue`, `namespace`, and `error` if it failed |
-| The type of the workflow | One each time a worker ran its code | The same |
+| `workflow.<type>` | One for the run, from its start to its end | `workflow.id`, `workflow.run_id`, `workflow.type`, `outcome` |
+| `task.<name>` | One for each attempt | `task.name`, `task.id`, `task.attempt`, `workflow.id`, `workflow.run_id` |
 
 - **Find a run** by searching for its `orcher.workflow.id`.
 - **The span of the run is sent when the run ends.** Until then you see its tasks without it.
+- **A failed attempt** has the status `Error`, and its error in the attribute `error`.
 - **Inputs and results** are not in the spans.
 
 ### Runs that are ended from outside
@@ -129,6 +129,12 @@ With many runs, trace a part of them. This traces one run in ten:
 <$CodeSample path="rust/sdk-telemetry/src/main.rs" region="sampling" />
 
 The sampler decides by the ID of the trace, which comes from the run. So every worker decides the same, and a run is traced completely or not at all. Don't wrap it in `Sampler::ParentBased`: that one would send the tasks of every run.
+
+<Admonition type="note" title="Changed in Rust SDK 0.23.0">
+
+In 0.22.0, the span of an attempt had the task's name alone, and its attributes were `id`, `name`, `attempt`, `task_queue` and `namespace`. There was also a span each time a worker ran the workflow's code. Dashboards and alerts that use the old names need the new ones.
+
+</Admonition>
 
 ---
 
@@ -171,21 +177,21 @@ A shop charges a card, books a carrier and sends a confirmation. One morning som
 
 **The metrics say which task it is.** `orcher.worker.task.retry` goes up for `book_carrier` and for no other task.
 
-**The trace says why.** Search for the workflow ID of one late order, `order-1042`. Without the short spans of the workflow's own code, it looks like this:
+**The trace says why.** Search for the workflow ID of one late order, `order-1042`:
 
 ```text
-workflow.fulfill_order               7.2 s
-├─ charge_card          attempt 1    0.0 s
-├─ book_carrier         attempt 1    0.0 s   failed
-│  └─ call_carrier                   0.0 s   503
-├─ book_carrier         attempt 2    0.0 s   failed
-│  └─ call_carrier                   0.0 s   503
-├─ book_carrier         attempt 3    3.0 s
-│  └─ call_carrier                   3.0 s
-└─ send_confirmation    attempt 1    0.0 s
+workflow.fulfill_order                   8.1 s
+├─ task.charge_card          attempt 1    0.0 s
+├─ task.book_carrier         attempt 1    0.0 s   failed
+│  └─ call_carrier                        0.0 s   503
+├─ task.book_carrier         attempt 2    0.0 s   failed
+│  └─ call_carrier                        0.0 s   503
+├─ task.book_carrier         attempt 3    3.0 s
+│  └─ call_carrier                        3.0 s
+└─ task.send_confirmation    attempt 1    0.0 s
 ```
 
-The carrier refused two bookings and was slow to answer the third. Of the 7.2 seconds, 3 were the carrier's answer, and nearly all the others were the waits between the attempts. The shop's own code took almost none.
+The carrier refused two bookings and was slow to answer the third. Of the 8.1 seconds, 3 were the carrier's answer, and nearly all the others were the waits between the attempts. The shop's own code took almost none.
 
 **The carrier can look further.** The request had the ID of the trace in its `traceparent` header. If the carrier logs it, the shop can ask about exactly these three calls.
 
