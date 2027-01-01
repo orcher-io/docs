@@ -22,6 +22,8 @@ input and the same step results, it makes the same calls in the same order.
 
 ### Functional
 
+The SDK's names on this page are in the package `@orcher/sdk`, for example `import { workflow, WorkflowError, ExecutionErrorCode } from '@orcher/sdk'`.
+
 <$CodeSample path="typescript/src/workflows/define.ts" region="functional" />
 
 ### Class-Based
@@ -66,11 +68,11 @@ stays as the task declared it:
 | `.timeout(duration)` | How long one attempt may run. 5 minutes when neither the call nor the task sets it |
 | `.heartbeatTimeout(duration)` | How long an attempt may go without a heartbeat |
 | `.queueTimeout(duration)` | How long the task may wait for a worker to start it. No limit when you leave it out |
+| `.retryPolicy(policy)` | How the task is retried, from SDK 0.8.2. It replaces the task's own policy as a whole: a field you leave out takes the [default](/guides/sdk/typescript/tasks#retry-policy), not the task's value |
 | `.priority(n)` | Tasks with a higher number start first when several wait |
 | `.rateLimit(key, cost)` | The provider limit that the call counts against. See [Rate Limits](/guides/core/tasks/rate-limits) |
 
-A `duration` is a `Duration` or a number of milliseconds. The retry policy is set on the task, not
-on the call.
+A `duration` is a `Duration` or a number of milliseconds.
 
 Passing these options as a third argument of `ctx.executeTask()` still works, but it is deprecated.
 

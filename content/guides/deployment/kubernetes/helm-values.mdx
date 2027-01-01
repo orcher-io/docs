@@ -5,7 +5,7 @@ description: 'The values of the Orcher Helm chart, with their defaults and what 
 sidebar_label: 'Helm Values'
 ---
 
-These are the values you may need from the chart that comes with engine 0.8.0. Put the ones you change in `orcher-values.yaml`, and pass the file to [every install and upgrade](/guides/deployment/kubernetes/helm#3-install). `helm show values ./charts/orcher` prints all of them with their comments.
+These are the values you may need from the chart that comes with engine {{version:engine}}. Put the ones you change in `orcher-values.yaml`, and pass the file to [every install and upgrade](/guides/deployment/kubernetes/helm#3-install). `helm show values ./charts/orcher` prints all of them with their comments.
 
 Only `database.existingSecret` is required. In nearly every installation, you also set `networkPolicy.callers`.
 

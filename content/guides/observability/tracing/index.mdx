@@ -1,11 +1,11 @@
 ---
 id: 'tracing'
 title: 'Distributed Tracing'
-description: 'What tracing Orcher offers today: OpenTelemetry spans from the Go, Java and Python SDKs, and your own spans in task code'
+description: 'What tracing Orcher offers today: OpenTelemetry spans from the Go, Java, Python and Rust SDKs, and your own spans in task code'
 sidebar_label: 'Tracing'
 ---
 
-Engine 0.7.23 doesn't export traces. Use its [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) to watch the engine itself, and the journal of a run (in the dashboard, or with `orcher workflow get`) to see what happened in it.
+Engine 0.8.1 doesn't export traces. Use its [metrics](/guides/observability/metrics) and [logs](/guides/observability/logging) to watch the engine itself, and the journal of a run (in the dashboard, or with `orcher workflow get`) to see what happened in it.
 
 On the worker side, what you get depends on the SDK.
 
@@ -33,9 +33,19 @@ The package `io.orcher:orcher-opentelemetry` does the same as Go's module, with 
 
 [Logs, Metrics and Traces](/guides/sdk/java/observability#traces) shows how to set it up.
 
-## TypeScript and Rust
+## Rust
 
-The TypeScript and Rust SDKs have no OpenTelemetry integration. To trace a task, open spans in the task's own code with the OpenTelemetry SDK for the language, as you would in any other service, and propagate the trace context on the calls it makes. A task runs outside workflow code, so it can use tracing freely; workflow code must not, since it is [replayed](/guides/core/workflows/determinism).
+With the feature `opentelemetry` of `orcher-sdk`, from 0.22.0, each workflow run is one OpenTelemetry trace. It has a span for the run and one for each attempt of a task, also when several workers did the work. You need three things:
+
+1. Add `TracingInterceptor::new()` to the [worker](/guides/sdk/rust/worker#interceptors).
+2. Install a `tracing` subscriber with a layer of the crate `tracing-opentelemetry`.
+3. Build the tracer provider with `RunIdGenerator`, from `orcher_sdk::interceptor::otel`, as its ID generator, and set it with `opentelemetry::global::set_tracer_provider`. Without the generator, the viewer says that the parent of the tasks is missing.
+
+The trace gets the same ID in the Go SDK, so a run whose workers are written in both languages stays in one trace.
+
+## TypeScript
+
+The TypeScript SDK has no OpenTelemetry integration. To trace a task, open spans in the task's own code with the OpenTelemetry SDK for Node.js, as you would in any other service, and propagate the trace context on the calls it makes. A task runs outside workflow code, so it can use tracing freely; workflow code must not, since it is [replayed](/guides/core/workflows/determinism).
 
 ## Next Steps
 

@@ -54,7 +54,7 @@ auth_mode = "api-key"
 And `Dockerfile`:
 
 ```dockerfile
-FROM ghcr.io/orcher-io/orcher:0.8.0
+FROM ghcr.io/orcher-io/orcher:{{version:engine}}
 COPY --chmod=0644 engine.toml /etc/orcher/engine.toml
 ```
 
@@ -63,8 +63,8 @@ Create a repository named `orcher` in ECR, and push the image there:
 ```bash
 REGISTRY=123456789012.dkr.ecr.eu-west-1.amazonaws.com
 aws ecr get-login-password --region eu-west-1 | docker login --username AWS --password-stdin $REGISTRY
-docker build --platform linux/amd64 -t $REGISTRY/orcher:0.8.0 .
-docker push $REGISTRY/orcher:0.8.0
+docker build --platform linux/amd64 -t $REGISTRY/orcher:{{version:engine}} .
+docker push $REGISTRY/orcher:{{version:engine}}
 ```
 
 ### 2. Describe the engine
@@ -82,7 +82,7 @@ Save the [address of the database](/guides/deployment/cloud/managed-databases#co
   "containerDefinitions": [
     {
       "name": "orcher",
-      "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/orcher:0.8.0",
+      "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/orcher:{{version:engine}}",
       "essential": true,
       "portMappings": [{ "containerPort": 50051 }, { "containerPort": 8080 }],
       "environment": [
@@ -164,7 +164,7 @@ The first start creates the tables.
 Run this once, from a machine that reaches the database:
 
 ```bash
-docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:0.8.0 \
+docker run --rm -e DATABASE_URL="$DATABASE_URL" ghcr.io/orcher-io/orcher:{{version:engine}} \
   orchestrator api-key create --name admin --scope '*'
 ```
 

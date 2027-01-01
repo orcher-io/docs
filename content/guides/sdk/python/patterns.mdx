@@ -75,7 +75,7 @@ For a batch with no end, such as a sync that runs forever, process one page per 
 
 Tasks run at least once: a retried or reassigned attempt may repeat side effects that a previous attempt already made. Pass the services you call an idempotency key that stays the same across attempts; see [Tasks run at least once](/guides/sdk/python/tasks#tasks-run-at-least-once).
 
-Starting a workflow is idempotent through its id: give each piece of work a workflow id derived from it (an order id, a webhook delivery id), and a repeated start is refused rather than run twice. See [duplicate starts](/guides/sdk/python/client#duplicate-starts).
+Starting a workflow is idempotent through its id: give each piece of work a workflow id derived from it (an order id, a webhook delivery id), and start it with `id_reuse_policy=WorkflowIdReusePolicy.REJECT_DUPLICATE`. A repeated start is then refused rather than run twice. Without the policy, it is refused only while the first run is open. See [duplicate starts](/guides/sdk/python/client#duplicate-starts).
 
 ---
 

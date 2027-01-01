@@ -22,8 +22,8 @@ With Gradle:
 
 ```kotlin
 dependencies {
-    implementation("io.orcher:orcher-sdk:0.2.1")
-    annotationProcessor("io.orcher:orcher-processor:0.2.1")
+    implementation("io.orcher:orcher-sdk:{{version:java}}")
+    annotationProcessor("io.orcher:orcher-processor:{{version:java}}")
 }
 ```
 
@@ -34,7 +34,7 @@ With Maven:
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-sdk</artifactId>
-    <version>0.2.1</version>
+    <version>{{version:java}}</version>
   </dependency>
 </dependencies>
 <build>
@@ -47,7 +47,7 @@ With Maven:
           <path>
             <groupId>io.orcher</groupId>
             <artifactId>orcher-processor</artifactId>
-            <version>0.2.1</version>
+            <version>{{version:java}}</version>
           </path>
         </annotationProcessorPaths>
       </configuration>
@@ -57,6 +57,10 @@ With Maven:
 ```
 
 Don't leave out the annotation processor: without it, the worker doesn't know your workflows and tasks.
+
+### Jackson
+
+The SDK reads and writes JSON with Jackson 3, and brings it along. Its classes are in the package `tools.jackson.databind`, for example `tools.jackson.databind.json.JsonMapper`. The classes in `com.fasterxml.jackson.databind` are Jackson 2, and the SDK doesn't accept a mapper from there. The annotations, such as `@JsonProperty`, are in `com.fasterxml.jackson.annotation` for both.
 
 ### The core library
 

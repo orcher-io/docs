@@ -26,6 +26,7 @@ Go and Java SDKs and the CLI. It is a Next.js app that renders MDX files on the 
 - <img height="14" src="https://octicons-col.vercel.app/check-circle/38BDF0"> **Checked samples**: code lives in `samples/` as real Rust, Python, TypeScript, Go and Java files that CI compiles against the published SDKs; pages are moved onto them one at a time
 - <img height="14" src="https://octicons-col.vercel.app/link/38BDF0"> **Checked links**: a link to a page or heading that does not exist fails the build
 - <img height="14" src="https://octicons-col.vercel.app/search/38BDF0"> **Search**: an index built from the guides at build time, with nothing to update by hand
+- <img height="14" src="https://octicons-col.vercel.app/markdown/38BDF0"> **Plain Markdown**: every page is also served as Markdown with its code samples, at its address plus `.md`, and `/llms.txt` lists them for coding agents
 
 <br />
 
@@ -40,8 +41,8 @@ pnpm dev            # http://localhost:3001/docs
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Build the search index, then run the dev server |
-| `pnpm build` | Build the search index, then a production build (type errors fail it) |
+| `pnpm dev` | Build the search index and the Markdown copies, then run the dev server |
+| `pnpm build` | Build the search index and the Markdown copies, then a production build (type errors fail it) |
 | `pnpm start` | Serve a production build |
 | `pnpm typecheck` | `tsc --noEmit` over the site and scripts |
 | `pnpm check:endpoints` | Fail if a guide calls a REST endpoint the engine doesn't serve, or if the API pages leave one out. After an engine release: `node scripts/check-endpoints.mjs --update <tag>` |
@@ -65,7 +66,9 @@ pnpm dev            # http://localhost:3001/docs
   [samples/README.md](samples/README.md).
 - **Images** go in `public/img/` and are referenced as `/img/...`.
 - Search is generated from the guides at build time (`scripts/build-search-index.mjs`);
-  there is nothing to update by hand.
+  there is nothing to update by hand. So are the Markdown copies and `/llms.txt`
+  (`scripts/build-markdown.mjs`). A component that is new in the guides needs a
+  line there that says how to write it as Markdown; the build fails without it.
 
 <br />
 

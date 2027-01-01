@@ -103,7 +103,7 @@ A workflow id names at most one open run in a namespace. Starting an id whose ru
 | `RejectDuplicate` | Never starts an id any run has carried |
 | `TerminateIfRunning` | Terminates the open run, if there is one, and starts |
 
-With no policy, the server allows a new run once the previous one has closed. To make a start idempotent, choose the workflow id from your own data, and attach to the existing run when the id is taken:
+With no policy, the server allows a new run once the previous one has closed. So the id alone protects you only while the first run is open. To make a start idempotent, choose the workflow id from your own data, start with `RejectDuplicate` as [above](#starting-workflows), and attach to the existing run when the id is taken:
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="start-once" />
 
@@ -191,7 +191,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 | Method | Description |
 |--------|-------------|
 | `id()` / `run_id()` | The workflow id; the run id, if the handle has one (`Option`) |
-| `result::<T>()` / `result_with_timeout::<T>(duration)` | Wait for the result |
+| `result::<T>()` / `result_with_timeout::<T>(duration)` | Wait for the result, for as long as it takes or for at most `duration` |
 | `status()` / `describe()` | Current status; full metadata |
 | `send_event(name, payload)` | Send an event |
 | `stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |

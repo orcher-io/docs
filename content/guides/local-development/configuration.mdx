@@ -124,7 +124,7 @@ orcher config test-connection       # checks that the engine answers
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--engine-version` | `0.7.23` in CLI 0.2.3 | The engine release to run. Use `0.8.0`. |
+| `--engine-version` | `0.7.23` in CLI 0.2.3 | The engine release to run. Use `{{version:engine}}`. |
 | `--port` | `50051` | Host port for gRPC |
 | `--http-port` | `8080` | Host port for HTTP |
 | `--no-ui` | off | Start the engine without its dashboard |
@@ -154,7 +154,7 @@ The Compose file in the [quickstart repository](https://github.com/orcher-io/qui
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORCHER_IMAGE` | `ghcr.io/orcher-io/orcher:0.8.0` | The engine image |
+| `ORCHER_IMAGE` | `ghcr.io/orcher-io/orcher:{{version:engine}}` | The engine image |
 | `ORCHER_GRPC_PORT` | `50051` | Host port for gRPC |
 | `ORCHER_HTTP_PORT` | `8080` | Host port for HTTP |
 | `ORCHER_LOG_LEVEL` | `info` | The engine's `LOG_LEVEL` |
@@ -181,7 +181,7 @@ Stop the engine you have running, then start one with the file:
 
 ```bash
 orcher dev stop
-orcher server start --engine-version 0.8.0 --engine-config engine.toml
+orcher server start --engine-version {{version:engine}} --engine-config engine.toml
 ```
 
 Every call now needs a key. `orcher workflow list` fails with `Missing authorization header`. Issue the first key from inside the engine's container. It is printed once:
@@ -197,7 +197,7 @@ export ORCHER_API_KEY=<the key>
 orcher workflow list
 ```
 
-To go back, run `orcher server stop`, then `orcher dev start --engine-version 0.8.0`, and `unset ORCHER_API_KEY`.
+To go back, run `orcher server stop`, then `orcher dev start --engine-version {{version:engine}}`, and `unset ORCHER_API_KEY`.
 
 ## Next steps
 

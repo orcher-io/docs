@@ -87,7 +87,7 @@ In Python, `ctx.logger` puts the workflow ID beside the message and not in it, s
 
 <$CodeSample path="python/core_tasks/refund_log.py" region="setup" />
 
-Rust, TypeScript and Python workers also print lines of the SDK itself, for each connection and each piece of work. In TypeScript and Python they are plain text, also when your own lines are JSON. Set `RUST_LOG=warn` for the worker to see only its problems. In Rust this also hides your own `info` lines, so name your crate too: `RUST_LOG=warn,my_shop=info`.
+Rust and Python workers also print lines of the SDK itself, for each connection and each piece of work. In Python they are plain text, also when your own lines are JSON. A TypeScript worker, from SDK 0.8.2, prints only the SDK's warnings and errors, and gives them to the worker's `logger`. Set `RUST_LOG=warn` for the worker to see only its problems. In Rust this also hides your own `info` lines, so name your crate too: `RUST_LOG=warn,my_shop=info`.
 
 ---
 

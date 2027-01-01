@@ -49,7 +49,7 @@ Metrics and traces go to the program's own `GlobalOpenTelemetry`. If your progra
 ```kotlin
 dependencies {
     implementation(platform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom-alpha:2.34.0-alpha"))
-    implementation("io.orcher:orcher-opentelemetry:0.2.1")
+    implementation("io.orcher:orcher-opentelemetry:{{version:java}}")
     implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
     implementation("io.opentelemetry:opentelemetry-exporter-otlp")
     implementation("io.opentelemetry.instrumentation:opentelemetry-java-http-client")
