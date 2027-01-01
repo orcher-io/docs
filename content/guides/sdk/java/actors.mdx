@@ -13,12 +13,20 @@ An actor is a stateful object with a key. Each key, such as a user id or a cart 
 
 <$CodeSample path="java/actors/src/Actors.java" region="define" />
 
-- `@Actor` marks a class as a kind of actor, and `@Operation` its instance methods that others can call. They register themselves, as tasks and workflows do. The engine knows them by the names of the class and the method, or by the `name` you give.
-- An operation takes its context and at most one input, and may return a result.
+- `@Actor` marks a class as a kind of actor, and `@Operation` its instance methods that others can call. They register themselves, as tasks and workflows do. The engine knows them by the names of the class and the method, or by [the `name` you give](#names-for-other-languages).
+- [An actor's name belongs to the whole namespace](/guides/core/actors#how-it-works), not to a task queue, so give it one that no other program uses.
+- An operation takes its context and at most one input, and may return a result. For several values, use a record, as `addItem` does. It is sent as JSON.
+- To fail an operation, throw any `RuntimeException`. The caller gets its message, [but not yet its type](/guides/core/actors#when-the-answer-is-no).
 - An actor needs no creating. It has no state until an operation gives it some.
 - A worker runs the operations of every key on **one object** of the class. Keep what belongs to a key in its state, never in a field.
 
 The worker makes the object itself when the class has a constructor without parameters. Give it one that needs something, such as a database, before `run`: `worker.registerActorInstance(new Cart(database))`.
+
+### Names for other languages
+
+`@Actor`, `@Operation`, `@Workflow`, `@Task`, `@Query` and `@Update` all take a `name`. Use it when programs in other languages use the definition too, or to keep the old name when you rename a class or method:
+
+<$CodeSample path="java/actors/src/Actors.java" region="names" />
 
 ---
 

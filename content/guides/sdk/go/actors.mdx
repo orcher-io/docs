@@ -14,7 +14,9 @@ An actor is a stateful object with a key. Each key, such as a user id or a cart 
 <$CodeSample path="go/actors/actors.go" region="define" />
 
 - `orcher.Actor(name)` defines a kind of actor, and `Operation` and `SharedOperation` define what it can do. They register themselves, as tasks and workflows do.
-- An operation takes its context and one input, and returns a result and an error. Use `struct{}` when it needs no input.
+- [An actor's name belongs to the whole namespace](/guides/core/actors#how-it-works), not to a task queue, so give it one that no other program uses.
+- An operation takes its context and one input, and returns a result and an error. Use `struct{}` when it needs no input, and a struct for several values, as `AddItem` does. It is sent as JSON.
+- To fail an operation, return any error. The caller gets its message, [but not yet its type](/guides/core/actors#when-the-answer-is-no).
 - An actor needs no creating. It has no state until an operation gives it some.
 
 ---

@@ -113,6 +113,7 @@ curl "http://localhost:8080/api/v1/task-queues/meals?namespace=default"
 
 - **Your worker isn't in `pollers`.** It serves another queue or another namespace. Look for a typing error, because the engine doesn't warn about one.
 - **It is, but the program doesn't have the workflow.** In Rust, TypeScript and Python, the run fails at once and names the workflow it didn't find. In Go and Java, the run waits for a worker that has it. Check the spelling, and that the file with the workflow is part of the program.
+- **Only some calls to an actor arrive.** Another program in the namespace has an actor with the same name, and gets the others. [Actors aren't tied to a queue](/guides/core/actors#how-it-works), so rename one of them.
 - **It is, and work waits longer and longer.** The workers can't keep up. [Count how many you need](/guides/learning/platform-engineers/scaling#1-count-the-workers).
 
 [Task queues](/guides/operations/queue#who-polls-a-queue-and-what-waits-on-it) explains the whole answer.
