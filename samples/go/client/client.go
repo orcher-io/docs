@@ -138,6 +138,15 @@ func work(ctx context.Context, client *orcher.Client) error {
 
 // [end:handle]
 
+// [start:update-id]
+// changeAddress is called once for each request that reaches one of your servers.
+func changeAddress(ctx context.Context, client *orcher.Client, requestID, address string) (bool, error) {
+	handle := client.GetWorkflowHandle(ProcessOrder, "order-42")
+	return handle.UpdateWithOptions(ctx, ChangeAddress, address, orcher.UpdateOptions{UpdateID: requestID})
+}
+
+// [end:update-id]
+
 // [start:stop]
 func stop(ctx context.Context, client *orcher.Client) error {
 	handle := client.GetWorkflowHandle(ProcessOrder, "order-42")

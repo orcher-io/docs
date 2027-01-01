@@ -107,6 +107,17 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 The handle works with the latest run of the id. `handle.ForRun(runID)` is a handle for one run.
 
+### Naming an update
+
+One change can reach you twice: a customer taps the button again, or a load balancer repeats the request to another of your servers. Give the update an ID that both requests share:
+
+<$CodeSample path="go/client/client.go" region="update-id" />
+
+- **While the first call waits for its answer**, a second call with the same ID joins it. The handler runs once, and both calls get its answer. Before engine 0.8.0, that works only for calls that reach the same engine.
+- **After the answer**, the same ID can run the handler again. So write the handler so that the same change twice does no harm. Setting an address is safe. Adding an amount is not, unless the handler remembers which requests it has seen.
+
+This needs Go SDK 0.2.4. `Update` uses a new ID for each call.
+
 ### Waiting for a result
 
 `Result` waits for as long as its context allows. When the context ends, only the waiting stops:
@@ -207,6 +218,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 | `Status(ctx)` / `Describe(ctx)` | Where the workflow is; its details |
 | `SendEvent(ctx, name, value)` | Send an event |
 | `Query(ctx, query, args)` / `Update(ctx, update, args)` | Ask a query or an update |
+| `UpdateWithOptions(ctx, update, args, options)` | The same, with an [ID for the update](#naming-an-update) |
 | `Cancel(ctx)` / `CancelWithOptions(ctx, options)` / `Terminate(ctx, reason)` | Stop the workflow |
 | `Reset(ctx, eventID, reason)` | Run it again from an entry of its history |
 | `Stream(name)` | Read what its tasks write |
