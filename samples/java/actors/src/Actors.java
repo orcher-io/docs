@@ -38,6 +38,33 @@ public class Actors {
 
     // [end:define]
 
+    // [start:names]
+    public record Withdrawal(String paymentId, int cents) {}
+
+    /** What the card holds, kept as one value, so that it changes as a whole. */
+    public record Card(int cents, List<String> payments) {}
+
+    @Actor(name = "gift_card")
+    static class GiftCard {
+        /** False when there is not enough money on the card. */
+        @Operation(name = "withdraw")
+        boolean takeMoney(ActorContext ctx, Withdrawal withdrawal) {
+            var card = ctx.state().get("card", Card.class).orElse(new Card(0, List.of()));
+            if (card.payments().contains(withdrawal.paymentId())) {
+                return true; // The caller asked twice. Take the money once.
+            }
+            if (card.cents() < withdrawal.cents()) {
+                return false;
+            }
+            var payments = new ArrayList<>(card.payments());
+            payments.add(withdrawal.paymentId());
+            ctx.state().set("card", new Card(card.cents() - withdrawal.cents(), payments));
+            return true;
+        }
+    }
+
+    // [end:names]
+
     // [start:client]
     static void fill(Client client) {
         var cart = client.actor(Cart.class, "user-42");
