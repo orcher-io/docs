@@ -23,12 +23,20 @@ var GetStatus = orcher.Query[struct{}, string]("get_status", nil)
 
 var ChangeAddress = orcher.Update[string, bool]("change_address", nil)
 
+// [start:environment]
+func connectFromEnvironment(ctx context.Context) (*orcher.Client, error) {
+	// ORCHER_SERVER_URL, ORCHER_NAMESPACE and ORCHER_API_KEY say where to connect.
+	return orcher.NewClient(ctx, orcher.ClientConfig{})
+}
+
+// [end:environment]
+
 // [start:connect]
 func connect(ctx context.Context) (*orcher.Client, error) {
 	return orcher.NewClient(ctx, orcher.ClientConfig{
 		ServerURL: "https://orcher.example.com",
 		Namespace: "production",
-		APIKey:    os.Getenv("ORCHER_API_KEY"),
+		APIKey:    os.Getenv("PRODUCTION_ORCHER_KEY"),
 	})
 }
 
