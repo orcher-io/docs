@@ -155,6 +155,26 @@ histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_
 
 ---
 
+## Calls to the engine
+
+The interceptors see your workflows and tasks. They don't see the connection to the engine. For that, the worker counts its own calls, and `worker.wireMetrics()` returns the counts since it started. It needs no OpenTelemetry.
+
+| Method | What it has |
+|--------|-------------|
+| `methods()` | For each method of the engine: the calls, those the engine refused by gRPC status code, those it never answered, the retries, and how long the answers took |
+| `latencyBounds()` | The upper bound of each bucket in a method's `latencyBuckets()`. The last bucket has no bound. |
+| `work()` | How much the worker received and reported: steps of workflows, attempts of tasks, and the size of their inputs and results |
+
+This method looks once a minute, and writes a warning for each engine method whose calls failed since the last look. Start it with `Thread.startVirtualThread(() -> logEngineCalls(worker))` before `worker.run()`:
+
+<$CodeSample path="java/telemetry/src/Telemetry.java" region="engine-calls" />
+
+- **The counts only grow.** To see what happened in the last minute, subtract the counts from a minute ago, as the method does.
+- **The result is empty** until `run` has started the worker. After the worker has stopped, it keeps the last counts.
+- **A few calls without an answer are normal** when an engine restarts, because the worker connects again. When they keep growing, the worker can't reach the engine.
+
+---
+
 ## Use case: an order that is late
 
 A shop charges a card, books a carrier and sends a confirmation. One morning some customers get their confirmation much later than others. No run has failed, so no alarm went off.
