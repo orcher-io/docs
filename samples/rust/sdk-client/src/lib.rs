@@ -212,6 +212,22 @@ pub async fn work_with_a_handle(client: &Client) -> Result<()> {
 }
 // [end:handle]
 
+// [start:update-id]
+use orcher_sdk::client::UpdateOptions;
+
+/// Called once for each request that reaches one of your servers.
+pub async fn change_address(client: &Client, request_id: &str, address: &str) -> Result<bool> {
+    let handle = client.get_workflow_handle("order-ord_1").await?;
+    handle
+        .update_with_options(
+            "change_address",
+            address,
+            UpdateOptions::default().with_update_id(request_id),
+        )
+        .await
+}
+// [end:update-id]
+
 // [start:stop]
 pub async fn stop(client: &Client) -> Result<()> {
     let handle = client.get_workflow_handle("order-ord_2").await?;

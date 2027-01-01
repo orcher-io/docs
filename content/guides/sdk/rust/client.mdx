@@ -148,6 +148,17 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 `cancel()` asks the workflow to cancel and lets it clean up; `terminate(reason)` ends it at once.
 
+### Naming an update
+
+One change can reach you twice: a customer taps the button again, or a load balancer repeats the request to another of your servers. Give the update an ID that both requests share:
+
+<$CodeSample path="rust/sdk-client/src/lib.rs" region="update-id" />
+
+- **While the first call waits for its answer**, a second call with the same ID joins it. The handler runs once, and both calls get its answer. Before engine 0.8.0, that works only for calls that reach the same engine.
+- **After the answer**, the same ID can run the handler again. So write the handler so that the same change twice does no harm. Setting an address is safe. Adding an amount is not, unless the handler remembers which requests it has seen.
+
+This needs Rust SDK 0.23.0. `update` uses a new ID for each call, and an empty ID is refused.
+
 ### Resetting a workflow
 
 `reset(event_id, reason)` keeps the journal up to and including `event_id`, ends the current execution with the status `reset`, and continues in a new execution that replays the kept events and makes fresh decisions from there. It returns the new execution's id. Find the event id in the workflow's history (`orcher workflow history <workflow-id>` on the CLI).
@@ -204,6 +215,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 | `stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `query(name, ())` | Run a query handler |
 | `update(name, args)` | Run an update handler and wait for its result |
+| `update_with_options(name, args, options)` | The same, with an [ID for the update](#naming-an-update) |
 | `cancel()` / `terminate(reason)` | Stop the workflow |
 | `reset(event_id, reason)` | Reset to a journal event; returns the new execution id |
 
