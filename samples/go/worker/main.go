@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"log"
-	"os"
 	"os/signal"
 	"syscall"
 
@@ -24,7 +23,6 @@ func main() {
 		ServerURL("http://localhost:50051").
 		Namespace("default").
 		TaskQueue("greetings").
-		APIKey(os.Getenv("ORCHER_API_KEY")).
 		Build(ctx)
 	if err != nil {
 		log.Fatal(err)

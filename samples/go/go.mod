@@ -4,7 +4,7 @@ module shop
 go 1.27
 
 require (
-	github.com/orcher-io/sdk-go v0.2.3
+	github.com/orcher-io/sdk-go v0.2.4
 	github.com/orcher-io/sdk-go/orcherotel v0.1.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
@@ -23,14 +23,14 @@ require (
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
-	github.com/orcher-io/sdk-go-native/darwin_amd64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/darwin_arm64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/linux_amd64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/linux_arm64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/linux_musl_amd64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/linux_musl_arm64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/windows_amd64 v0.30.0 // indirect
-	github.com/orcher-io/sdk-go-native/windows_arm64 v0.30.0 // indirect
+	github.com/orcher-io/sdk-go-native/darwin_amd64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/darwin_arm64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/linux_amd64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/linux_arm64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/linux_musl_amd64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/linux_musl_arm64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/windows_amd64 v0.30.2 // indirect
+	github.com/orcher-io/sdk-go-native/windows_arm64 v0.30.2 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect

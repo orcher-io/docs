@@ -158,6 +158,13 @@ To answer from the workflow's own variables, define the query with no function a
 
 - `ctx.Random()` gives random values that a replay repeats: `UUID`, `Random` (a number in `[0, 1)`), `RandomRange(low, high)`, `Bool`, `Choose`, `ChooseMultiple` and `Shuffle`.
 - `ctx.Time().Now()` is when the last thing the workflow waited for happened, or when the workflow started. It doesn't move while the code runs.
+- `ctx.Time().StartedAt()` is when this run started, and `ctx.Time().Elapsed()` is the time from then to `Now`. Both need Go SDK 0.2.4. A run that `RestartFresh` began has a start of its own.
+
+`Elapsed` lets several waits share one deadline. Here, an insurer waits for three documents, and each wait gets only the time that is left:
+
+<$CodeSample path="go/workflows/workflows.go" region="elapsed" />
+
+With the full 14 days for each wait, a customer who sends one document every 13 days would have 39 days.
 
 ### Logging
 
@@ -212,7 +219,7 @@ Each payload, such as an input, a result or an event, is limited by the engine t
 | `CreateSession(options)` | Hold one worker for a series of tasks ([Sessions](/guides/sdk/go/sessions)) |
 | `SetState(key, value)` / `GetState[T](key)` | State of this run |
 | `RegisterQueryHandler(query, f)` / `RegisterUpdateHandler(update, f)` | Answer a query or update from the workflow's variables |
-| `Random()` / `Time()` | Random values and a clock that a replay repeats |
+| `Random()` / `Time()` | Random values and a clock that a replay repeats (`Now`, `StartedAt`, `Elapsed`) |
 | `Patched(id)` | Whether this run takes the new side of a change |
 | `RestartFresh(input)` | End the run and start a fresh one |
 | `IsCancelRequested()` | Whether the workflow has learned that it was asked to cancel |
