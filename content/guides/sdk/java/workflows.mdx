@@ -107,6 +107,7 @@ Clients send events to a running workflow with `handle.sendEvent(name, value)`. 
 
 - Each event is taken once, the oldest first. One that arrives before the workflow waits for it is kept until it does.
 - `waitForEventWithTimeout` returns an empty `Optional` when no event came in time. The deadline is a durable timer, and an event that comes later is kept for the next wait.
+- For [an event without data](/guides/core/events/receiving-events#an-event-without-data), leave out the value and the type: `handle.sendEvent("packed")` and `ctx.waitForEvent("packed")`. With a deadline, the wait then returns a `boolean`.
 - For a type with arguments, pass `new TypeOf<List<Decision>>() {}` in place of the class.
 
 ---
@@ -140,7 +141,7 @@ Clean up in a `catch` block, not in `finally`. The worker ends the thread of a w
 <$CodeSample path="java/workflows/src/Workflows.java" region="queries" />
 
 - A **query** reads. Clients ask it with `handle.query(Workflows::getStatus)`, and get a `String` back here.
-- An **update** changes the workflow's state, and its answer goes back to the client that asked with `handle.update(Workflows::changeAddress, address)`. It runs again on every replay. What it throws goes to the client.
+- An **update** changes the workflow's state, and its answer goes back to the client that asked with `handle.update(Workflows::changeAddress, address)`. It runs again on every replay. To refuse one, throw an exception before you change anything: the client gets a `ClientException` with your message, and the workflow goes on. [Refuse a change](/guides/core/state-management#refuse-a-change) has an example.
 - Neither can call tasks or wait. To start work from an update, set state or send an event that the workflow waits for.
 
 To answer from the workflow's own variables, declare the query in an interface and register a handler inside the workflow. `ctx.registerUpdateHandler` does the same for updates:

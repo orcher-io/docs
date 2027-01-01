@@ -13,9 +13,11 @@ An actor is a stateful object addressed by a key. Each key, such as a user id or
 
 <$CodeSample path="rust/sdk-actors/src/lib.rs" region="define" />
 
-- `#[actor(name = "...")]` marks the type; `name` defaults to the struct name. It is the actor type clients address.
+- `#[actor(name = "...")]` marks the type; `name` defaults to the struct name. It is the actor type clients address. [An actor's name belongs to the whole namespace](/guides/core/actors#how-it-works), not to a task queue, so give it one that no other program uses.
 - `#[operations]` turns each method marked `#[operation(exclusive)]` or `#[operation(shared)]` into an operation, and generates a typed client for them. Methods without `#[operation]` are kept as ordinary methods.
-- An operation is `async`, takes `ActorContext` (exclusive) or `SharedActorContext` (shared) first, any number of serializable arguments after it, and returns `orcher_sdk::Result<T>`.
+- An operation is `async`, takes `ActorContext` (exclusive) or `SharedActorContext` (shared) first, at most one serializable input after it, and returns `orcher_sdk::Result<T>`.
+- For several values, make the input a struct with `Serialize` and `Deserialize`. It is sent as a JSON object with the names of its fields, so programs in other languages can call the operation too.
+- To fail an operation, return an error such as `Error::Other(message)`. The caller gets its message, [but not yet its type](/guides/core/actors#when-the-answer-is-no).
 - A worker built in the same binary registers the actor with the server when it is built, and runs its operations.
 
 ---
