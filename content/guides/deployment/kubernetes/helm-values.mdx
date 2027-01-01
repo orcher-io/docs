@@ -36,6 +36,7 @@ The chart is still at version 0, so a value can get a new name before Orcher 1.0
 | `podDisruptionBudget.enabled` | `true` | Keep some engines running while nodes are drained |
 | `podDisruptionBudget.minAvailable` | 2 | How many of them. It must be less than the fewest engines |
 | `engine.pool.maxConnections`, `.minConnections` | 6, 4 | [Connections](/guides/deployment/kubernetes/postgres#connections) each engine opens for its work |
+| `engine.workerSessions` | `true` | Let workers keep [a stream](/guides/operations/workers#how-work-reaches-a-worker) open instead of polling |
 | `engine.drainSecs` | 25 | How long a stopping engine lets open calls finish |
 | `engine.terminationGracePeriodSeconds` | 30 | When Kubernetes ends it by force. It must be more than `drainSecs` |
 | `engine.log.level`, `.format` | `info`, `json` | [Logs](/guides/observability/logging). The format is `compact`, `json`, `pretty` or `bunyan` |

@@ -55,13 +55,13 @@ From engine 0.7.22, four metrics have the label `transport`: `orcher_poll_total`
 
 ## Worker streams
 
-Instead of polling, a worker can keep one connection open, and the engine sends the work over it. This is experimental and off by default, so most installations never see these. They need engine 0.7.23.
+Instead of polling, a worker can keep [one stream open](/guides/operations/workers#how-work-reaches-a-worker), and the engine sends the work over it. The numbers stay at 0 while all your workers poll. They need engine 0.7.23.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
 | `orcher_worker_sessions_open` | Gauge | none | Streams open now |
 | `orcher_worker_sessions_opened_total` | Counter | `resumed` | Streams opened. `resumed` is `true` when a worker came back after losing its connection |
-| `orcher_worker_sessions_ended_total` | Counter | `reason` | Streams ended: `shutdown` (the worker finished first), `disconnected` (the connection was lost), `error` (the engine closed it because of a message it couldn't accept) or `refused` (it never opened) |
+| `orcher_worker_sessions_ended_total` | Counter | `reason` | Streams ended: `shutdown` (the worker finished first), `disconnected` (the connection was lost), `error` (the engine closed it, for example because the worker's key was revoked or it sent a message the engine couldn't accept) or `refused` (it never opened) |
 | `orcher_worker_session_work_handed_back_total` | Counter | `kind` | Work that a worker no longer had when it came back, so the engine gave it out again. `kind` is `task` or `activation` (a step of a workflow) |
 
 These sessions have nothing to do with the [sessions](/guides/sdk/rust/sessions) that keep several tasks on one worker.

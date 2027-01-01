@@ -93,6 +93,28 @@ Slow work can hold up fast work when both share the same workers. Give it a [que
 
 ---
 
+## How work reaches a worker
+
+A worker always calls the engine, never the other way round. So a worker needs no open port, and it can run anywhere that reaches the engine. There are two ways to get work:
+
+| | Polling | Stream |
+| --- | --- | --- |
+| **How it works** | The worker asks for work. The engine answers when there is some, or after a while with nothing. Then the worker asks again. | The worker opens one call and says how much it has room for. The engine sends work over it as it comes. |
+| **Calls to the engine** | Several open at once, for workflows and for tasks on each queue | One for each worker process |
+| **Which workers** | The default in every released SDK | Workers that ask for it. This needs an engine that offers it, which engine 0.8.2 does by default. |
+
+Both give the same guarantees, and polling stays supported. You can run both kinds side by side on one queue.
+
+A worker that asks for a stream and can't get one polls instead, and asks again every 5 minutes. That happens when the engine is older, or when you turned the stream off with [`ORCHER_WORKER_SESSIONS_ENABLED=false`](/guides/deployment/configuration#workers). You don't need to restart anything.
+
+Three things are good to know about a stream:
+
+- **The engine checks the key while it's open.** When you revoke a worker's key, the stream ends within about 30 seconds. A poll is checked each time.
+- **It serves up to 256 task queues.** A worker with more of them polls.
+- **A load balancer must let it stay open.** [High Availability](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front) says what to look for.
+
+---
+
 ## Use case: a busy Friday evening
 
 It's Friday, half past six. A food delivery company gets 20 orders a second, and three workers run them: charge the card, tell the restaurant, send a courier.
