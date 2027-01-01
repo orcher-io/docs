@@ -110,6 +110,17 @@ The start creates a schedule and runs nothing yet. The schedule starts a run at 
 
 The handle works with the latest run of the id. `handle.forRun(runId)` is a handle for one run.
 
+### Naming an update
+
+One change can reach you twice: a customer taps the button again, or a load balancer repeats the request to another of your servers. Give the update an id that both requests share:
+
+<$CodeSample path="java/client/src/Clients.java" region="update-id" />
+
+- **While the first call waits for its answer**, a second call with the same id joins it. The method runs once, and both calls get its answer. Before engine 0.8.0, that works only for calls that reach the same engine.
+- **After the answer**, the same id can run the method again. So write the update so that the same change twice does no harm. Setting an address is safe. Adding an amount is not, unless the workflow remembers which requests it has seen.
+
+This needs Java SDK 0.2.1. Without an id, each call gets a new one.
+
 ### Waiting for a result
 
 `result()` waits for as long as the workflow takes. With a duration, only the waiting stops when it is over:
@@ -213,6 +224,7 @@ Give clients and workers the same key, and they encrypt every payload with AES-2
 | `status()` / `describe()` | Where the workflow is; its details |
 | `sendEvent(name, value)` | Send an event |
 | `query(query, args)` / `update(update, args)` | Ask a query or an update |
+| `update(update, args, options)` | The same, with an [id for the update](#naming-an-update) |
 | `cancel()` / `cancel(cleanupTimeout)` / `terminate(reason)` | Stop the workflow |
 | `reset(eventId, reason)` | Run it again from an entry of its history |
 | `stream(name)` | Read what its tasks write |

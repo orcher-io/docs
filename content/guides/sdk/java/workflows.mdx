@@ -158,6 +158,13 @@ To answer from the workflow's own variables, declare the query in an interface a
 
 - `ctx.random()` gives random values that a replay repeats: `uuid`, `random` (a number in `[0, 1)`), `randomRange(low, high)`, `bool`, `choose`, `chooseMultiple` and `shuffle`.
 - `ctx.time().now()` is when the last thing the workflow waited for happened, or when the workflow started. It doesn't move while the code runs.
+- `ctx.time().startedAt()` is when this run started, and `ctx.time().elapsed()` is the time from then to `now`. Both need Java SDK 0.2.1. A run that `restartFresh` began has a start of its own.
+
+`elapsed` lets several waits share one deadline. Here, an insurer waits for three documents, and each wait gets only the time that is left:
+
+<$CodeSample path="java/workflows/src/Workflows.java" region="elapsed" />
+
+With the full 14 days for each wait, a customer who sends one document every 13 days would have 39 days.
 
 ### Logging
 
@@ -210,7 +217,7 @@ Each payload, such as an input, a result or an event, is limited by the engine t
 | `createSession(options)` | Hold one worker for a series of tasks ([Sessions](/guides/sdk/java/sessions)) |
 | `setState(key, value)` / `getState(key, type)` | State of this run |
 | `registerQueryHandler(query, handler)` / `registerUpdateHandler(update, handler)` | Answer a query or update from the workflow's variables |
-| `random()` / `time()` | Random values and a clock that a replay repeats |
+| `random()` / `time()` | Random values and a clock that a replay repeats (`now`, `startedAt`, `elapsed`) |
 | `patched(id)` | Whether this run takes the new side of a change |
 | `restartFresh(input)` | End the run and start a fresh one |
 | `isCancelRequested()` | Whether the workflow has learned that it was asked to cancel |
