@@ -99,7 +99,8 @@ A worker that is **stopped** finishes the operations it is running first. A work
 
 | How the worker connects | The key is free again after |
 | --- | --- |
-| The worker connects to an engine directly | About 25 seconds |
+| The worker connects directly to one of several engines, from engine 0.9.0 | About 15 seconds |
+| The worker connects directly to a single engine, or to an older one | About 25 seconds |
 | A proxy or load balancer between workers and engines shares its connections | About a minute |
 
 The caller of the lost operation gets an error that says to call again. The operation may have saved something before the worker died.

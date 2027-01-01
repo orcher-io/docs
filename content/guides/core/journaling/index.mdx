@@ -162,6 +162,10 @@ Both limits are [settings of the engine](/guides/deployment/configuration/toml-r
 - **Rust 0.21, TypeScript 0.8, Go 0.2 and Java 0.2** read a large journal in parts. Raise only `journal_max_bytes` on the engine, 0.7.21 or later. With 128 MiB, our run of 46 MiB completed.
 - **Python** needs it in one message. Raise `grpc_max_message_bytes` on the engine, and set `ORCHER_MAX_MESSAGE_BYTES` in the environment of your workers.
 
+## A character that can't be stored
+
+The engine can't store the character `NUL` (`\u0000`) in an input, a result or a name. It often comes from a file that isn't text, or from old systems that fill up fields with it. From engine 0.9.0, a task that returns one fails once, with the failure type `PayloadNotStorable` and a message that names the place, and isn't tried again. The same goes for the result of a workflow, and for the inputs it gives to tasks and child workflows. The engine doesn't change your data, so remove the character in the task that reads it.
+
 ## Keep secrets out
 
 Inputs, results and event values are stored as they are, and anyone who can read the database or call the API can read them. Pass the ID of a saved card, not its number. If the values themselves are sensitive, turn on [payload encryption](/guides/security/payload-encryption), and the engine only sees sealed values.
