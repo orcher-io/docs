@@ -258,7 +258,7 @@ async fn pack_order(_ctx: TaskContext, order_id: String) -> Result<()> {
 #[derive(Serialize, Deserialize)]
 pub struct Ticket {
     pub id: String,
-    pub created_at: i64,
+    pub created_at: std::time::SystemTime,
     pub priority: u8,
 }
 
@@ -268,8 +268,8 @@ async fn open_ticket(ctx: WorkflowContext, subject: String) -> Result<Ticket> {
     let id = format!("T-{}", ctx.random().uuid());
     let priority: u8 = ctx.random().random_range(1..=5);
 
-    // Seconds since the UNIX epoch, read from the journal rather than the
-    // clock: the same at this point on every replay.
+    // Read from the journal, not from the clock of the machine: the same at
+    // this point on every replay.
     let created_at = ctx.time().now();
 
     // Not these: a replay would see different values.
@@ -283,6 +283,26 @@ async fn open_ticket(ctx: WorkflowContext, subject: String) -> Result<Ticket> {
     })
 }
 // [end:deterministic]
+
+// [start:elapsed]
+// The customer has 14 days to send all three documents.
+const DEADLINE: std::time::Duration = std::time::Duration::from_secs(14 * 24 * 60 * 60);
+
+#[workflow]
+async fn collect_documents(ctx: WorkflowContext, claim_id: String) -> Result<String> {
+    for _ in 0..3 {
+        let left = DEADLINE.saturating_sub(ctx.time().elapsed());
+        if left.is_zero() {
+            return Ok(format!("{claim_id} closed"));
+        }
+        let document: Option<String> = ctx.wait_for_event_with_timeout("document", left).await?;
+        if document.is_none() {
+            return Ok(format!("{claim_id} closed"));
+        }
+    }
+    Ok(format!("{claim_id} complete"))
+}
+// [end:elapsed]
 
 // [start:logging]
 #[workflow]
