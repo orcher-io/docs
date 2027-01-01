@@ -22,21 +22,16 @@ use std::sync::Arc;
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     // [start:builder]
-    let mut builder = Worker::builder()
+    // Without `api_key`, the worker sends the key in ORCHER_API_KEY, if any.
+    let builder = Worker::builder()
         .server_url("http://localhost:50051")
         .namespace("payments")
         .task_queue("orders")
         .identity("orders-worker-1")
         .max_concurrent_workflows(100)
-        .max_concurrent_tasks(200);
-
-    // Only when the server requires API keys.
-    if let Ok(key) = std::env::var("ORCHER_API_KEY") {
-        builder = builder.api_key(key);
-    }
-
-    // Label the code release. Without this call, ORCHER_VERSION_ID is used.
-    builder = builder.version_id(env!("CARGO_PKG_VERSION"));
+        .max_concurrent_tasks(200)
+        // Label the code release. Without this call, ORCHER_VERSION_ID is used.
+        .version_id(env!("CARGO_PKG_VERSION"));
 
     let worker = Arc::new(builder.build().await?);
     // [end:builder]

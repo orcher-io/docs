@@ -71,7 +71,7 @@ An operation can refuse in two ways:
 - **Return it as a result**, as `assign` does [below](#the-locker-station) with door 0 when the station is full.
 - **Throw an error.** The call fails, and the caller gets an error with your message. Do this before you change any state.
 
-In the SDKs released so far (Rust 0.22, TypeScript 0.8, Python 0.7, Go 0.2 and Java 0.2), the caller gets the message of the error, but not its type. So with these versions, return the refusal when the caller's program must act on it, such as "not enough money on the card".
+In the SDKs released so far (Rust 0.23, TypeScript 0.8, Python 0.7, Go 0.2 and Java 0.2), the caller gets the message of the error, but not its type. So with these versions, return the refusal when the caller's program must act on it, such as "not enough money on the card".
 
 ### How long a call waits
 

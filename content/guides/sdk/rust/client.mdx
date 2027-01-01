@@ -13,21 +13,28 @@ The `Client` connects to the Orcher server over gRPC. It starts workflows and re
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="connect" />
 
-`Client::connect(url)` uses the defaults: namespace `default`, a 30-second timeout per request and no credentials, with TLS for an `https://` URL only. For anything else, build a `ClientConfig`:
+`Client::connect(url)` uses the defaults below, with TLS for an `https://` URL only.
+
+To keep the address out of the code, use `ClientConfig::default()`. It reads the same variables as [the worker](/guides/sdk/rust/worker#from-the-environment):
+
+<$CodeSample path="rust/sdk-client/src/lib.rs" region="environment" />
+
+For anything else, set it on a `ClientConfig`:
 
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="config" />
 
 | `ClientConfig` method | Default | Description |
 |-----------------------|---------|-------------|
-| `ClientConfig::new(url)` | `http://localhost:50051` | Server URL, with its scheme |
-| `with_namespace(name)` | `default` | Namespace for starts and handles that don't name one |
-| `with_api_key(key)` | None | Sent as `authorization: Bearer <key>` on every call, and over `http` only to this machine |
+| `ClientConfig::new(url)` | `ORCHER_SERVER_URL`, else `http://localhost:50051` | Server URL, with its scheme |
+| `with_namespace(name)` | `ORCHER_NAMESPACE`, else `default` | Namespace for starts and handles that don't name one |
+| `with_api_key(key)` | `ORCHER_API_KEY` | Sent as `authorization: Bearer <key>` on every call, and over `http` only to this machine |
+| `no_api_key()` | | Sends no key, even when `ORCHER_API_KEY` is set |
 | `with_organization_id(id)` | None | Sent as `x-organization-id`; only for an API key that doesn't belong to an organization itself |
 | `with_tls(ClientTlsConfig)` | None (follows the URL scheme) | A private CA, a client certificate for mutual TLS, or another server name ([below](#tls-and-mutual-tls)) |
 | `with_timeout(duration)` | 30 s | Timeout for each request |
 | `with_identity(name)` | `orcher-client-<uuid>` | Identity reported to the server |
 
-The SDK doesn't read `ORCHER_API_KEY` or any other variable for the client; pass the key in yourself. A client that is already connected can also take a key: `Client::with_api_key` returns a client that sends it from the next call on, over the same connection. Clones taken before the call keep their old credentials.
+A client that is already connected can also take a key: `Client::with_api_key` returns a client that sends it from the next call on, over the same connection. Clones taken before the call keep their old credentials.
 
 With an API key and an `http` address on another machine, `Client::with_config` returns `ClientError::ConnectionFailed`, because others on the network could read the key. Use an `https` address. If you trust every network in between, such as inside a cluster, set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true` before the program starts. A key you add to a connected client at such an address isn't sent, and there is no error. Versions before 0.18.7 send the key without this check.
 
@@ -141,6 +148,17 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 `cancel()` asks the workflow to cancel and lets it clean up; `terminate(reason)` ends it at once.
 
+### Naming an update
+
+One change can reach you twice: a customer taps the button again, or a load balancer repeats the request to another of your servers. Give the update an ID that both requests share:
+
+<$CodeSample path="rust/sdk-client/src/lib.rs" region="update-id" />
+
+- **While the first call waits for its answer**, a second call with the same ID joins it. The handler runs once, and both calls get its answer. Before engine 0.8.0, that works only for calls that reach the same engine.
+- **After the answer**, the same ID can run the handler again. So write the handler so that the same change twice does no harm. Setting an address is safe. Adding an amount is not, unless the handler remembers which requests it has seen.
+
+This needs Rust SDK 0.23.0. `update` uses a new ID for each call, and an empty ID is refused.
+
 ### Resetting a workflow
 
 `reset(event_id, reason)` keeps the journal up to and including `event_id`, ends the current execution with the status `reset`, and continues in a new execution that replays the kept events and makes fresh decisions from there. It returns the new execution's id. Find the event id in the workflow's history (`orcher workflow history <workflow-id>` on the CLI).
@@ -197,6 +215,7 @@ Client calls return `orcher_sdk::Error`, and `error.code()` gives a stable `Erro
 | `stream(name)` | Read what its tasks write while they run ([Streams](/guides/core/tasks/streams#read-it)) |
 | `query(name, ())` | Run a query handler |
 | `update(name, args)` | Run an update handler and wait for its result |
+| `update_with_options(name, args, options)` | The same, with an [ID for the update](#naming-an-update) |
 | `cancel()` / `terminate(reason)` | Stop the workflow |
 | `reset(event_id, reason)` | Reset to a journal event; returns the new execution id |
 

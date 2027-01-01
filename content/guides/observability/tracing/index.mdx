@@ -29,11 +29,9 @@ The module `orcherotel` opens an OpenTelemetry span for each workflow run, each 
 
 ## Rust
 
-With the feature `opentelemetry` of `orcher-sdk`, from 0.22.0, each workflow run is one OpenTelemetry trace. It has a span for the run and one for each attempt of a task, also when several workers did the work. You need three things:
+With the feature `opentelemetry` of `orcher-sdk`, from 0.22.0, each workflow run is one OpenTelemetry trace. It has a span for the run and one for each attempt of a task, also when several workers did the work.
 
-1. Add `TracingInterceptor::new()` to the [worker](/guides/sdk/rust/worker#interceptors).
-2. Install a `tracing` subscriber with a layer of the crate `tracing-opentelemetry`.
-3. Build the tracer provider with `RunIdGenerator`, from `orcher_sdk::interceptor::otel`, as its ID generator, and set it with `opentelemetry::global::set_tracer_provider`. Without the generator, the viewer says that the parent of the tasks is missing.
+[Logs, Metrics and Traces](/guides/sdk/rust/observability#traces) shows how to set it up, and how to find out why one run was slow.
 
 The trace gets the same ID in the Go SDK, so a run whose workers are written in both languages stays in one trace.
 
