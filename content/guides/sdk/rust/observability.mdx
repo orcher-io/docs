@@ -145,6 +145,7 @@ The names all begin with `orcher.worker.`, so the first one is `orcher.worker.wo
 
 - **A workflow counts once per run**, and its duration includes its waits.
 - **A task counts once per attempt.** `task.retry` counts the attempts after the first.
+- **Actor operations aren't counted yet.** The metrics that begin with `orcher.worker.actor.operation` stay empty in Rust workers.
 - **The outcome** is `completed`, `failed`, `cancelled` or `restarted_fresh`. The last two count as neither completed nor failed.
 - **IDs are never attributes**, because each would make a new time series. Use logs or traces to look at one run.
 
