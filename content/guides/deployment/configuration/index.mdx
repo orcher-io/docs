@@ -5,11 +5,9 @@ description: 'Open the engine to other machines, turn on API keys, choose the lo
 sidebar_label: 'Settings'
 ---
 
-A laboratory tests 6,000 blood samples a day. Each sample is a workflow: read the label, run the tests, let a doctor look at unusual results, and send the report.
+A new engine answers **only its own machine**, because it doesn't ask for a key yet. That is right for a laptop. On a server, two settings let your workers and applications in: one opens the engine to other machines, and one makes it ask for a key.
 
-On a developer's laptop, all of this works. Then the engine moves to a server, and none of the machines in the laboratory can reach it. That is on purpose: a new engine answers **only its own machine**, because it doesn't ask for a key yet.
-
-A few settings change that. This page has the ones that most companies need.
+This page shows where you write a setting, the settings for a real server, how to check that they work, and the variables that most companies need.
 
 ---
 
@@ -172,6 +170,38 @@ Two checks keep a web page on another site from using your engine through your b
 
 - **Host name.** Without API keys, the REST API only answers calls to `localhost`, to an IP address, or to a name in `ORCHER_ALLOWED_HOSTS`. If other containers call `http://orcher:8080`, set `ORCHER_ALLOWED_HOSTS=orcher`. The metrics check the name even with keys.
 - **Web origin.** A web page may only change something if it comes from the engine itself, or from a site in `CORS_ALLOWED_ORIGINS`. Workers, the command line and your own programs aren't affected.
+
+---
+
+## Use case: a laboratory moves the engine to a server
+
+A laboratory tests 6,000 blood samples a day. Each sample is a workflow: read the label, run the tests, let a doctor look at unusual results, and send the report. On a developer's laptop, all of this works. Then the engine moves to a server, and none of the machines in the laboratory can reach it.
+
+The laboratory uses the [`engine.toml` and the variables above](#settings-for-a-real-server). Then each program gets a key that can do only what the program needs:
+
+```bash
+# The program that reads the labels, and starts a workflow for each sample
+orchestrator api-key create --name labels --scope 'workflows:write'
+
+# The workers that run the tests and send the reports
+orchestrator api-key create --name test-workers --scope 'workers:run'
+```
+
+Before the first real sample, somebody checks from another machine that the engine answers, and that it refuses a call without a key:
+
+```bash
+curl http://SERVER:8080/health/live
+curl -i http://SERVER:8080/api/v1/executions    # 401
+```
+
+### What can go wrong
+
+| What you see | What to do |
+| --- | --- |
+| The engine doesn't start. It says that the API `would listen on 0.0.0.0` and be open to anyone. | `auth_mode` is missing, or the engine doesn't read your file. Set `ORCHER_ORCHESTRATOR_CONFIG` to its path. |
+| A machine in the laboratory can't connect | Look for `gRPC server listening` in the log. If it says `127.0.0.1`, the address isn't set. If it says `0.0.0.0`, look at the firewall. |
+| A worker logs `Unauthenticated` | It has no key, or a wrong one. |
+| A worker logs `Not sending credentials to http://` | The SDKs don't send a key without TLS. Put a [proxy with a certificate](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front) in front of the engine. |
 
 ---
 

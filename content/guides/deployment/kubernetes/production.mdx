@@ -5,17 +5,15 @@ description: 'Restart nodes, change a password and limit who reaches the engines
 sidebar_label: 'Production'
 ---
 
-A city runs 400 electric buses. Every evening, each bus gets a workflow: read the battery, reserve a charger, start charging, wait, and check the result. A bus that isn't full at 5 in the morning can't drive its route.
+With several engines, you can work on the cluster while your workflows go on. When one engine stops, the others take over its work. So you can restart nodes, replace engines and change the database password at any time, if you do it one engine after the other.
 
-The night is also when the operations team works on the cluster. They update nodes, replace engines and change passwords. This page shows how to do that without stopping the charging.
-
-It assumes that you have [three engines running](/guides/deployment/kubernetes).
+This page shows how, and also how to limit who reaches the engines. It assumes that you have [three engines running](/guides/deployment/kubernetes).
 
 ---
 
-## What the buses notice
+## What your workflows notice
 
-We ran these files on a small test cluster, and disturbed them while the workflows were charging:
+We ran these files on a small test cluster, and disturbed them while workflows were running:
 
 | What we did | Workflows | Completed | Steps that ran twice |
 | --- | --- | --- | --- |
@@ -23,7 +21,7 @@ We ran these files on a small test cluster, and disturbed them while the workflo
 | Killed one engine without warning | 200 | 200 | 0 |
 | Changed the database password | 400 | 400 | 0 |
 
-The slowest bus took 17 seconds longer than usual. A killed engine can also make a step run twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency).
+The slowest workflow took 17 seconds longer than usual. A killed engine can also make a step run twice, so make tasks [safe to run twice](/guides/core/tasks/idempotency).
 
 ---
 
@@ -82,7 +80,7 @@ If you mistype the password, the first new engine never gets ready. The three ol
 
 Without a network policy, every pod in the cluster can call the engines and read their metrics. The metrics need no key, and they contain the names of your workflows.
 
-This policy lets in the charging service from the namespace `depot`, and Prometheus from the namespace `monitoring`. Save it as `network-policy.yaml`:
+This policy lets in the workers and clients from the namespace `depot`, and Prometheus from the namespace `monitoring`. Save it as `network-policy.yaml`:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -164,9 +162,9 @@ Two more things to know:
 
 ---
 
-## Hear about problems before the morning
+## Hear about problems early
 
-Let [Prometheus read the engines](/guides/observability/metrics/prometheus#kubernetes), and set up the [five alerts](/guides/observability/metrics/alerting). The one that matters most to the depot says that work waits and no worker takes it.
+Let [Prometheus read the engines](/guides/observability/metrics/prometheus#kubernetes), and set up the [five alerts](/guides/observability/metrics/alerting). The one that matters most says that work waits and no worker takes it.
 
 To look for yourself, bring an engine to your computer:
 
@@ -236,6 +234,31 @@ kubectl delete namespace orcher
 ```
 
 This removes the engines and the secret. The workflows are in the database, and stay there.
+
+---
+
+## Use case: 400 electric buses, charged at night
+
+A city runs 400 electric buses. Every evening, each bus gets a workflow: read the battery, reserve a charger, start charging, wait, and check the result. A bus that isn't full at 5 in the morning can't drive its route.
+
+The night is also when the operations team works on the cluster. One night, they update the nodes and change the database password:
+
+| Time | The team | The buses |
+| --- | --- | --- |
+| **22:00** | Looks at the dashboard, and sees 400 workflows running | All of them are charging |
+| **22:10** | [Drains the first node](#work-on-the-nodes), updates it and gives it back. Then the next one. | The engines on the other nodes take over. Some steps come a few seconds later. |
+| **23:30** | [Changes the password](#change-the-database-password), and restarts the engines one after the other | They go on charging |
+| **23:45** | Checks that all three engines are ready, and goes home | They go on charging |
+| **05:00** | Sleeps. An alert would have called. | They are full, and drive |
+
+### What can go wrong
+
+| What happens | What prevents it |
+| --- | --- |
+| Two nodes are drained at once, and no engine is left | The files keep two engines running. The second `kubectl drain` waits. |
+| The new password has a typing mistake | The first new engine never gets ready, and the old ones keep working. Correct the secret, and restart again. |
+| "Reserve a charger" runs twice, and a bus holds two of them | Reserve with the ID of the bus and the date. The second time, the depot's system finds the first reservation. |
+| No worker is left, and nobody notices until 5 o'clock | The [alert](/guides/observability/metrics/alerting) for waiting work. |
 
 ---
 

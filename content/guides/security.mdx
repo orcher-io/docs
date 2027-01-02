@@ -6,9 +6,7 @@ sidebar_label: 'Overview'
 hideToc: true
 ---
 
-A group of clinics sends lab results to its patients. A workflow waits for the lab, has a doctor check the result, and sends the letter. So its data has names and diagnoses in it.
-
-Orcher runs on your own servers, and the data stays in your own PostgreSQL database. But on a laptop, the engine asks nobody for a key. This page shows what to turn on before it gets real data.
+Orcher runs on your own servers, and the data stays in your own PostgreSQL database. But a new engine is made for a laptop: it asks nobody for a key. This page shows what to turn on before it works with data that others must not see.
 
 ## 1. Ask for a key
 
@@ -16,24 +14,24 @@ Set `auth_mode`, and give each program a key of its own that can do only what th
 
 | Program | Scope of its key |
 | --- | --- |
-| The booking system, which starts the workflows | `workflows:write` |
+| The application that starts the workflows | `workflows:write` |
 | The workers | `workers:run` |
 | The support team, which looks things up | `workflows:read` |
 | The administrator | `*` |
 
 If a worker's key leaks, it can't list or start workflows, but it can still take work and the data in it. So revoke it at once. The other programs have their own keys and go on. [Authentication](/guides/api/authentication) has the steps, also for people who sign in with your company's accounts.
 
-**A namespace is not a lock.** It keeps work tidy, but a key works in all of them. If the clinics must not see each other's patients, give each its own engine and database.
+**A namespace is not a lock.** It keeps work tidy, but a key works in all of them. If two customers must not see each other's data, give each its own engine and database.
 
 ## 2. Encrypt the way to the engine
 
-Keys and patient data must not travel as plain text. Put a proxy that handles TLS [in front of the engine](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front). The SDKs and the command line refuse to send a key without it, unless you allow it or the engine is on the same machine.
+Keys and data must not travel as plain text. Put a proxy that handles TLS [in front of the engine](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front). The SDKs and the command line refuse to send a key without it, unless you allow it or the engine is on the same machine.
 
 ## 3. Encrypt the data itself
 
-With [payload encryption](/guides/security/payload-encryption), your workers and clients encrypt inputs, results and events with your key before they send them. The engine never has the key. Someone who gets a copy of the database, or a backup, can't read the letters.
+With [payload encryption](/guides/security/payload-encryption), your workers and clients encrypt inputs, results and events with your key before they send them. The engine never has the key. Someone who gets a copy of the database, or a backup, can't read them.
 
-[Some things stay readable](/guides/security/payload-encryption#what-is-not-encrypted), such as workflow IDs, times and error messages. So don't put a patient's name in a workflow ID or in an error.
+[Some things stay readable](/guides/security/payload-encryption#what-is-not-encrypted), such as workflow IDs, times and error messages. So don't put a person's name in a workflow ID or in an error.
 
 ## 4. Close the other doors
 
@@ -45,6 +43,27 @@ With [payload encryption](/guides/security/payload-encryption), your workers and
 ## 5. Delete what you no longer need
 
 Orcher keeps a finished workflow for 90 days, with its data. [Set a shorter time](/guides/api/namespaces#how-long-runs-are-kept) if you don't need it that long.
+
+## Use case: lab results for patients
+
+A group of clinics sends lab results to its patients. A workflow waits for the lab, has a doctor check the result, and sends the letter. So its data has names and diagnoses in it.
+
+| What the clinics turn on | What it means for them |
+| --- | --- |
+| **A key for each program** | The booking system can start workflows, and the workers can run them. Neither can create new keys. |
+| **An engine and a database for each clinic** | One clinic can't see the patients of another. |
+| **TLS in front of the engine** | Nobody in the network can read a diagnosis on its way. |
+| **Payload encryption** | The company that runs the database, and everybody who gets a backup, sees no names and no diagnoses. |
+| **Workflow IDs such as `result-58213`** | The ID stays readable, so it has a number in it, and no name. |
+| **A shorter time for finished workflows** | The letter is sent, and its data is deleted after 14 days. |
+
+### What can go wrong
+
+| What happens | What to do |
+| --- | --- |
+| A worker's key turns up in a log | Revoke it, and give the workers a new one. The booking system has its own key and goes on. |
+| A task fails with the message "No address for Maria Berg" | Error messages stay readable. Write the number of the result in them instead. |
+| The key for the payload encryption is lost | Nobody can read the data any more, not even you. Keep a copy of it in a safe place. |
 
 ## Found a security problem?
 
