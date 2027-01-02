@@ -103,6 +103,17 @@ var someRuns = orcherotel.NewTracingInterceptor(orcherotel.TracingOptions{
 
 // [end:sampling]
 
+// [start:engine-metrics]
+func runAndReportCalls(ctx context.Context, worker *orcher.Worker) error {
+	_, err := orcherotel.ReportWireMetrics(worker, orcherotel.MetricsOptions{})
+	if err != nil {
+		return err
+	}
+	return worker.Run(ctx)
+}
+
+// [end:engine-metrics]
+
 // [start:engine-calls]
 // logEngineCalls writes a line for each engine method whose calls failed in the
 // last minute.

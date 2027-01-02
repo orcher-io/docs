@@ -146,7 +146,39 @@ histogram_quantile(0.95, sum by (le, orcher_task_name) (rate(orcher_worker_task_
 
 ## Calls to the engine
 
-The interceptors see your workflows and tasks. They don't see the connection to the engine. For that, the worker counts its own calls, and `worker.WireMetrics()` returns the counts since it started. This needs Go SDK 0.2.4, and no OpenTelemetry.
+The interceptors see your workflows and tasks. They don't see the connection to the engine. For that, the worker counts its own calls. `orcherotel.ReportWireMetrics` sends the counts to OpenTelemetry, with your other metrics. This needs `orcherotel` 0.1.1 and Go SDK 0.2.4.
+
+Call it after [OpenTelemetry is set up](#set-up-opentelemetry) and before the worker runs:
+
+<$CodeSample path="go/telemetry/main.go" region="engine-metrics" />
+
+All of these are counters, and their names begin with `orcher.worker.wire.`:
+
+| Metric | What it counts | Attributes |
+|--------|----------------|------------|
+| `calls`, `retries` | Calls to the engine, and those that repeated an earlier one | `rpc.method` |
+| `errors` | Calls that failed | `rpc.method`, `error.type` |
+| `duration` | Seconds that all calls took together | `rpc.method` |
+| `activations`, `journal_entries` | Steps of workflows that the worker received, and the entries of history that came with them | |
+| `workflow.reports`, `workflow.commands`, `workflow.failures` | The worker's answers to those steps, the commands in them, and the answers that were a failure | |
+| `tasks`, `task.input.size` | Attempts of tasks that the worker received, and the bytes of their inputs | |
+| `task.reports`, `task.result.size`, `task.failures` | Outcomes that the worker reported, the bytes of the results, and the outcomes that were a failure | |
+
+- **`error.type`** is the gRPC status the engine refused the call with, such as `UNAVAILABLE`. It is `transport` when no answer came at all.
+- **The average time of a call** is `duration` divided by `calls`. A call that asks for work waits until there is some, so a long time is normal for those.
+- **Several workers in one program** are added up.
+
+In Prometheus, these are the failed calls per second, by method and reason:
+
+```text
+sum by (rpc_method, error_type) (rate(orcher_worker_wire_errors_total[5m]))
+```
+
+A few calls without an answer are normal when an engine restarts, because the worker connects again. When they keep coming, the worker can't reach the engine.
+
+### Without OpenTelemetry
+
+`worker.WireMetrics()` returns the same counts since the worker started, and how the times of the calls are spread. It needs Go SDK 0.2.4 only.
 
 | Field | What it has |
 |-------|-------------|
@@ -160,7 +192,6 @@ This function looks once a minute, and writes a warning for each method whose ca
 
 - **The counts only grow.** To see what happened in the last minute, subtract the counts from a minute ago, as the function does.
 - **The result is `nil`** until `Run` has started the worker. After the worker has stopped, it keeps the last counts.
-- **A few calls without an answer are normal** when an engine restarts, because the worker connects again. When they keep growing, the worker can't reach the engine.
 
 ---
 

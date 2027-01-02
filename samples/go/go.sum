@@ -37,8 +37,8 @@ github.com/orcher-io/sdk-go-native/windows_amd64 v0.30.2 h1:Ljq5UsO1yuhEma9Bgsuy
 github.com/orcher-io/sdk-go-native/windows_amd64 v0.30.2/go.mod h1:lqZgKvpmlnCTuHdcrUWHzz/+Tvc3nvY49uDbPaCIZ4M=
 github.com/orcher-io/sdk-go-native/windows_arm64 v0.30.2 h1:0vyc0NdWa1gPqnewwx0Zf5+6a2RDZwy56cxBQHvYEmE=
 github.com/orcher-io/sdk-go-native/windows_arm64 v0.30.2/go.mod h1:aAU56mWem9zdwIQJR7O/oFMnjRnLI5HMY8wkBRXDzkQ=
-github.com/orcher-io/sdk-go/orcherotel v0.1.0 h1:QAVrAgei+hFaphMUdVIEPmibnre1JbkrATdhndPXKfQ=
-github.com/orcher-io/sdk-go/orcherotel v0.1.0/go.mod h1:JsOx0m8LpQDphI+jP8Ka2nPdxKom1twENBVRz1fPXck=
+github.com/orcher-io/sdk-go/orcherotel v0.1.1 h1:Gc0rwrGOhQ7Fty91a0RD0Eb3yn3M1rDM3QmvJP/X9c0=
+github.com/orcher-io/sdk-go/orcherotel v0.1.1/go.mod h1:HN9UC9KgfcTOCgpBeoofju9v7keVOo8I8xizG6+sMkg=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=
