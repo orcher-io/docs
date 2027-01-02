@@ -1,12 +1,12 @@
 ---
 id: 'features'
 title: 'What Orcher Can Do'
-description: 'One long night at an insurance company, and what Orcher does in each moment of it'
+description: 'What Orcher does when something crashes, waits or grows, what you need to run it, and what it is not for'
 ---
 
-A storm hits the coast. By morning, an insurance company has 4,000 damage reports. For each one, it has to check the photos, send an expert, wait for the visit, collect offers for the repair, and pay. Some take three days, others four months.
+With Orcher, you write a process as an ordinary function in your code, called a **workflow**. Its steps are functions too, called **tasks**. The engine saves each finished step in PostgreSQL. So a workflow goes on after a crash, can wait for months, and can be looked at while it runs.
 
-Each report is a **workflow**: an ordinary function in your code, with **tasks** as its steps. This page follows them through the storm, and links to the page that shows how.
+This page lists what it does, and links to the page that shows how.
 
 ---
 
@@ -14,10 +14,10 @@ Each report is a **workflow**: an ordinary function in your code, with **tasks**
 
 | What happens | What Orcher does |
 | --- | --- |
-| A server crashes with 300 reports in progress | Other workers take over. Each report goes on after its last finished step. [Understanding Orcher](/guides/core/understanding) |
-| The service that checks photos is overloaded | Orcher tries again, with longer and longer breaks. [Configure a task](/guides/core/tasks/configuration) |
-| A payment was sent, but the answer got lost | The step runs again. Send the same ID with each attempt, so the bank can see it has already paid. [Safe to run twice](/guides/core/tasks/idempotency) |
-| The repair is booked, and then the customer cancels | You write how to undo each step. The workflow then undoes them, the last one first. [Saga](/guides/patterns/saga) |
+| A server crashes while workflows are running | Other workers take over. Each workflow goes on after its last finished step. [Understanding Orcher](/guides/core/understanding) |
+| A service that you call is overloaded | Orcher tries again, with longer and longer breaks. [Configure a task](/guides/core/tasks/configuration) |
+| A task did its work, but the answer got lost | The step runs again. Send the same ID with each attempt, so the other service can see that it's the same request. [Safe to run twice](/guides/core/tasks/idempotency) |
+| A late step fails, or somebody cancels | You write how to undo each step. The workflow then undoes them, the last one first. [Saga](/guides/patterns/saga) |
 
 [Guarantees](/guides/core/guarantees) says exactly what you can rely on, and what you can't.
 
@@ -25,34 +25,34 @@ Each report is a **workflow**: an ordinary function in your code, with **tasks**
 
 ## It can wait
 
-| What happens | What Orcher does |
+| What you need | What Orcher does |
 | --- | --- |
-| The expert comes in two weeks | The workflow sleeps. It uses no worker in that time. [Long-running processes](/guides/patterns/long-running) |
-| The customer has to choose an offer | It waits for an answer, and sends a reminder after five days. [Events](/guides/core/events) |
-| Every Monday, someone needs a list of open reports | A schedule starts a workflow. [Schedules](/guides/api/schedules) |
+| A pause of two weeks | The workflow sleeps. It uses no worker in that time. [Long-running processes](/guides/patterns/long-running) |
+| An answer from a person or another system | It waits for an event, and can send a reminder when none comes. [Events](/guides/core/events) |
+| The same work every Monday | A schedule starts a workflow. [Schedules](/guides/api/schedules) |
 
 ---
 
-## It handles 4,000 at once
+## It handles a lot at once
 
-| What happens | What Orcher does |
+| What you need | What Orcher does |
 | --- | --- |
-| The workers can't keep up | Start more. They share the work by themselves. [Scaling](/guides/learning/platform-engineers/scaling) |
-| The photo service allows 100 requests a minute | All workflows share that limit. [Rate limits](/guides/core/tasks/rate-limits) |
-| One report has 60 photos | They are checked at the same time, and the answers come back together. [Fan-out](/guides/patterns/fan-out-fan-in) |
-| A block of flats has 40 damaged homes | One workflow starts 40 smaller ones, and waits for them. [Child workflows](/guides/patterns/parent-child) |
-| Two offices send the same expert out at the same time | An actor for each expert takes one booking after the other. [Actors](/guides/core/actors) |
+| More work done in the same time | Start more workers. They share the work by themselves. [Scaling](/guides/learning/platform-engineers/scaling) |
+| To respect the limit of a service, such as 100 requests a minute | All workflows share that limit. [Rate limits](/guides/core/tasks/rate-limits) |
+| Many tasks at the same time in one workflow | They run side by side, and the results come back together. [Fan-out](/guides/patterns/fan-out-fan-in) |
+| A large process, made of smaller ones | One workflow starts others, and waits for them. [Child workflows](/guides/patterns/parent-child) |
+| One thing that many workflows change, such as a calendar | An actor keeps its state, and makes one change after the other. [Actors](/guides/core/actors) |
 
 ---
 
 ## You can see and change it
 
-| What happens | What Orcher does |
+| What you need | What Orcher does |
 | --- | --- |
-| A customer calls: "Where is my money?" | The dashboard shows each step of the report, with its result. [Debugging](/guides/observability/debugging) |
-| Work piles up at night | An alert tells you. [Metrics and alerts](/guides/observability/metrics/alerting) |
-| The rules change while reports are open | Old reports can finish by the old rules while new ones use the new rules. [Versioning](/guides/core/journaling/versioning) |
-| The data is about people's homes and money | Keys decide who may do what, and you can encrypt the data itself. [Security](/guides/security) |
+| To know where one workflow is | The dashboard shows each step, with its result. [Debugging](/guides/observability/debugging) |
+| To hear about problems | An alert tells you when work piles up. [Metrics and alerts](/guides/observability/metrics/alerting) |
+| New code while old workflows are open | Old ones can finish with the old code while new ones use the new code. [Versioning](/guides/core/journaling/versioning) |
+| To protect the data | Keys decide who may do what, and you can encrypt the data itself. [Security](/guides/security) |
 
 ---
 
@@ -71,6 +71,33 @@ You write no configuration files for your workflows. They are code, so you revie
 - **It doesn't run your code.** Your own workers do, on your servers.
 - **It isn't for answers in a few milliseconds.** Each step is saved in the database before the next one starts.
 - **It has no version 1.0 yet.** Names in the SDKs may still change. [Compatibility](/guides/core/compatibility) says what is planned.
+
+---
+
+## Use case: 4,000 damage reports after a storm
+
+A storm hits the coast. By morning, an insurance company has 4,000 damage reports. For each one, it has to check the photos, send an expert, wait for the visit, collect offers for the repair, and pay. Some take three days, others four months. Each report is a workflow.
+
+| In the storm | What the company uses |
+| --- | --- |
+| One report has 60 photos | 60 tasks check them at the same time. |
+| The photo service allows 100 requests a minute, and is soon overloaded | A rate limit for all 4,000 reports together, and more attempts with longer breaks. |
+| Two offices send the same expert out at the same time | An actor for each expert takes one booking after the other. |
+| The expert comes in two weeks | The workflow sleeps until then. |
+| The customer has to choose an offer | The workflow waits for an event, and sends a reminder after five days. |
+| A block of flats has 40 damaged homes | One workflow starts 40 smaller ones, and waits for them. |
+| The rules change while reports are open | Old reports finish by the old rules. |
+| A customer calls: "Where is my money?" | Daniel at the help desk opens the report in the dashboard, and sees each step. |
+| Every Monday, someone needs a list of open reports | A schedule starts a workflow that writes it. |
+
+### What can go wrong
+
+| What happens | How it ends |
+| --- | --- |
+| A server crashes with 300 reports in progress | Other workers take over, and each report goes on after its last finished step. |
+| The workers can't keep up at night | An alert tells the team, and they start more workers. |
+| A payment was sent, but the answer got lost | The step runs again with the same ID, and the bank sees that it has already paid. |
+| The repair is booked, and then the customer cancels | The workflow cancels the repair, and then undoes the steps before it. |
 
 ---
 
