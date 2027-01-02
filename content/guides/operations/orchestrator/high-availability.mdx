@@ -103,6 +103,8 @@ Workers then connect to `https://orcher.example.com:50051`.
 
 Another load balancer works too, if it speaks HTTP/2 to the engines on port `50051` and lets a call wait for minutes.
 
+It must also let a call **stay open for as long as the worker runs**. A worker that uses [a stream](/guides/operations/workers#how-work-reaches-a-worker) makes one call, `orcher.v1.WorkerSession`, and sends something at least every 30 seconds. nginx, as set up above, leaves it alone. Some load balancers also limit how long a call may last in all, however busy it is. Raise that limit. Until you can, set `ORCHER_WORKER_SESSIONS_ENABLED=false` on the engines, and the workers poll.
+
 ---
 
 ## Several databases

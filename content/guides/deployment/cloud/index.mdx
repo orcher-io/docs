@@ -80,7 +80,7 @@ These rules are for the engine. A worker doesn't listen on any port, and you can
 
 - **Only the engine reaches the database.** Allow port `5432` from the engine and from nowhere else. Workers never need it.
 - **Calls are encrypted.** Put a certificate on the load balancer. The SDKs refuse to send an API key over plain `http`.
-- **The load balancer lets a quiet call wait.** Workers keep a call open while they wait for work. Some load balancers cut it after a minute.
+- **The load balancer lets a quiet call wait.** Workers keep a call open while they wait for work. Some load balancers cut it after a minute. Others limit how long a call may last in all, which ends [a worker's stream](/guides/operations/orchestrator/high-availability#2-put-a-load-balancer-in-front).
 - **The password isn't in a file.** Keep the database address in AWS Secrets Manager, Google Secret Manager or Azure Key Vault. ECS reads it from there by itself. On Kubernetes, [External Secrets](https://external-secrets.io) copies it into the Secret that the engine's files use.
 - **Port `9464` stays private.** It serves [metrics](/guides/observability/metrics) without asking for a key. On Kubernetes, [let Prometheus read the pods](/guides/observability/metrics/prometheus#kubernetes). On ECS, run the collector in the same task, where it reaches `localhost:9464`.
 - **Logs are JSON.** Set `LOG_FORMAT=json`, so that you can [search them by field](/guides/observability/logging) in CloudWatch, Cloud Logging or Azure Monitor.

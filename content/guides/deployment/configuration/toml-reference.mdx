@@ -135,6 +135,17 @@ disconnect_grace_ms = 2000         # Every connection closed and no poll within 
 - Set the same values on every engine of a deployment.
 - Environment overrides: `ORCHER_WORKER_LIVENESS_ENABLED`, `ORCHER_WORKER_LIVENESS_REFRESH_SECS`, `ORCHER_WORKER_LIVENESS_MISSED_REFRESHES`, `ORCHER_WORKER_DISCONNECT_GRACE_MS`.
 
+## `[worker_sessions]`
+
+Lets a worker keep [one stream open](/guides/operations/workers#how-work-reaches-a-worker) and get its work over it, instead of polling.
+
+```toml
+[worker_sessions]
+enabled = true                     # Off: workers that ask for a stream poll instead
+```
+
+On by default since engine 0.9.0. Workers that poll work the same either way. `ORCHER_WORKER_SESSIONS_ENABLED` overrides it.
+
 ## `[workflow_retry]`
 
 Automatic retry scheduling for failed workflows with exponential backoff.
