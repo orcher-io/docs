@@ -52,6 +52,8 @@ Plain numbers are seconds in Rust and Python, and milliseconds in TypeScript. In
 
 With the settings above, the waits are 1, 2, 4 and 8 seconds. (Before engine 0.8.0, they were twice as long.) Engine 0.8.1 and earlier look for due retries once a second, so an attempt can start about a second later than that.
 
+Give every policy an interval and a number of attempts. From engine 0.9.0, a task with no interval, or one of a few milliseconds, is tried again just as fast. If its service is down, that means many calls a second. Older engines made at most about one a second.
+
 ### Errors that aren't retried
 
 Some errors can't be fixed by trying again. Mark those as not retryable: see [Rust](/guides/sdk/rust/tasks#non-retryable-errors), [TypeScript](/guides/sdk/typescript/tasks#errors-that-should-not-be-retried), [Python](/guides/sdk/python/tasks#errors-that-shouldnt-be-retried), [Go](/guides/sdk/go/tasks#retry-policies-and-errors) or [Java](/guides/sdk/java/tasks#retry-policies-and-exceptions).
@@ -66,7 +68,9 @@ Before engine 0.8.0, tasks without a retry policy in Python and TypeScript never
 | Queue timeout | None | How long the task may wait for a worker to start it. You set it on the call. |
 | Heartbeat timeout | 30 seconds | How long an attempt may go without a heartbeat. The worker sends these by itself. |
 
-An attempt that passes a limit counts as failed, and the task is tried again while attempts remain. The engine allows a few seconds of grace, so don't rely on a limit to the second.
+An attempt that passes a limit counts as failed, and the task is tried again while attempts remain.
+
+From engine 0.9.0, an attempt is ended within moments of its timeout. Older engines took up to 10 seconds longer, so an attempt that finished a little late often still counted. Now it doesn't, and the task runs again. So give each task a timeout well above its longest expected run. The heartbeat timeout still has a few seconds of grace.
 
 In Go and Java, a heartbeat timeout that you set counts only the heartbeats your own code sends. Set one for a task that can hang while its worker is fine: see Heartbeats for [Go](/guides/sdk/go/tasks#heartbeats) or [Java](/guides/sdk/java/tasks#heartbeats).
 

@@ -115,7 +115,7 @@ enable_heartbeat = true            # Long-running tasks that stopped heartbeatin
 enable_workflow_timeout = true     # Workflows exceeding configured timeout
 ```
 
-A timeout fires up to `poll_interval_secs` plus `grace_period_secs` after it expires, which bounds how late a task whose worker crashed is retried when nothing else notices first. Environment overrides: `ORCHER_DEFAULT_HEARTBEAT_TIMEOUT_SECS`.
+From engine 0.9.0, an attempt past its start-to-close timeout is ended within moments. Each engine keeps the nearest 10,000 deadlines of the attempts it started, and doesn't wait for the check. Every other timeout fires up to `poll_interval_secs` plus `grace_period_secs` after it expires, and so does the start-to-close timeout on older engines. Environment overrides: `ORCHER_DEFAULT_HEARTBEAT_TIMEOUT_SECS`.
 
 ## `[worker_liveness]`
 
@@ -130,7 +130,7 @@ disconnect_grace_ms = 2000         # Every connection closed and no poll within 
 ```
 
 - A killed worker's connections close at once, so `disconnect_grace_ms` is how soon its work is picked up again. 0 turns that off, leaving only the lapse. Behind a proxy that holds its own connections to the engine, a closing connection isn't seen and the lapse applies.
-- In a cluster, it also frees the [actor keys of a killed worker](/guides/core/actors#when-a-worker-dies), once that worker has sent no heartbeat for 25 seconds. If your workers send heartbeats less often than every 10 seconds, set it to 0, or a busy worker can be taken for dead.
+- In a cluster, it also frees the [actor keys of a killed worker](/guides/core/actors#when-a-worker-dies), once that worker has sent no heartbeat for 25 seconds. From engine 0.9.0, the wait starts when the worker's connections close, and lasts one heartbeat and 3 seconds more: 13 seconds by default. A worker can tell the engine how often it sends heartbeats. For workers that don't tell it and send them less often than every 10 seconds, set this to 0, or a busy worker can be taken for dead.
 - `missed_refreshes` must be at least 2, and `refresh_interval_secs × missed_refreshes` must be below `[polling] claim_timeout_secs`.
 - Set the same values on every engine of a deployment.
 - Environment overrides: `ORCHER_WORKER_LIVENESS_ENABLED`, `ORCHER_WORKER_LIVENESS_REFRESH_SECS`, `ORCHER_WORKER_LIVENESS_MISSED_REFRESHES`, `ORCHER_WORKER_DISCONNECT_GRACE_MS`.
@@ -186,7 +186,7 @@ Environment overrides: `ORCHER_GRPC_MAX_MESSAGE_BYTES`, `ORCHER_PAYLOAD_MAX_BYTE
 advertise_address = "10.0.0.12:50051"  # host:port other engines reach this one at
 ```
 
-Used to relay a request to the engine that owns its workflow. Unset, the gRPC bind address is used if it names a concrete host; with a wildcard bind address (`0.0.0.0`) forwarding is off on this engine. `ORCHER_ADVERTISE_ADDR` overrides it.
+Used to relay a request to the engine that owns its workflow. Unset, the gRPC bind address is used if it names a concrete host; with a wildcard bind address (`0.0.0.0`) forwarding is off on this engine. `ORCHER_ADVERTISE_ADDR` overrides it. An engine without an `ORCHER_NODE_ID` also takes this address as its name.
 
 ## `[ui]`
 

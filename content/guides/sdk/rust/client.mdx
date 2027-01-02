@@ -155,7 +155,7 @@ One change can reach you twice: a customer taps the button again, or a load bala
 <$CodeSample path="rust/sdk-client/src/lib.rs" region="update-id" />
 
 - **While the first call waits for its answer**, a second call with the same ID joins it. The handler runs once, and both calls get its answer. Before engine 0.8.0, that works only for calls that reach the same engine.
-- **After the answer**, the same ID can run the handler again. So write the handler so that the same change twice does no harm. Setting an address is safe. Adding an amount is not, unless the handler remembers which requests it has seen.
+- **After the answer**, the same ID gets that answer again, from engine 0.9.0. An older engine can run the handler again. So with one of those, write the handler so that the same change twice does no harm. Setting an address is safe. Adding an amount is not, unless the handler remembers which requests it has seen.
 
 This needs Rust SDK 0.23.0. `update` uses a new ID for each call, and an empty ID is refused.
 

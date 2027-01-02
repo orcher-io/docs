@@ -114,7 +114,7 @@ Also add the namespace of the Ingress controller to `networkPolicy.callers`.
 Read [what changed](https://github.com/orcher-io/orcher/blob/main/UPGRADING.md), get the chart of the new version as in step 1, and run the command of step 3 again. The job updates the tables, and then Kubernetes replaces the engines one at a time.
 
 - **When the notes say to stop all old engines first,** add `--set upgrade.recreate=true`. No engine runs for a few seconds, and the workflows go on afterwards.
-- **To go back,** run the same command with the old version: `--set image.tag=0.8.0`. Prefer that to `helm rollback`, which also sets the number of engines back to what it was. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) says which versions you can go back to.
+- **To go back,** run the same command with the old version: `--set image.tag=0.8.1`. Prefer that to `helm rollback`, which also sets the number of engines back to what it was. [Upgrade, Roll Back and Restore](/guides/operations/orchestrator/upgrades) says which versions you can go back to.
 
 ## Argo CD, Flux and Terraform
 
