@@ -5,11 +5,13 @@ description: 'Which services of AWS, Google Cloud and Azure to use for the engin
 sidebar_label: 'Overview'
 ---
 
-A company rents out 3,000 cars at 40 airports. Each rental is a workflow: hold the deposit, hand over the car, wait days or weeks until it's back, check it for damage, and charge the card.
+To run Orcher in a cloud, you have three things to place:
 
-The company is moving everything to the cloud. The cloud offers dozens of ways to run a program. Which one should hold the rentals, when a customer at the desk wants the keys now, and some rentals stay open for a month?
+- **The database** holds every workflow. Let the cloud run it for you, as a managed PostgreSQL.
+- **The engine** works day and night, also when nobody calls it. It runs on Kubernetes, in a container service that keeps it running, or on a virtual machine.
+- **Your workers** are your own programs. They run wherever those already run.
 
-You have three things to place: the **database**, the **engine** and your **workers**.
+Workers and applications only talk to the engine, and only the engine talks to the database:
 
 <StepsDiagram
   label="Workers and applications reach the engine through a load balancer, and only the engine reaches the database"
@@ -52,11 +54,11 @@ You have three things to place: the **database**, the **engine** and your **work
 | **One engine** | ECS | A virtual machine | A virtual machine |
 | **Workers** | Wherever your own programs run | The same | The same |
 
-**Spend your care on the database.** It holds every rental, and nothing else does. Order one that keeps a copy in another data centre and switches to it by itself: [Managed Databases](/guides/deployment/cloud/managed-databases).
+**Spend your care on the database.** It holds every workflow, and nothing else does. Order one that keeps a copy in another data centre and switches to it by itself: [Managed Databases](/guides/deployment/cloud/managed-databases).
 
-**Use Kubernetes for several engines.** EKS, GKE and AKS are all Kubernetes, so [the same files](/guides/deployment/kubernetes) work on each of them. When an engine dies, the others go on with its rentals.
+**Use Kubernetes for several engines.** EKS, GKE and AKS are all Kubernetes, so [the same files](/guides/deployment/kubernetes) work on each of them. When an engine dies, the others go on with its workflows.
 
-**One engine is a good start.** If it stops, the rentals stand still until it's back, and then go on where they were. For the car company, that is a few minutes in which no desk can hand over a car. Decide if that's acceptable to you.
+**One engine is a good start.** If it stops, all workflows stand still until it's back, and then go on where they were. New ones can't start in that time. Decide if that's acceptable to you.
 
 [AWS, Google Cloud and Azure](/guides/deployment/cloud/providers) has the steps for each of them.
 
@@ -64,7 +66,7 @@ You have three things to place: the **database**, the **engine** and your **work
 
 ## What doesn't fit
 
-The engine isn't a website. It works all the time, also when nobody calls it: it's the engine that notices that a car should have been back at noon. So don't put it on a service that:
+The engine isn't a website. It works all the time, also when nobody calls it: it's the engine that notices that a waiting time is over. So don't put it on a service that:
 
 - **Stops a program when nobody calls it.** Then nobody watches the clock either.
 - **Gives a program one port.** The engine has two: `50051` for workers and `8080` for the dashboard and the REST API.
@@ -84,7 +86,31 @@ These rules are for the engine. A worker doesn't listen on any port, and you can
 - **The password isn't in a file.** Keep the database address in AWS Secrets Manager, Google Secret Manager or Azure Key Vault. ECS reads it from there by itself. On Kubernetes, [External Secrets](https://external-secrets.io) copies it into the Secret that the engine's files use.
 - **Port `9464` stays private.** It serves [metrics](/guides/observability/metrics) without asking for a key. On Kubernetes, [let Prometheus read the pods](/guides/observability/metrics/prometheus#kubernetes). On ECS, run the collector in the same task, where it reaches `localhost:9464`.
 - **Logs are JSON.** Set `LOG_FORMAT=json`, so that you can [search them by field](/guides/observability/logging) in CloudWatch, Cloud Logging or Azure Monitor.
-- **You have broken it once.** Make the database switch to its copy, and stop an engine, while test rentals are running.
+- **You have broken it once.** Make the database switch to its copy, and stop an engine, while test workflows are running.
+
+---
+
+## Use case: 3,000 rental cars at 40 airports
+
+A company rents out 3,000 cars at 40 airports. Each rental is a workflow: hold the deposit, hand over the car, wait days or weeks until it's back, check it for damage, and charge the card. A customer at the desk wants the keys now, and some rentals stay open for a month.
+
+The company moves all of this to AWS, and decides:
+
+| What | Where | Why |
+| --- | --- | --- |
+| **Database** | RDS for PostgreSQL, with a copy in another data centre | A rental that is open for a month must not be lost because one machine breaks. |
+| **Engine** | Three engines on EKS | With one, no desk can hand over a car while it restarts. |
+| **Workers** | On the same EKS cluster | They reach the engine inside the cluster, without a load balancer. |
+| **Programs at the desks** | At the airports | They reach the engine through the load balancer, with a certificate and a key. |
+
+### What can go wrong
+
+| What happens | What the desks notice |
+| --- | --- |
+| A worker dies | Nothing. Another worker takes over its steps. |
+| An engine dies | A short delay. The other two go on with its rentals. |
+| The machine with the database breaks | No new rental starts for a minute or two. Open rentals go on by themselves after it. [What happens during the switch](/guides/deployment/cloud/managed-databases#what-happens-during-the-switch) |
+| Somebody deletes the wrong rows | The copy deletes them too. Only a [backup](/guides/operations/orchestrator/upgrades#restore) helps. |
 
 ---
 

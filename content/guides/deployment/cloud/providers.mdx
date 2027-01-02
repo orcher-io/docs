@@ -5,10 +5,12 @@ description: 'Start the engine on EKS, GKE or AKS with several engines, or on EC
 sidebar_label: 'AWS, Google Cloud, Azure'
 ---
 
-The [car rental company](/guides/deployment/cloud) has ordered its [database](/guides/deployment/cloud/managed-databases). Now it needs the engine beside it. There are two ways:
+This page starts the engine in your cloud, beside the [database that you ordered](/guides/deployment/cloud/managed-databases). There are two ways:
 
 - **Several engines on Kubernetes**: EKS, GKE or AKS. When one dies, the others go on.
 - **One engine on ECS**, if you're on AWS and don't use Kubernetes.
+
+The names in the commands come from the [car rental company](/guides/deployment/cloud#use-case-3000-rental-cars-at-40-airports): its cluster is called `rental`. Put your own names there.
 
 ---
 
@@ -153,7 +155,7 @@ aws ecs register-task-definition --cli-input-json file://orcher-task.json
 aws ecs create-service --cli-input-json file://orcher-service.json
 ```
 
-`minimumHealthyPercent` 0 and `maximumPercent` 100 tell ECS to stop the old engine **before** it starts the new one. By default it does the opposite, and for a while two engines that don't know about each other would work on the same rentals.
+`minimumHealthyPercent` 0 and `maximumPercent` 100 tell ECS to stop the old engine **before** it starts the new one. By default it does the opposite, and for a while two engines that don't know about each other would work on the same workflows.
 
 The security group must let the load balancer reach ports `50051` and `8080`. The one of the database must let the engine reach `5432`.
 
@@ -174,7 +176,7 @@ They connect to `https://orcher.example.com:50051`, where `orcher.example.com` i
 
 ### Upgrade
 
-[Read what changes](/guides/operations/orchestrator/upgrades) and back up the database. Then build the image with the new version, register the task definition with it, and update the service. The rentals stand still while ECS replaces the engine, and go on after it.
+[Read what changes](/guides/operations/orchestrator/upgrades) and back up the database. Then build the image with the new version, register the task definition with it, and update the service. The workflows stand still while ECS replaces the engine, and go on after it.
 
 ---
 
@@ -188,4 +190,4 @@ One engine also runs well on one machine of any cloud, [with Docker](/guides/dep
 
 - [Deploy a worker](/guides/learning/backend-engineers/production#deploy-a-worker)
 - [Keep the engine healthy](/guides/operations/orchestrator/monitoring): health checks and memory
-- [Alerts](/guides/observability/metrics/alerting): know about a problem before the desk calls
+- [Alerts](/guides/observability/metrics/alerting): know about a problem before your customers call
