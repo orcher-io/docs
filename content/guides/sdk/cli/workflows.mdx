@@ -24,7 +24,7 @@ cat order.json | orcher workflow start ticket-order --task-queue orders --input-
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--task-queue` | `default` | The task queue that its worker polls |
-| `--id` | made by the engine | The workflow ID. While a workflow with this ID is open, a second start fails |
+| `--id` | made by the engine | The workflow ID. Each ID [starts once](/guides/core/guarantees#starting-a-workflow), so a second start fails |
 | `-i, --input` | — | The input, as JSON. A text needs its own quotes: `'"world"'` |
 | `--input-file` | — | Read the input from a file, or from stdin with `-` |
 | `-w, --wait` | `false` | Wait until the workflow ends, and print its result |

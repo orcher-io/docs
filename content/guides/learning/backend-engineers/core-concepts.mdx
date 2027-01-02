@@ -59,13 +59,13 @@ This example waits for the result, which is fine in a script. In a request handl
 
 ### Use the workflow ID against double clicks
 
-Take the ID from your own system, such as `order-42`. Two requests for the same order then can't start two runs at once: the second gets an "already exists" error, and your handler can treat that as success. Once a run has closed, the same ID can start a new one, unless you [forbid it](/guides/core/guarantees#starting-a-workflow).
+Take the ID from your own system, such as `order-42`. Two requests for the same order then can't start two runs at once: the second gets an "already exists" error, and your handler can treat that as success. That is true after the run has ended too, unless you [allow a second run](/guides/core/guarantees#starting-a-workflow).
 
 ### Don't split the start from your own database write
 
 Saving an order and starting its workflow are writes to two systems. If your API crashes between them, you have an order that nobody works on, or a run for an order that doesn't exist.
 
-The simple way out is to start the workflow first and let its first task save the order. The start is then the only write that your API makes. If the API can't tell whether a start arrived, it sends the same start again, with the same ID. Forbid reuse of the ID here, so that a late repeat can't start a second run after the first has finished.
+The simple way out is to start the workflow first and let its first task save the order. The start is then the only write that your API makes. If the API can't tell whether a start arrived, it sends the same start again, with the same ID. A late repeat is refused even after the first run has finished.
 
 ## Decide what a failure means
 

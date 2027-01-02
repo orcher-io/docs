@@ -13,7 +13,7 @@ This page is about programs that use a client. For a task that fails inside a wo
 
 ## Check a code
 
-A workflow ID can have only one open run. So if a customer clicks "Buy" twice, the second start fails with `WORKFLOW_ALREADY_EXISTS`. Here that isn't a problem, so the program handles this one code and passes every other error on:
+A workflow ID starts only one workflow. So if a customer clicks "Buy" twice, the second start fails with `WORKFLOW_ALREADY_EXISTS`. Here that isn't a problem, so the program handles this one code and passes every other error on:
 
 <Tabs scrollable size="small" type="underlined" defaultActiveId="rust" queryGroup="language">
   <TabPanel id="rust" label="Rust">
@@ -50,7 +50,7 @@ A workflow ID can have only one open run. So if a customer clicks "Buy" twice, t
 | What happened | Code |
 |---|---|
 | No workflow has this ID | `WORKFLOW_NOT_FOUND` |
-| The ID has an open run | `WORKFLOW_ALREADY_EXISTS` |
+| The ID has been used | `WORKFLOW_ALREADY_EXISTS` |
 | The workflow failed | `WORKFLOW_EXECUTION_FAILED` |
 | It was cancelled | `WORKFLOW_CANCELED` |
 | It was terminated | `WORKFLOW_TERMINATED` |
@@ -75,7 +75,7 @@ These are the codes of Rust SDK 0.19.0, Python SDK 0.6.0 and later. Older versio
 | The workflow ended without a result | Asking again gives the same answer. Find out why it failed, then start it again or [reset it](/guides/api/workflows#reset-a-run). |
 | A wrong key or a missing permission | Fix the key. Trying again doesn't help. |
 
-If the connection breaks while you start a workflow, you can't know if the engine got the request. Send the same start again **with the same workflow ID**. If the first one got through and is still running, you get `WORKFLOW_ALREADY_EXISTS`, and nothing runs twice. A finished workflow's ID can be used again by default, so for work that must never repeat, start it with a policy that [rejects used IDs](/guides/core/guarantees).
+If the connection breaks while you start a workflow, you can't know if the engine got the request. Send the same start again **with the same workflow ID**. If the first one got through, you get `WORKFLOW_ALREADY_EXISTS`, and nothing runs twice, even if that workflow has finished in the meantime. Before engine 0.9.0, this [needs a policy on the start](/guides/core/guarantees#starting-a-workflow).
 
 An update, which changes a running workflow, is different: when it fails with `UNAVAILABLE`, a worker may have run it already. So give it an ID of your own in its input, and let the workflow skip one that it has seen. If you call the engine without an SDK, look for the response header `x-orcher-retry: not-delivered`. An engine from 0.8.1 on sends it when no worker got the question, and then you can safely ask again.
 

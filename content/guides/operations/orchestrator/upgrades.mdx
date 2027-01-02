@@ -51,6 +51,12 @@ Check your settings before step 4. From 0.8.0, the engine doesn't start with a s
 
 [Before you upgrade to 0.8.0](/guides/deployment/configuration#before-you-upgrade-to-080) lists what to look at. If you miss something, the first new engine stops with a message that names the setting. As long as you replace the engines one at a time, the old ones keep working while you correct it. Your workers and SDKs don't need a change.
 
+### If you start a finished workflow ID again
+
+From engine 0.9.0, a workflow ID [starts only once](/guides/core/guarantees#starting-a-workflow). Before, the same ID could start again as soon as its run had ended. So look for programs that do this on purpose, such as a daily job that always uses the ID `daily-report`. After the upgrade, they get "already exists". Programs with Java SDK 0.2.0 or older don't, because that SDK asks for the second run itself.
+
+Before you upgrade, give each run an ID of its own, such as `daily-report-2027-01-15`, or let the start allow a second run with a reuse policy. Both work with the old engine too. That matters while you replace the engines: until the last old one is gone, a start without a policy can go either way. Schedules, child workflows, retries, resets and fresh restarts don't need a change.
+
 ### If you use actors
 
 This is only for the step from an engine before 0.7.22 to 0.7.22 or later. Old and new engines must not run side by side, because the old ones don't have the check that keeps two operations on one key apart. In our test, replacing them one at a time lost 3 of 1,728 confirmed changes.

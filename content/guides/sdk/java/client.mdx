@@ -75,9 +75,11 @@ A workflow id names at most one open run in a namespace. Starting an id whose ru
 | `REJECT_DUPLICATE` | Never starts an id twice |
 | `TERMINATE_IF_RUNNING` | Ends the open run, if there is one, and starts |
 
-The default is `ALLOW_DUPLICATE`, so the id alone protects you only while the first run is open. To make a start idempotent, take the workflow id from your own data, start with `REJECT_DUPLICATE`, and use the run that has the id when it is taken:
+The default is `ALLOW_DUPLICATE`, so the id alone protects you only while the first run is open. Java SDK 0.2.0 sends that with each start, so it also holds on engine 0.9.0, where [an id starts only once](/guides/core/guarantees#starting-a-workflow) in the other SDKs. To make a start idempotent, take the workflow id from your own data, start with `REJECT_DUPLICATE`, and use the run that has the id when it is taken:
 
 <$CodeSample path="java/client/src/Clients.java" region="start-once" />
+
+The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
 
 ### Retrying a workflow
 

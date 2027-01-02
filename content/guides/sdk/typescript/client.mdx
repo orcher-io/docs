@@ -65,7 +65,7 @@ mutual TLS. Setting `tls` at all turns TLS on:
 | `workflowExecutionTimeout` | none | Bounds the whole workflow, retries included |
 | `workflowRunTimeout` | none | Bounds one run. A retry or a fresh restart gets the full time again |
 | `workflowTaskTimeout` | none | How long a worker may take to answer for one step of the workflow's code, before another worker gets it |
-| `workflowIdReusePolicy` | engine default | Whether `workflowId` may be reused; see below |
+| `workflowIdReusePolicy` | `RejectDuplicate` | Whether `workflowId` may be reused; see below |
 | `retryPolicy` | none | Retry a failed workflow as a fresh run (opt-in) |
 | `cronSchedule` | none | Create a schedule instead of a run ([below](#on-a-schedule)) |
 | `memo`, `searchAttributes` | | Not supported yet: passing either throws a `ClientError` |
@@ -106,7 +106,7 @@ This creates a [schedule](/guides/api/schedules) in the engine, and starts no ru
 
 A workflow id names at most one open run. Starting a workflow whose id belongs to a run that
 is still open is refused with a `WorkflowError` whose `code` is `WORKFLOW_ALREADY_EXISTS`, and
-whose `details.runId` names the open run when the engine reports it. That holds under every
+whose `details.runId` names that run when the engine reports it. That holds under every
 `workflowIdReusePolicy` except `TerminateIfRunning`. The policies differ in what they allow
 once the earlier run has closed:
 
@@ -117,12 +117,14 @@ once the earlier run has closed:
 | `RejectDuplicate` | never |
 | `TerminateIfRunning` | always: an open run is terminated first |
 
-Leaving the policy unset lets the engine decide, which allows a new run once the previous one
-has closed. So the workflow id alone protects you only while the first run is
-open. To use it as an idempotency key, start with `RejectDuplicate`. A repeated request then finds
-the first run, also when it has ended:
+The default is `RejectDuplicate`: an id starts one workflow, and a repeated start does no work twice. Take the id from your own data, such as an order number. When it is taken, the error names the run that has it, also when that run has ended, and you can go on with that one:
 
 <$CodeSample path="typescript/src/client/start.ts" region="dedupe" />
+
+To run finished work again on purpose, start it with `AllowDuplicate`, or with `AllowDuplicateFailedOnly` if only a run that didn't complete may be repeated.
+
+- The engine knows an id for as long as it keeps the run, [90 days after its end](/guides/operations/storage#automatic-clean-up) unless you choose another period. After that, the same id can start again.
+- **Before engine 0.9.0, the default was `AllowDuplicate`**, so a finished id ran again. The example sets `RejectDuplicate` itself, so it is safe with those engines too.
 
 ### Payload Size
 

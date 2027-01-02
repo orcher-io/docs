@@ -85,8 +85,10 @@ Whichever you choose, `orcher release check` replays the open runs against the n
 
 ## Starting a workflow
 
-- A workflow id names at most one open run. Starting a second run with the id of an open one is refused with an "already exists" error.
-- After a run has closed, the same id can start a new run by default. A reuse policy on the start can forbid that.
+- A workflow id starts one workflow. Starting the same id again is refused with an "already exists" error that names the run, whether it is still open or has ended.
+- To run finished work again, say so with a reuse policy on the start: in [Rust](/guides/sdk/rust/client#duplicate-starts-and-id-reuse), [TypeScript](/guides/sdk/typescript/client#starting-a-workflow-once), [Python](/guides/sdk/python/client#duplicate-starts), [Go](/guides/sdk/go/client#duplicate-starts-and-id-reuse) or [Java](/guides/sdk/java/client#duplicate-starts-and-id-reuse). Two runs with one id are never open at the same time.
+- The engine knows an id for as long as it keeps the run. That is [90 days after its end](/guides/operations/storage#automatic-clean-up), unless you choose another period. After that, the same id can start again.
+- Before engine 0.9.0, an id could start again as soon as its run had ended, unless the start forbade it. With Java SDK 0.2.0 or older, that is still so on a new engine: [set the policy yourself](/guides/sdk/java/client#duplicate-starts-and-id-reuse).
 
 **What this asks of you:** choose a workflow id that identifies the business operation, such as the order number. A client that retries a start it is unsure about then gets "already exists" instead of a second run.
 

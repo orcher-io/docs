@@ -75,7 +75,7 @@ A client starts the workflow by its name and waits for the result:
 
 The run begins when a worker that has the workflow and its tasks polls the task queue `orders`. [Create a worker](/guides/operations/workers/creating-a-worker) shows how to run one, and the [quickstart](/guides/getting-started/quickstart) has a complete project to try.
 
-The workflow ID is yours to choose. Use something from your own system, such as an order number, so that you can find the run later.
+The workflow ID is yours to choose. Use something from your own system, such as an order number, so that you can find the run later. An ID [starts only once](/guides/core/guarantees#starting-a-workflow): when you try this again, choose another one.
 
 ## What happens when it runs
 
