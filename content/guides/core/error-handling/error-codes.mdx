@@ -79,7 +79,7 @@ If the connection breaks while you start a workflow, you can't know if the engin
 
 An update, which changes a running workflow, is different: when it fails with `UNAVAILABLE`, a worker may have run it already. So give it an ID of your own in its input, and let the workflow skip one that it has seen. If you call the engine without an SDK, look for the response header `x-orcher-retry: not-delivered`. An engine from 0.8.1 on sends it when no worker got the question, and then you can safely ask again.
 
-You can also name the update itself: with [Go SDK 0.2.4](/guides/sdk/go/client#naming-an-update), or without an SDK in the field `update_id`. From engine 0.9.0, asking again under the same ID gives the first answer and doesn't run the update twice. That works after the workflow has ended too. For a workflow that [continued as new](/guides/core/workflows/lifecycle), it works for 10 minutes after that.
+You can also name the update itself: with [Go SDK 0.2.4](/guides/sdk/go/client#naming-an-update) or [Rust SDK 0.23.0](/guides/sdk/rust/client#naming-an-update), or without an SDK in the field `update_id`. From engine 0.9.0, asking again under the same ID gives the first answer and doesn't run the update twice. That works after the workflow has ended too. For a workflow that [continued as new](/guides/core/workflows/lifecycle), it works for 10 minutes after that.
 
 A client error also says if another try can help: `Retryable` in Go, `isRetryable()` in Java and TypeScript, `is_retryable()` in Rust and `is_retryable` in Python.
 
