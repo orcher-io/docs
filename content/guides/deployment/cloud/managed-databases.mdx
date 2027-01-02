@@ -5,9 +5,9 @@ description: 'What to order at AWS, Google Cloud or Azure, how to connect the en
 sidebar_label: 'Managed Databases'
 ---
 
-It's Friday, 4 in the afternoon, before a holiday. At 40 airports, people queue for their [rental cars](/guides/deployment/cloud). The machine with the database breaks.
+Orcher keeps all its data in one PostgreSQL database. At AWS, Google Cloud and Azure, you can order one that has a **copy in another data centre**. When the machine with the database breaks, the cloud switches to the copy by itself, which takes a minute or two. With a database on a machine of your own, somebody has to look for a backup instead.
 
-With a database on your own machine, somebody now looks for a backup. With a managed one that has a copy in another data centre, the cloud switches to the copy by itself. That takes a minute or two. What happens to the rentals meanwhile?
+During the switch, your workflows stand still. Then they go on by themselves, and nothing that the engine has accepted is lost. This page shows what we measured, what to order, and how to connect the engine.
 
 ---
 
@@ -22,7 +22,7 @@ We started 10 workflows a second with four tasks each. Then we cut the engine of
 | **New workflows** | Refused, with `UNAVAILABLE` or a timeout, until the database was back. |
 | **The engine** | Didn't need a restart. It worked again about 20 seconds after the database did. |
 
-So nothing is lost that the engine has accepted. The one thing to prepare is **the application that starts the rentals**. Let it try again for a few minutes, with the same workflow ID each time. Then a rental that did start isn't [started a second time](/guides/core/guarantees).
+So nothing is lost that the engine has accepted. The one thing to prepare is **the application that starts the workflows**. Let it try again for a few minutes, with the same workflow ID each time. Then a workflow that did start isn't [started a second time](/guides/core/guarantees).
 
 How long the switch takes, according to the clouds: [60 to 120 seconds on AWS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html), [about 60 on Google Cloud](https://docs.cloud.google.com/sql/docs/postgres/high-availability), and [60 to 120 on Azure](https://learn.microsoft.com/en-us/azure/postgresql/high-availability/concepts-high-availability).
 
@@ -96,6 +96,29 @@ aws rds reboot-db-instance --db-instance-identifier rentals --force-failover
 ```
 
 Do it on a test system, while test workflows run. Look at what your application does with the errors, and at whether [an alert](/guides/observability/metrics/alerting) reaches somebody.
+
+---
+
+## Use case: the database breaks before a holiday
+
+It's Friday, 4 in the afternoon, before a holiday. At 40 airports, people queue for their [rental cars](/guides/deployment/cloud#use-case-3000-rental-cars-at-40-airports). Each rental is a workflow, and its ID is the number of the booking. The machine with the database breaks.
+
+| Time | The cloud and the engine | At the desks |
+| --- | --- | --- |
+| **16:00** | The database is gone. The engine keeps running, and tries to reach it again and again. | Starting a rental fails with `UNAVAILABLE`. The program at the desk tries again every few seconds. |
+| **16:01** | The cloud switches to the copy. The address keeps its name. | The customers wait. |
+| **16:02** | The engine reaches the copy, and the open rentals go on. | The next attempt works. The customers get their keys. |
+
+Nobody at the company had to do anything.
+
+### What can go wrong
+
+| What happens | What prevents it |
+| --- | --- |
+| The program at the desk gives up after the first error | Let it try again for a few minutes. |
+| The first attempt did start the rental, but the answer got lost | Use the booking number as the workflow ID in each attempt. The rental starts once. |
+| A card is charged twice, because the step was running when the database broke | Send the payment provider the [same key](/guides/core/tasks/idempotency) with each attempt. |
+| The engine is restarted in the middle of the switch | Let the health check ask `/health/live`, not `/health/ready`. |
 
 ---
 
