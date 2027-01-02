@@ -41,7 +41,8 @@ To run several workers in one program, name the classes whose definitions each o
 | `maxConcurrentWorkflows(n)` | 100 | Workflows run at once. One that waits is not running. |
 | `maxConcurrentTasks(n)` | 100 | Tasks run at once |
 | `maxConcurrentActorOperations(n)` | 100 | Actor operations run at once |
-| `workflowPollerCount(n)`, `taskPollerCount(n)`, `actorPollerCount(n)` | 4 each | Requests for work held open at once |
+| `transport(transport)` | `Transport.STREAM` | How the worker gets its work: over [one stream](/guides/operations/workers#how-work-reaches-a-worker), or `Transport.POLL`. Without a stream from the engine it polls. Until Java SDK 0.2.0, polling was the default. |
+| `workflowPollerCount(n)`, `taskPollerCount(n)`, `actorPollerCount(n)` | 4 each | Requests for work held open at once, when the worker polls |
 | `maxSessions(n)` | 10 | [Sessions](/guides/sdk/java/sessions) held at once |
 | `maxLiveRuns(n)` | `ORCHER_MAX_LIVE_RUNS`, else 0 | Runs whose code stays in memory while they wait ([below](#keeping-runs-in-memory)) |
 | `shutdownGraceTime(duration)` | 30 seconds | How long a stopping worker lets running work finish |
