@@ -171,6 +171,7 @@ This method looks once a minute, and writes a warning for each engine method who
 
 - **The counts only grow.** To see what happened in the last minute, subtract the counts from a minute ago, as the method does.
 - **The result is empty** until `run` has started the worker. After the worker has stopped, it keeps the last counts.
+- **A worker on [a stream](/guides/operations/workers#how-work-reaches-a-worker) makes few calls.** It gets its work and sends its answers in one call, `orcher.v1.WorkerSession/Open`, which stays open. `work()` counts both, however the worker gets them.
 - **A few calls without an answer are normal** when an engine restarts, because the worker connects again. When they keep growing, the worker can't reach the engine.
 
 ---
