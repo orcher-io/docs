@@ -13,34 +13,14 @@ To run Orcher in a cloud, you have three things to place:
 
 Workers and applications only talk to the engine, and only the engine talks to the database:
 
-<StepsDiagram
-  label="Workers and applications reach the engine through a load balancer, and only the engine reaches the database"
-  columns={[
-    {
-      title: 'Your programs',
-      steps: [
-        { title: 'Workers' },
-        { title: 'Applications' },
-      ],
-      end: 'https',
-    },
-    {
-      title: 'Engine',
-      steps: [
-        { title: 'Load balancer' },
-        { title: 'Orcher' },
-      ],
-      end: 'port 5432',
-    },
-    {
-      title: 'Database',
-      steps: [
-        { title: 'PostgreSQL' },
-        { title: 'Its copy' },
-      ],
-      end: 'keeps it all',
-    },
+<PartsDiagram
+  label="Workers and applications call the engine over https, through a load balancer. Only the engine reaches the PostgreSQL database, on port 5432. The database has a copy in another data centre."
+  parts={[
+    { title: 'Your programs', note: 'workers, applications' },
+    { title: 'Engine', note: 'behind a load balancer' },
+    { title: 'PostgreSQL', note: 'with a second copy' },
   ]}
+  links={[[{ text: 'https', to: 'right' }], [{ text: 'port 5432', to: 'right' }]]}
 />
 
 ---
@@ -108,7 +88,7 @@ The company moves all of this to AWS, and decides:
 | What happens | What the desks notice |
 | --- | --- |
 | A worker dies | Nothing. Another worker takes over its steps. |
-| An engine dies | A short delay. The other two go on with its rentals. |
+| An engine dies | Its rentals stand still, mostly for about 15 seconds. Then [the other two go on](/guides/operations/orchestrator/high-availability#what-can-go-wrong) with them. |
 | The machine with the database breaks | No new rental starts for a minute or two. Open rentals go on by themselves after it. [What happens during the switch](/guides/deployment/cloud/managed-databases#what-happens-during-the-switch) |
 | Somebody deletes the wrong rows | The copy deletes them too. Only a [backup](/guides/operations/orchestrator/upgrades#restore) helps. |
 
